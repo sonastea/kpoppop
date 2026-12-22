@@ -1,23 +1,10 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Post,
-  Put,
-  Req,
-  Res,
-  UseGuards,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { DiscordAuthService } from './discord.service';
 import { DiscordGuard } from './guards/discord.guard';
 import { SessionGuard } from './guards/session.guard';
-import { LocalSerializer } from './serializers/local.serializer';
 
 @Controller('auth/discord')
-@UseInterceptors(LocalSerializer)
 export class DiscordController {
   constructor(private readonly discordService: DiscordAuthService) {}
 

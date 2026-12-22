@@ -28,7 +28,6 @@ import { LoginSessionGuard } from 'src/auth/guards/login-session.guard';
 import { RecaptchaGuard } from 'src/auth/guards/recaptcha.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { SessionGuard } from 'src/auth/guards/session.guard';
-import { LocalSerializer } from 'src/auth/serializers/local.serializer';
 import { PrismaService } from 'src/database/prisma.service';
 /* import { MailService } from 'src/mail/mail.service'; */
 import * as cookieParser from 'cookie-parser';
@@ -58,7 +57,6 @@ export type RegisterUserData = {
 
 @Controller('user')
 @UseGuards(ThrottlerGuard)
-@UseInterceptors(LocalSerializer)
 export class UserController {
   constructor(
     private readonly userService: UserService,
