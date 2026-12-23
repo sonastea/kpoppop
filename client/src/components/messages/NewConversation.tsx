@@ -1,6 +1,5 @@
 import { faCircleRight } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import debounce from 'lodash/debounce';
 import { useState } from 'react';
 import { findUserIfExists } from './MessagesAPI';
 import { UserCardProps } from './UserCard';
@@ -15,7 +14,7 @@ const NewConversation = ({
   const [error, setError] = useState<string>();
   const [username, setUsername] = useState<string>('');
 
-  const findUser = debounce(() => {
+  const findUser = () => {
     if (username.length < 1) {
       setError('Please enter a valid username.');
     } else {
@@ -28,7 +27,7 @@ const NewConversation = ({
         }
       });
     }
-  }, 1000);
+  };
 
   return (
     <div className="mx-2 flex flex-col p-2 md:mx-0">

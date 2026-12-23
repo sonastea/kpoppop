@@ -9,12 +9,40 @@
     <meta name="Home / kpoppop" content="kpoppop" />
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
-    <script
-      defer
-      src="https://analytics.kpoppop.com/script.js"
-      data-website-id="975ba114-6797-4b93-b75d-860eb959ec8c"
-      data-domains="kpoppop.com,www.kpoppop.com"
-    ></script>
+    <script>
+      // Pages that were prerendered only count as a visit once they're opened
+      (() => {
+        const track = () => {
+          const script = document.createElement('script');
+          script.src = 'https://analytics.kpoppop.com/script.js';
+          script.dataset.websiteId = '975ba114-6797-4b93-b75d-860eb959ec8c';
+          script.dataset.domains = 'kpoppop.com,www.kpoppop.com';
+          document.head.append(script);
+        };
+        if (document.prerendering) {
+          document.addEventListener('prerenderingchange', track, { once: true });
+        } else {
+          track();
+        }
+      })();
+    </script>
+    <!-- Renders posts and profiles while hovering their link, in browsers that support it. The nav
+         already opens its links without loading a new page. -->
+    <script type="speculationrules">
+      {
+        "prerender": [
+          {
+            "where": {
+              "and": [
+                { "href_matches": ["/meme/*", "/user/*"] },
+                { "not": { "selector_matches": "nav a" } }
+              ]
+            },
+            "eagerness": "moderate"
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://ik.imagekit.io" />
     <link rel="preconnect" href="%VITE_API_URL%" />
     <link rel="preload" href="/images/header_logo.png" as="image" />

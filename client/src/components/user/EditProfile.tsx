@@ -4,6 +4,7 @@ import { DEFAULT_PHOTO, showDefault } from 'components/Avatar';
 import { useAuth } from 'contexts/AuthContext';
 import { ComponentProps, FormEvent, useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
+import { resized } from 'utils/meme';
 import EditProfilePhoto from './EditProfilePhoto';
 import { EditSocialLinkFormData, SocialMediaLink } from './SocialMedias';
 import {
@@ -145,7 +146,13 @@ const EditProfile = () => {
                 <img
                   className="h-40 w-full rounded-md object-cover sm:h-60 lg:h-80"
                   key={newBanner?.name}
-                  src={newBanner ? URL.createObjectURL(newBanner) : data?.banner || DEFAULT_BANNER}
+                  src={
+                    newBanner
+                      ? URL.createObjectURL(newBanner)
+                      : data?.banner
+                        ? resized(data.banner, 1536, 640)
+                        : DEFAULT_BANNER
+                  }
                   alt={newBanner?.name ?? 'banner'}
                   onError={(e) => showDefault(e, DEFAULT_BANNER)}
                 />
@@ -173,7 +180,11 @@ const EditProfile = () => {
                   key={croppedUrl ?? newPhoto?.name}
                   src={
                     croppedUrl ??
-                    (newPhoto ? URL.createObjectURL(newPhoto) : data?.photo || DEFAULT_PHOTO)
+                    (newPhoto
+                      ? URL.createObjectURL(newPhoto)
+                      : data?.photo
+                        ? resized(data.photo, 384, 384)
+                        : DEFAULT_PHOTO)
                   }
                   alt={newPhoto?.name ?? 'profile'}
                   onError={(e) => showDefault(e, DEFAULT_PHOTO)}

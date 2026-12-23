@@ -1,24 +1,13 @@
-import { anonymous, request } from 'utils/api';
+import { anonymous, prefetchable, request } from 'utils/api';
 
-const requestUser = (username: string) => request('GET', `/user/${username}`, undefined, anonymous);
+const user = prefetchable((username: string) =>
+  request('GET', `/user/${username}`, undefined, anonymous)
+);
+export const { prefetch: prefetchUser, load: fetchUser } = user;
 
-let prefetched: { username: string; response: ReturnType<typeof requestUser> } | undefined;
+const settings = prefetchable<void, any>(() => request('GET', '/user/profile/settings'));
+export const { prefetch: prefetchUserSettings, load: fetchUserSettings } = settings;
 
-/** Requests a profile that is about to be shown. The next `fetchUser` gets its response. */
-export const prefetchUser = (username: string) => {
-  const response = requestUser(username);
-  // Whoever fetches it handles the error, this is for when nobody does
-  response.catch(() => {});
-  prefetched = { username, response };
-};
-
-export const fetchUser = (username: string) => {
-  const response = prefetched?.username === username ? prefetched.response : requestUser(username);
-  prefetched = undefined;
-  return response;
-};
-
-export const fetchUserSettings = () => request('GET', '/user/profile/settings');
 export const updateProfile = (data: FormData) => request('POST', '/user/update_profile', data);
 
 export const addSocialMediaLink = (data: FormData) => request('PUT', '/user/add_social', data);

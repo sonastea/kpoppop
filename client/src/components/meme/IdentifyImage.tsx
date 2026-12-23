@@ -4,7 +4,7 @@ import { PredictionType } from './UploadMeme';
 let model: Promise<NSFWJS> | undefined;
 
 /** Downloads the model once, or again if that failed. `nsfwjs` itself would bundle every model. */
-const loadModel = () => {
+export const loadModel = () => {
   model ??= import('nsfwjs/core')
     .then(({ load }) => load('/models/inception_v3/model.json', { size: 299 }))
     .catch((error) => {

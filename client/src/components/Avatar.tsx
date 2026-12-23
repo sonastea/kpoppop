@@ -1,4 +1,5 @@
 import { SyntheticEvent } from 'react';
+import { resized } from 'utils/meme';
 
 export const DEFAULT_PHOTO = '/images/default_photo_white_200x200.png';
 
@@ -12,10 +13,12 @@ type AvatarProps = { photo?: string | null; alt: string; className?: string };
 
 const Avatar = ({ photo, alt, className = 'h-12 w-12 rounded-full' }: AvatarProps) => (
   <picture>
-    {photo && <source media="(max-width: 639px)" srcSet={`${photo}?tr=w-72,h-72`} />}
+    {photo && <source media="(max-width: 639px)" srcSet={resized(photo, 72, 72)} />}
     <img
+      // `loading` only works when it's set before `src`
+      loading="lazy"
       className={className}
-      src={photo ? `${photo}?tr=w-150,h-150` : DEFAULT_PHOTO}
+      src={photo ? resized(photo, 150, 150) : DEFAULT_PHOTO}
       alt={alt}
       onError={(e) => showDefault(e, DEFAULT_PHOTO)}
     />

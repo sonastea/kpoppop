@@ -55,9 +55,9 @@ test('Save sends the edits, unless they were cancelled', async () => {
 });
 
 test.each([
-  ['banner', '/images/default_banner_white_1920x320.png'],
-  ['photo', '/images/default_photo_white_200x200.png'],
-])('A %s that fails to load is replaced by its default, once', async (kind, defaultSrc) => {
+  ['banner', 'banner', '/images/default_banner_white_1920x320.png'],
+  ['photo', 'profile', '/images/default_photo_white_200x200.png'],
+])('A %s that fails to load is replaced by its default, once', async (kind, alt, defaultSrc) => {
   await fc.assert(
     fc.asyncProperty(
       fc.option(fc.webUrl()),
@@ -67,7 +67,8 @@ test.each([
         vi.mocked(fetchUserSettings).mockResolvedValue({ ...user, ...none, [kind]: url });
         render(<EditProfile />);
         await screen.findByLabelText('Display Name');
-        const image = document.querySelector<HTMLImageElement>(`img[src="${url ?? defaultSrc}"]`)!;
+        const image = screen.getByRole<HTMLImageElement>('img', { name: alt });
+        expect(image.getAttribute('src')).toContain(url ?? defaultSrc);
         const setSrc = vi.spyOn(image, 'src', 'set');
 
         for (let i = 0; i < failures; i++) fireEvent.error(image);

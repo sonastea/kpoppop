@@ -1,8 +1,9 @@
 import ErrorPage from 'components/ErrorPage';
-import { prefetchUser } from 'components/user/UserAPI';
+import { prefetchMeme, prefetchMemes } from 'components/meme/MemeAPI';
+import { prefetchUser, prefetchUserSettings } from 'components/user/UserAPI';
 import { AuthProvider } from 'contexts/AuthContext';
 import { ComponentType } from 'react';
-import { Outlet, createBrowserRouter } from 'react-router';
+import { Outlet, Params, createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { ToastContainer } from 'react-toastify/unstyled';
 import NavBar from './components/NavBar';
@@ -30,15 +31,40 @@ const Layout = () => {
 /**
  * Downloads a page when its route is first visited. `React.lazy` would do this too, but it only
  * starts after the first render and then waits up to 300ms before showing the page.
+ *
+ * `prefetch` requests what the page needs at the same time, instead of once it has downloaded.
  */
-const page = (load: () => Promise<{ default: ComponentType }>) => ({
+const page = (
+  load: () => Promise<{ default: ComponentType }>,
+  prefetch?: (params: Params) => void
+) => ({
   lazy: async () => ({ Component: (await load()).default }),
+  ...(prefetch && {
+    loader: ({ params }: { params: Params }) => {
+      prefetch(params);
+      return null;
+    },
+  }),
   // Without this, the nav waits for the page as well
   hydrateFallbackElement: <></>,
 });
 
-const memes = page(() => import('components/meme/MemePage'));
-const post = page(() => import('components/meme/Post'));
+const memes = page(
+  () => import('components/meme/MemePage'),
+  () => prefetchMemes(0)
+);
+const post = page(
+  () => import('components/meme/Post'),
+  ({ memeid }) => prefetchMeme(parseInt(memeid!))
+);
+const profile = page(
+  () => import('components/user/Profile'),
+  ({ username }) => prefetchUser(username!)
+);
+const settings = page(
+  () => import('components/user/EditProfile'),
+  () => prefetchUserSettings()
+);
 
 const router = createBrowserRouter([
   {
@@ -55,17 +81,9 @@ const router = createBrowserRouter([
       { path: 'register', ...page(() => import('components/user/Register')) },
       { path: 'register/redirect', ...page(() => import('components/user/RegisterRedirect')) },
       { path: 'email/verify', ...page(() => import('components/user/VerifyEmail')) },
-      {
-        path: 'user/:username',
-        // Runs while the page downloads, instead of waiting for it like the page itself would
-        loader: ({ params }) => {
-          prefetchUser(params.username!);
-          return null;
-        },
-        ...page(() => import('components/user/Profile')),
-      },
+      { path: 'user/:username', ...profile },
       { path: 'messages', ...page(() => import('components/user/Messages')) },
-      { path: 'profile/settings', ...page(() => import('components/user/EditProfile')) },
+      { path: 'profile/settings', ...settings },
       {
         path: 'employees-only-do-not-enter',
         ...page(() => import('components/admin/AdminPanel')),

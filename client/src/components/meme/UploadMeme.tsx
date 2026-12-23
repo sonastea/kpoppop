@@ -89,6 +89,11 @@ const UploadMeme = () => {
     }
   };
 
+  // Picking a file takes a while, and so does downloading what checks it
+  const preloadModel = () => {
+    import('./IdentifyImage.tsx').then(({ loadModel }) => loadModel()).catch(() => {});
+  };
+
   const handleChangeEvent = async ({ target }: { target: EventTarget }) => {
     const input = target as HTMLInputElement;
     const urlInput = document.getElementById('url-input-box')!;
@@ -216,6 +221,7 @@ const UploadMeme = () => {
                   accept="image/gif, image/jpg, image/jpeg, image/png, video/quicktime, video/mp4"
                   className="w-full"
                   {...register('file')}
+                  onClick={preloadModel}
                   onInput={handleChangeEvent}
                 />
               </div>

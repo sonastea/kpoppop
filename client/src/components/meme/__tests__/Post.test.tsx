@@ -29,7 +29,7 @@ describe('`Post` component', () => {
     expect(fetchMeme).toHaveBeenCalledWith(80085);
     expect(screen.getByRole('img', { name: meme.title })).toHaveAttribute(
       'src',
-      `${meme.url}?tr=w-640`
+      `${meme.url}?tr=w-640,c-at_max`
     );
     expect(screen.getByRole('link', { name: 'quora' })).toHaveAttribute('href', '/user/quora');
     expect(screen.getByText('Nice heart', { ignore: 'textarea' })).toBeInTheDocument();

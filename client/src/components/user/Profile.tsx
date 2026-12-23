@@ -5,7 +5,7 @@ import Notice from 'components/Notice';
 import { useAuth } from 'contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
-import { isVideo, memePath, squareThumbnail } from 'utils/meme';
+import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import SocialMedias, { SocialMediaLink } from './SocialMedias';
 import { fetchUser } from './UserAPI';
 
@@ -47,9 +47,9 @@ const Banner = ({ banner }: { banner?: string }) => (
     <picture>
       {banner && (
         <>
-          <source media="(max-width: 639px)" srcSet={`${banner}?tr=w-448`} />
+          <source media="(max-width: 639px)" srcSet={resized(banner, 448)} />
           {/* Cropped to what is visible on the narrowest of these screens */}
-          <source srcSet={`${banner}?tr=w-1536,h-480 1x, ${banner}?tr=w-1920,h-600 2x`} />
+          <source srcSet={`${resized(banner, 1536, 480)} 1x, ${resized(banner, 1920, 600)} 2x`} />
         </>
       )}
       <img
@@ -68,13 +68,7 @@ const Thumbnail = ({ url }: { url: string }) => {
 
   if (isVideo(url)) {
     return (
-      <video
-        className={className}
-        controls
-        muted
-        preload="none"
-        poster={squareThumbnail(`${url}/ik-thumbnail.jpg`, 480)}
-      >
+      <video className={className} controls muted preload="none" poster={videoPoster(url)}>
         <source src={url} type="video/mp4" />
       </video>
     );
@@ -85,8 +79,8 @@ const Thumbnail = ({ url }: { url: string }) => {
       // `loading` and `sizes` only work when they're set before `src`
       loading="lazy"
       sizes={THUMBNAIL_SIZES}
-      srcSet={THUMBNAIL_WIDTHS.map((w) => `${squareThumbnail(url, w)} ${w}w`).join(', ')}
-      src={squareThumbnail(url, 320)}
+      srcSet={THUMBNAIL_WIDTHS.map((w) => `${resized(url, w, w)} ${w}w`).join(', ')}
+      src={resized(url, 320, 320)}
       className={className}
       alt=""
     />
