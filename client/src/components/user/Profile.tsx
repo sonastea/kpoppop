@@ -1,4 +1,4 @@
-import { faComment, faGear, faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faComment, faPen, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
 import { useAuth } from 'contexts/AuthContext';
@@ -155,20 +155,20 @@ const Profile = () => {
 
   return (
     <div aria-busy={!data} data-can-transition={data && ''}>
-      <div className="mx-auto h-auto w-full max-w-(--breakpoint-2xl)">
-        <ProfileHeader profile={data}>
-          {username === user?.username && (
-            <div className="absolute top-0 right-[-15px] text-xs md:text-sm">
-              <a
-                aria-label="Profile settings"
-                href="/profile/settings"
-                className="w-full text-gray-500 hover:text-once"
-              >
-                <FontAwesomeIcon icon={faGear} className="hover:animate-spin-slow" />
-              </a>
-            </div>
-          )}
-        </ProfileHeader>
+      <div className="relative mx-auto h-auto w-full max-w-(--breakpoint-2xl)">
+        <ProfileHeader profile={data} />
+        {username === user?.username && (
+          <a
+            href="/profile/settings"
+            className="absolute top-3 right-3 rounded-full bg-white px-4 py-2 text-sm font-semibold
+              text-slate-700 shadow-sm outline-offset-2 outline-once-600 transition-[color,scale]
+              duration-150 ease-out hover:text-once-700 focus-visible:outline-2
+              motion-safe:active:scale-[0.97]"
+          >
+            <FontAwesomeIcon icon={faPen} className="mr-2" />
+            Edit profile
+          </a>
+        )}
         <Posts posts={data?.memes ?? []} />
       </div>
     </div>

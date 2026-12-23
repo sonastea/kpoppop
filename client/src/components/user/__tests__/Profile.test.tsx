@@ -41,13 +41,13 @@ describe('Render profile page according to authentication status', () => {
       'href',
       expect.stringMatching(/^\/meme\/80085\//)
     );
-    expect(screen.queryByRole('link', { name: 'Profile settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit profile' })).not.toBeInTheDocument();
   });
 
   test('Link to settings on your own profile', async () => {
     renderProfile();
 
-    expect(await screen.findByRole('link', { name: 'Profile settings' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Edit profile' })).toHaveAttribute(
       'href',
       '/profile/settings'
     );
@@ -57,7 +57,7 @@ describe('Render profile page according to authentication status', () => {
     renderProfile({ Context: { user: { id: 2, username: 'someoneElse' } } });
 
     expect(await screen.findByRole('heading', { name: 'mockUser' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Profile settings' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit profile' })).not.toBeInTheDocument();
   });
 
   test('Toggle between display name and username', async () => {

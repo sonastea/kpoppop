@@ -1,5 +1,5 @@
 import Avatar from 'components/Avatar';
-import { ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { gradientFor } from 'utils/gradient';
 import { isDataUrl, resized } from 'utils/meme';
 import SocialMedias, { SocialMediaLink } from './SocialMedias';
@@ -75,12 +75,10 @@ type ProfileHeaderProps = {
     socialMedias?: SocialMediaLink[];
     _count?: { memes: number; likedMemes: number };
   };
-  /** Shown next to the photo once it has loaded. */
-  children?: ReactNode;
 };
 
 /** Everything above the posts of a profile. Settings use this as the preview. */
-const ProfileHeader = ({ profile, children }: ProfileHeaderProps) => (
+const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
   <>
     <div className="h-[192px] w-full bg-gray-100">
       {profile && <Banner banner={profile.banner} username={profile.username} />}
@@ -106,7 +104,6 @@ const ProfileHeader = ({ profile, children }: ProfileHeaderProps) => (
             ) : (
               <div className="mt-[-50%] aspect-square rounded-full bg-gray-200" />
             )}
-            {profile && children}
           </div>
         </div>
         <div className="min-h-12 w-full lg:order-3 lg:w-1/3">
