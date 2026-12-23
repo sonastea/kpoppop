@@ -1,44 +1,85 @@
 import { faEdit, faTrashCan } from '@fortawesome/free-regular-svg-icons';
+import { faTrashCan as fasTrashCan, IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { deleteComment } from './MemeAPI';
+import { isModerator, useAuth } from 'contexts/AuthContext';
+import { useState } from 'react';
+import { deleteComment, toggleMemeComment } from './MemeAPI';
 
-const CommentButtons = (props: {
+type CommentButtonProps = {
+  label: string;
+  icon: IconDefinition;
+  highlighted?: boolean;
+  onClick: () => void;
+  children: string;
+};
+
+const CommentButton = ({ label, icon, highlighted, onClick, children }: CommentButtonProps) => (
+  <div
+    className={`${highlighted ? 'text-red-500' : ''} mx-2 flex space-x-1 hover:text-red-500
+      focus-visible:outline-offset-2`}
+    role="button"
+    aria-label={label}
+    onClick={onClick}
+    tabIndex={0}
+  >
+    <FontAwesomeIcon className="my-auto text-sm" icon={icon} />
+    <div className="my-auto whitespace-nowrap">{children}</div>
+  </div>
+);
+
+type CommentButtonsProps = {
   commentId: number;
+  isAuthor: boolean;
   isEditing: boolean;
   onToggleEdit: () => void;
   onDelete: () => void;
-}) => {
-  const handleDeleteComment = async () => {
-    await deleteComment(props.commentId).then((data) => {
-      if (data.id) props.onDelete();
-    });
+};
+
+const CommentButtons = (props: CommentButtonsProps) => {
+  const { commentId, isAuthor, isEditing, onToggleEdit, onDelete } = props;
+  const { user } = useAuth();
+  const [isActive, setActive] = useState(true);
+
+  const handleDelete = async () => {
+    const data = await deleteComment(commentId);
+    if (data.id) onDelete();
   };
+
+  const handleRemove = async () => {
+    const data = await toggleMemeComment(commentId);
+    if (data.id) setActive(data.active);
+  };
+
+  if (!isAuthor && !isModerator(user)) return null;
 
   return (
     <div className="flex flex-wrap justify-center overflow-auto p-1">
-      <div
-        className="mx-2 flex space-x-1 hover:text-red-500"
-        role="button"
-        aria-label="delete-comment"
-        onClick={handleDeleteComment}
-        tabIndex={0}
-      >
-        <FontAwesomeIcon className="my-auto text-sm" icon={faTrashCan} />
-        <div className="my-auto whitespace-nowrap">Delete</div>
-      </div>
-      <div
-        className="mx-2 flex space-x-1 hover:text-red-500"
-        role="button"
-        aria-label="edit-comment"
-        onClick={props.onToggleEdit}
-        tabIndex={0}
-      >
-        <FontAwesomeIcon className="my-auto text-sm" icon={faEdit} />
-        <div className={`${props.isEditing ? 'text-red-500' : ''} my-auto whitespace-nowrap`}>
-          {props.isEditing ? 'Cancel' : 'Edit'}
-        </div>
-      </div>
+      {isAuthor ? (
+        <>
+          <CommentButton label="delete-comment" icon={faTrashCan} onClick={handleDelete}>
+            Delete
+          </CommentButton>
+          <CommentButton
+            label="edit-comment"
+            icon={faEdit}
+            highlighted={isEditing}
+            onClick={onToggleEdit}
+          >
+            {isEditing ? 'Cancel' : 'Edit'}
+          </CommentButton>
+        </>
+      ) : (
+        <CommentButton
+          label="remove-comment"
+          icon={isActive ? faTrashCan : fasTrashCan}
+          highlighted={!isActive}
+          onClick={handleRemove}
+        >
+          {isActive ? 'Remove' : 'Removed'}
+        </CommentButton>
+      )}
     </div>
   );
 };
+
 export default CommentButtons;

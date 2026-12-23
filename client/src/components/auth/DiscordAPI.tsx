@@ -1,27 +1,7 @@
-import { API_URL } from 'Global.d';
+import { request } from 'utils/api';
 
-export const linkedDiscord = async () => {
-  return await fetch(`${API_URL}/auth/discord/linked`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-  }).then((response) => response.json());
-};
-
-export const linkDiscord = async (data: any) => {
-  return await fetch(`${API_URL}/auth/discord/link`, {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  }).then((response) => response.json());
-};
-
-export const createLocalLinkedUser = async (data: any) => {
-  return await fetch(`${API_URL}/auth/discord/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(data),
-  }).then((response) => response.json());
-};
+export const linkedDiscord = () => request('GET', '/auth/discord/linked');
+export const linkDiscord = (data: { username?: string; email?: string }) =>
+  request('PUT', '/auth/discord/link', data);
+export const createLocalLinkedUser = (data: { username: string; email: string }) =>
+  request('POST', '/auth/discord/register', data);

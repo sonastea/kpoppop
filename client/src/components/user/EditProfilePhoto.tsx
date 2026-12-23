@@ -1,6 +1,6 @@
 import { faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Cropper, { Area, Point } from 'react-easy-crop';
 import { getCroppedImg } from './Crop';
 
@@ -11,7 +11,7 @@ const EditProfilePhoto = ({
   editting,
 }: {
   image_src: string;
-  setCroppedUrl: React.Dispatch<React.SetStateAction<RequestInfo | URL | null>>;
+  setCroppedUrl: React.Dispatch<React.SetStateAction<string | null>>;
   setPhoto: React.Dispatch<React.SetStateAction<FileList | null | undefined>>;
   editting: React.Dispatch<React.SetStateAction<boolean>>;
 }) => {
@@ -22,29 +22,23 @@ const EditProfilePhoto = ({
   useEffect(() => {
     document.body.classList.add('overflow-hidden');
     window.scrollTo(0, 0);
+    return () => document.body.classList.remove('overflow-hidden');
   }, []);
 
-  const onCropComplete = useCallback((_croppedArea: Area, croppedAreaPixels: Area) => {
-    setCroppedAreaPixels(croppedAreaPixels);
-    window.localStorage.setItem('croppedArea', JSON.stringify(_croppedArea));
-  }, []);
-
-  const cancelEditting = useCallback(() => {
-    document.body.classList.remove('overflow-hidden');
+  const cancelEditting = () => {
     editting(false);
     setCroppedUrl(null);
     setPhoto(null);
-  }, [editting, setCroppedUrl, setPhoto]);
+  };
 
-  const showCroppedImage = useCallback(async () => {
+  const showCroppedImage = async () => {
     try {
-      const croppedImage = await getCroppedImg(image_src, croppedAreaPixels);
-      setCroppedUrl(croppedImage);
+      if (croppedAreaPixels) setCroppedUrl(await getCroppedImg(image_src, croppedAreaPixels));
     } catch (e) {
       console.error(e);
     }
     editting(false);
-  }, [croppedAreaPixels, image_src, setCroppedUrl]);
+  };
 
   return (
     <div className="absolute inset-0 z-40 bg-zinc-300/30 backdrop-blur-md">
@@ -57,7 +51,7 @@ const EditProfilePhoto = ({
           maxZoom={3}
           zoom={zoom}
           onCropChange={setCrop}
-          onCropComplete={onCropComplete}
+          onCropComplete={(_area, pixels) => setCroppedAreaPixels(pixels)}
           onZoomChange={setZoom}
         />
         <div
@@ -74,7 +68,7 @@ const EditProfilePhoto = ({
         <button
           className="text-md absolute -top-1/4 right-0 z-40 rounded-md bg-once-200 p-1 text-once-800
             shadow-xs shadow-once-400 hover:bg-once-300 md:text-xl"
-          onClick={() => showCroppedImage()}
+          onClick={showCroppedImage}
           type="button"
         >
           Apply

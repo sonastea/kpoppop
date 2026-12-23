@@ -1,9 +1,8 @@
-import { KeyboardEvent, useRef } from 'react';
+import { useAuth } from 'contexts/AuthContext';
+import { Message } from 'proto/ipc/ts/messages';
+import { KeyboardEvent } from 'react';
 import MessagesSocket from './socket';
 import { UserCardProps } from './UserCard';
-import { Message } from 'proto/ipc/ts/messages';
-import { useAuth } from 'contexts/AuthContext';
-import { noop } from 'lodash';
 
 const MessageInputBox = ({
   recipient,
@@ -14,40 +13,25 @@ const MessageInputBox = ({
   message: string;
   setMessage: React.Dispatch<React.SetStateAction<string>>;
 }) => {
-  const chatInput = useRef<HTMLTextAreaElement | null>(null);
   const { user } = useAuth();
   const ws = MessagesSocket((socket) => socket.ws);
 
-  const encodedMessage = (userId: number): Uint8Array => {
-    try {
-      const m = Message.encode({
-        convid: recipient.convid,
-        to: recipient.id,
-        from: userId,
-        content: message,
-        read: false,
-        fromSelf: recipient.id === user?.id,
-        createdAt: new Date().toISOString(),
-      }).finish();
-      return m;
-    } catch (e) {
-      noop(e);
-      return new Uint8Array(0);
-    }
-  };
-
   const sendMessage = () => {
-    if (message === '') return;
-    if (ws && user && user.id) {
-      const payload = encodedMessage(user.id);
+    if (message === '' || !ws || !user?.id) return;
 
-      if (payload) {
-        ws.send(payload);
-      }
-    }
+    const encoded = Message.encode({
+      convid: recipient.convid,
+      to: recipient.id,
+      from: user.id,
+      content: message,
+      read: false,
+      fromSelf: recipient.id === user.id,
+      createdAt: new Date().toISOString(),
+    }).finish();
+    ws.send(encoded as Uint8Array<ArrayBuffer>);
   };
 
-  const handleSendMessage = async (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.code === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
@@ -59,24 +43,22 @@ const MessageInputBox = ({
       <div className="flex rounded-lg bg-white shadow-xs">
         <div className="flex-1">
           <textarea
-            autoFocus={true}
+            autoFocus
             id="message-input"
             className="block w-full overflow-hidden bg-transparent px-4 py-4 whitespace-nowrap
               outline-hidden"
-            ref={chatInput}
             placeholder="Start a new message"
             style={{ resize: 'none' }}
             rows={1}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={handleSendMessage}
+            onKeyDown={handleKeyDown}
           />
         </div>
         <div className="flex content-center items-center p-2">
           <div className="flex-1">
             <button
-              className={`inline-block h-10 w-10 rounded-full hover:rounded-full
-                hover:bg-once-200/75`}
+              className="inline-block h-10 w-10 rounded-full hover:bg-once-200/75"
               onClick={sendMessage}
             >
               <span className="inline-block align-text-bottom">

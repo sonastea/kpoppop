@@ -1,5 +1,4 @@
 import userEvent from '@testing-library/user-event';
-import Home from 'components/Home';
 import NavBar from 'components/NavBar';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { render, screen } from 'utils/test-utils';
@@ -10,8 +9,7 @@ const renderApp = (options?: Parameters<typeof render>[1]) =>
     <MemoryRouter initialEntries={['/']}>
       <NavBar />
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/memes" element={<div>memes page</div>} />
+        <Route path="/" element={<div>memes page</div>} />
         <Route path="/login" element={<div>login page</div>} />
         <Route path="/user/:username" element={<div>profile page</div>} />
       </Routes>
@@ -26,12 +24,6 @@ const expectLinks = (name: string, href: string) => {
 };
 
 describe('Render app according to authentication status', () => {
-  test('Home redirects to the memes page', async () => {
-    renderApp();
-
-    expect(await screen.findByText('memes page')).toBeInTheDocument();
-  });
-
   test('Render app as anonymous user', async () => {
     renderApp({ Context: { user: undefined } });
 
@@ -51,7 +43,7 @@ describe('Render app according to authentication status', () => {
     expectLinks('Home', '/');
     expect(screen.queryByRole('link', { name: 'Login' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'mockUser' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'mockUser' }));
     const profile = await screen.findByRole('menuitem', { name: 'Profile' });
     expect(profile).toHaveAttribute('href', '/user/mockUser');
     await userEvent.click(profile);
@@ -62,7 +54,7 @@ describe('Render app according to authentication status', () => {
     const logout = vi.fn();
     renderApp({ Context: { logout } });
 
-    await userEvent.click(screen.getByRole('button', { name: 'mockUser' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'mockUser' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Logout' }));
     expect(logout).toHaveBeenCalledTimes(1);
   });

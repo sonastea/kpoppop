@@ -1,10 +1,6 @@
 import { MessageProps } from 'components/user/Messages';
-import { MutableRefObject } from 'react';
+import { memo, RefObject } from 'react';
 import Message from './Message';
-
-type MessageListProps = {
-  [key: string]: MessageProps[];
-};
 
 export type MessageModalProps = {
   daysFromNow: number;
@@ -13,39 +9,36 @@ export type MessageModalProps = {
   showDate: boolean;
 };
 
+type MessagesListProps = {
+  /** Keyed by the day they were sent on. */
+  messages: Record<string, MessageProps[]>;
+  bottomRef: RefObject<HTMLLIElement | null>;
+};
+
 const DAY = 86400000;
 
-const MessagesList = ({
-  messages,
-  bottomRef,
-}: {
-  messages: MessageListProps;
-  bottomRef: MutableRefObject<HTMLLIElement | null>;
-}) => {
-  return (
-    <>
-      {Object.entries(messages).map(([date, msgs]) => {
-        const daysFromNow =
-          (Date.parse(new Date().toISOString().split('T')[0]) - Date.parse(date)) / DAY;
+// Memoized so that typing a message doesn't render the whole conversation on every key
+const MessagesList = memo(({ messages, bottomRef }: MessagesListProps) => {
+  const today = Date.parse(new Date().toISOString().split('T')[0]);
 
-        return msgs.map((message, index) => {
-          const mostRecent = index === msgs.length - 1;
-          const showDate = mostRecent && daysFromNow === 0;
+  return Object.entries(messages).map(([date, msgs]) => {
+    const daysFromNow = (today - Date.parse(date)) / DAY;
 
-          return (
-            <Message
-              daysFromNow={daysFromNow}
-              message={message}
-              mostRecent={mostRecent}
-              key={date + index}
-              showDate={showDate}
-              ref={bottomRef}
-            />
-          );
-        });
-      })}
-    </>
-  );
-};
+    return msgs.map((message, index) => {
+      const mostRecent = index === msgs.length - 1;
+
+      return (
+        <Message
+          daysFromNow={daysFromNow}
+          message={message}
+          mostRecent={mostRecent}
+          key={date + index}
+          showDate={mostRecent && daysFromNow === 0}
+          ref={bottomRef}
+        />
+      );
+    });
+  });
+});
 
 export default MessagesList;

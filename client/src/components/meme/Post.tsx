@@ -1,13 +1,15 @@
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Notice from 'components/Notice';
 import { DAY } from 'Global.d';
-import { lazy, useEffect, useState } from 'react';
+import useReportCommentStore from 'hooks/useReportComment';
+import useReportUserStore from 'hooks/useReportUser';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import InteractiveButtons from './InteractiveButtons';
 import InteractiveComments, { type CommentProps } from './InteractiveComments';
 import { fetchMeme } from './MemeAPI';
 import MemeLazyImage from './MemeLazyImage';
-import PostNonexistent from './PostNonexistent';
 
 const ReportCommentModal = lazy(() => import('components/user/ReportCommentModal'));
 const ReportUserModal = lazy(() => import('components/user/ReportUserModal'));
@@ -34,6 +36,8 @@ const Post = () => {
   const [meme, setMeme] = useState<PostProps>({} as PostProps);
   const [commentsAdded, setCommentsAdded] = useState(0);
   const [loading, setLoading] = useState(true);
+  const isReportingComment = useReportCommentStore((state) => state.commentId !== null);
+  const isReportingUser = useReportUserStore((state) => state.user !== null);
 
   useEffect(() => {
     const loadMeme = async (id: number) => {
@@ -56,13 +60,15 @@ const Post = () => {
 
   // The API responds with an empty object when the post doesn't exist
   if (!meme?.id) {
-    return <PostNonexistent message={'Post does not exist'} />;
+    return <Notice message="Post does not exist" />;
   }
 
   return (
     <>
-      <ReportCommentModal />
-      <ReportUserModal />
+      <Suspense>
+        {isReportingComment && <ReportCommentModal />}
+        {isReportingUser && <ReportUserModal />}
+      </Suspense>
       <div className="mb-2 shadow-xs md:mx-auto md:w-3/5">
         <div className="flex flex-col overflow-auto border-x md:flex-row md:flex-wrap">
           <div className="m-2 w-64 max-w-3xl self-center md:w-80 2xl:w-96">

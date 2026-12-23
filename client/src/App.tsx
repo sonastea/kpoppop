@@ -1,38 +1,20 @@
 import ErrorPage from 'components/ErrorPage';
-import LoadingUI from 'components/LoadingUI';
 import { AuthProvider } from 'contexts/AuthContext';
-import { lazy, useMemo } from 'react';
+import { ComponentType } from 'react';
 import { Outlet, createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { ToastContainer } from 'react-toastify/unstyled';
 import NavBar from './components/NavBar';
 import 'react-toastify/ReactToastify.css';
 
-const MemePage = lazy(() => import('components/meme/MemePage'));
-const Post = lazy(() => import('components/meme/Post'));
-const ContactUs = lazy(() => import('components/ContactUs'));
-const Login = lazy(() => import('./components/user/Login'));
-const Register = lazy(() => import('./components/user/Register'));
-const RegisterRedirect = lazy(() => import('./components/user/RegisterRedirect'));
-const VerifyEmail = lazy(() => import('./components/user/VerifyEmail'));
-const Profile = lazy(() => import('./components/user/Profile'));
-const Messages = lazy(() => import('./components/user/Messages'));
-const EditProfile = lazy(() => import('./components/user/EditProfile'));
-const AdminPanel = lazy(() => import('components/admin/AdminPanel'));
-
-const preconnectApi =
-  process.env.NODE_ENV === 'production' ? 'https://api.kpoppop.com' : 'https://localhost:5000';
-
 const Layout = () => {
   return (
     <>
-      <link rel="preconnect" href="https://ik.imagekit.io" />
-      <link rel="preconnect" href={preconnectApi} />
       <ToastContainer
         autoClose={1000}
         closeOnClick
         draggable
-        hideProgressBar={true}
+        hideProgressBar
         position="top-right"
         limit={3}
       />
@@ -44,41 +26,52 @@ const Layout = () => {
   );
 };
 
+/**
+ * Downloads a page when its route is first visited. `React.lazy` would do this too, but it only
+ * starts after the first render and then waits up to 300ms before showing the page.
+ */
+const page = (load: () => Promise<{ default: ComponentType }>) => ({
+  lazy: async () => ({ Component: (await load()).default }),
+  // Without this, the nav waits for the page as well
+  hydrateFallbackElement: <></>,
+});
+
+const memes = page(() => import('components/meme/MemePage'));
+const post = page(() => import('components/meme/Post'));
+
 const router = createBrowserRouter([
   {
     path: '/',
     element: <Layout />,
-    hydrateFallbackElement: <LoadingUI />,
     ErrorBoundary: ErrorPage,
     children: [
-      { index: true, Component: MemePage },
-      { path: 'memes', Component: MemePage },
-      { path: 'meme/:memeid/', Component: Post },
-      { path: 'meme/:memeid/:title', Component: Post },
-      { path: 'contact', Component: ContactUs },
-      { path: 'login', Component: Login },
-      { path: 'register', Component: Register },
-      { path: 'register/redirect', Component: RegisterRedirect },
-      { path: 'email/verify', Component: VerifyEmail },
-      { path: 'user/:username', Component: Profile },
-      { path: 'messages', Component: Messages },
-      { path: 'profile/settings', Component: EditProfile },
-      { path: 'employees-only-do-not-enter', Component: AdminPanel },
+      { index: true, ...memes },
+      { path: 'memes', ...memes },
+      { path: 'meme/:memeid/', ...post },
+      { path: 'meme/:memeid/:title', ...post },
+      { path: 'contact', ...page(() => import('components/ContactUs')) },
+      { path: 'login', ...page(() => import('components/user/Login')) },
+      { path: 'register', ...page(() => import('components/user/Register')) },
+      { path: 'register/redirect', ...page(() => import('components/user/RegisterRedirect')) },
+      { path: 'email/verify', ...page(() => import('components/user/VerifyEmail')) },
+      { path: 'user/:username', ...page(() => import('components/user/Profile')) },
+      { path: 'messages', ...page(() => import('components/user/Messages')) },
+      { path: 'profile/settings', ...page(() => import('components/user/EditProfile')) },
+      {
+        path: 'employees-only-do-not-enter',
+        ...page(() => import('components/admin/AdminPanel')),
+      },
     ],
   },
 ]);
 
-const App = () => {
-  const initialUser = useMemo(() => {
-    const storedUser = sessionStorage.getItem('current-user');
-    return storedUser ? JSON.parse(storedUser) : undefined;
-  }, []);
+const storedUser = sessionStorage.getItem('current-user');
+const initialUser = storedUser ? JSON.parse(storedUser) : undefined;
 
-  return (
-    <AuthProvider initialUser={initialUser}>
-      <RouterProvider router={router} />
-    </AuthProvider>
-  );
-};
+const App = () => (
+  <AuthProvider initialUser={initialUser}>
+    <RouterProvider router={router} />
+  </AuthProvider>
+);
 
 export default App;

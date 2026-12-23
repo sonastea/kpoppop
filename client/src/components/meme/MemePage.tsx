@@ -1,7 +1,5 @@
-import { lazy } from 'react';
-
-const ScrollToTopButton = lazy(() => import('components/button/ScrollToTopButton'));
-const Memes = lazy(() => import('./Memes'));
+import ScrollToTopButton from 'components/button/ScrollToTopButton';
+import Memes from './Memes';
 
 const MemePage = () => {
   return (

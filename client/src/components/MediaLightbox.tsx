@@ -6,44 +6,26 @@ import 'yet-another-react-lightbox/styles.css';
 
 type MediaLightboxProps = {
   open: boolean;
-  setOpen: () => void;
+  close: () => void;
   src: string;
   alt: string;
   isVideo: boolean;
 };
 
-const MediaLightbox = ({ open, setOpen, src, alt, isVideo }: MediaLightboxProps) => {
-  if (isVideo) {
-    return (
-      <Lightbox
-        open={open}
-        close={setOpen}
-        captions={{ descriptionTextAlign: 'center' }}
-        plugins={[Video]}
-        render={{
-          buttonPrev: () => null,
-          buttonNext: () => null,
-        }}
-        slides={[{ type: 'video', sources: [{ src: src, type: 'video/mp4' }] }]}
-        styles={{ container: { backgroundColor: 'rgba(0, 0, 0, .90)' } }}
-      />
-    );
-  }
-
-  return (
-    <Lightbox
-      open={open}
-      close={setOpen}
-      captions={{ descriptionTextAlign: 'center' }}
-      plugins={[Captions]}
-      render={{
-        buttonPrev: () => null,
-        buttonNext: () => null,
-      }}
-      slides={[{ src: src, description: alt, alt: alt }]}
-      styles={{ container: { backgroundColor: 'rgba(0, 0, 0, .90)' } }}
-    />
-  );
-};
+const MediaLightbox = ({ open, close, src, alt, isVideo }: MediaLightboxProps) => (
+  <Lightbox
+    open={open}
+    close={close}
+    captions={{ descriptionTextAlign: 'center' }}
+    plugins={[isVideo ? Video : Captions]}
+    render={{ buttonPrev: () => null, buttonNext: () => null }}
+    slides={[
+      isVideo
+        ? { type: 'video', sources: [{ src, type: 'video/mp4' }] }
+        : { src, description: alt, alt },
+    ]}
+    styles={{ container: { backgroundColor: 'rgba(0, 0, 0, .90)' } }}
+  />
+);
 
 export default MediaLightbox;

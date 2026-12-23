@@ -4,19 +4,21 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { DAY } from 'Global.d';
 import { useAuth } from 'contexts/AuthContext';
 import useRemoveMemeStore from 'hooks/useRemoveMeme';
-import { throttle } from 'lodash';
+import throttle from 'lodash/throttle';
 import { Suspense, lazy, useEffect, useState } from 'react';
-import 'react-lazy-load-image-component/src/effects/blur.css';
 import { toast } from 'react-toastify/unstyled';
 import { memePath } from 'utils/meme';
+import useReportMemeStore from './hooks/useReportMeme';
+import useUploadMemeStore from './hooks/useUploadMeme';
+import InteractiveButtons from './InteractiveButtons';
 import { fetchMemes } from './MemeAPI';
 import MemeLazyImage from './MemeLazyImage';
+import MemeMenu from './MemeMenu';
 import MemesSkeletonLoader from './MemesSkeletonLoader';
 
+// None of these are needed to see the memes, so they load afterwards or when they're opened
 const ConfirmationDialog = lazy(() => import('./ConfirmationDialog'));
-const InteractiveButtons = lazy(() => import('./InteractiveButtons'));
 const LoginModal = lazy(() => import('../user/LoginModal'));
-const MemeMenu = lazy(() => import('./MemeMenu'));
 const ReportMemeModal = lazy(() => import('./ReportMemeModal'));
 const UploadMeme = lazy(() => import('./UploadMeme'));
 
@@ -41,48 +43,16 @@ type Meme = {
 
 const Memes = () => {
   const { user } = useAuth();
-  const [posts, setPosts] = useState([] as any);
+  const [posts, setPosts] = useState<Meme[]>([]);
   const [loading, setLoading] = useState(true);
-  const hasPosts = posts.length > 0;
-
   const [postsRef] = useAutoAnimate<HTMLUListElement>();
 
-  const [title, setTitle] = useState<string>('');
-  const { memeId: currentMemeId } = useRemoveMemeStore();
-
-  useEffect(() => {
-    const preloadFirstMemes = async () => {
-      const firstMemes = posts.slice(0, 3);
-      const urlsToPreload = firstMemes.map((meme: Meme) => {
-        let baseSrc = meme.url;
-        if (!baseSrc.endsWith('.mp4')) {
-          if (window.matchMedia('(max-width: 639px)').matches) {
-            baseSrc += '?tr=w-336';
-          } else if (window.matchMedia('(min-width: 640px)').matches) {
-            baseSrc += '?tr=w-672';
-          }
-        }
-        return baseSrc;
-      });
-
-      await Promise.all(
-        urlsToPreload.map((url: string) => {
-          return new Promise((resolve, reject) => {
-            const image = new Image();
-            image.onload = resolve;
-            image.onerror = reject;
-            image.src = url;
-          });
-        })
-      );
-    };
-
-    if (hasPosts) {
-      preloadFirstMemes().catch(() => {
-        toast.error('Unable to fetch memes. Please try again later.');
-      });
-    }
-  }, [hasPosts]);
+  const removingId = useRemoveMemeStore((state) => state.memeId);
+  const isReporting = useReportMemeStore((state) => state.memeId !== null);
+  const showUploadMeme = useUploadMemeStore((state) => state.showUploadMeme);
+  // Stays mounted after closing it, so that a half finished post isn't lost
+  const [uploadOpened, setUploadOpened] = useState(showUploadMeme);
+  if (showUploadMeme && !uploadOpened) setUploadOpened(true);
 
   useEffect(() => {
     let cursor = 0;
@@ -101,7 +71,7 @@ const Memes = () => {
         } else {
           const isFirstPage = cursor === 0;
           cursor = memes[memes.length - 1].id;
-          setPosts((prev: Meme[]) => (isFirstPage ? memes : [...prev, ...memes]));
+          setPosts((prev) => (isFirstPage ? memes : [...prev, ...memes]));
         }
       } catch (error) {
         if (cursor === 0 && error instanceof Error && error.message === 'Failed to fetch') {
@@ -127,79 +97,75 @@ const Memes = () => {
   }, []);
 
   const removeMemeFromList = (memeId: number) => {
-    setPosts((posts: Meme[]) => posts.filter((m: Meme) => m.id !== memeId));
+    setPosts((posts) => posts.filter((meme) => meme.id !== memeId));
   };
-
-  useEffect(() => {
-    const meme: Meme | undefined = posts.find((m: Meme) => m.id === currentMemeId);
-    if (meme?.title) {
-      setTitle(meme?.title ?? '');
-    }
-  }, [currentMemeId, posts]);
 
   return (
     <>
+      <Suspense>{!user && <LoginModal />}</Suspense>
+      <Suspense>{isReporting && <ReportMemeModal />}</Suspense>
       <Suspense>
-        {!user && <LoginModal />}
-        <ReportMemeModal />
-        <ConfirmationDialog title={title} updateList={removeMemeFromList} />
+        {removingId !== null && (
+          <ConfirmationDialog
+            title={posts.find((meme) => meme.id === removingId)?.title}
+            updateList={removeMemeFromList}
+          />
+        )}
       </Suspense>
-      <UploadMeme />
+      <Suspense>{uploadOpened && <UploadMeme />}</Suspense>
       <ul className="meme-container flex flex-col items-center overflow-hidden" ref={postsRef}>
-        {loading && !hasPosts && <MemesSkeletonLoader />}
-        {posts &&
-          posts.map((meme: Meme, index: number) => {
-            return (
-              <li
-                className="my-2 w-full border bg-white shadow-xs sm:max-w-2xl sm:rounded-md"
-                key={meme.id}
-              >
-                <div className="author-bar mx-4 mt-4 mb-2 flex flex-wrap leading-normal md:text-xl">
-                  <a
-                    className="px-1 font-bold hover:text-once-800
-                      focus-visible:outline-offset-[-1px]"
-                    href={`/user/${meme.author.username}`}
-                  >
-                    {meme.author.username}
-                  </a>
-                  <div className="ml-2 pr-4">
-                    <span className="text-xs text-gray-500 sm:text-sm">
-                      {DAY(meme.createdAt).fromNow()}
-                    </span>
-                  </div>
-                  <div className="ml-auto">
-                    <MemeMenu authorId={meme.authorId} memeId={meme.id} />
-                  </div>
+        {loading && posts.length === 0 && <MemesSkeletonLoader />}
+        {posts.map((meme, index) => {
+          return (
+            <li
+              className="my-2 w-full border bg-white shadow-xs sm:max-w-2xl sm:rounded-md"
+              key={meme.id}
+            >
+              <div className="author-bar mx-4 mt-4 mb-2 flex flex-wrap leading-normal md:text-xl">
+                <a
+                  className="px-1 font-bold hover:text-once-800 focus-visible:outline-offset-[-1px]"
+                  href={`/user/${meme.author.username}`}
+                >
+                  {meme.author.username}
+                </a>
+                <div className="ml-2 pr-4">
+                  <span className="text-xs text-gray-500 sm:text-sm">
+                    {DAY(meme.createdAt).fromNow()}
+                  </span>
                 </div>
-                <div className="mx-4 my-2 flex">
-                  <a
-                    className="my-2 text-sm text-slate-900 outline-offset-4 hover:underline
-                      md:text-lg"
-                    href={memePath(meme.id, meme.title)}
-                  >
-                    {meme.title}
-                  </a>
+                <div className="ml-auto">
+                  <MemeMenu authorId={meme.authorId} memeId={meme.id} />
                 </div>
-                <div className="inline-flex w-full content-center justify-center">
-                  <MemeLazyImage
-                    key={meme.id}
-                    id={meme.id}
-                    src={meme.url}
-                    title={meme.title}
-                    alt={meme.title}
-                    visibleByDefault={index < 2}
-                  />
-                </div>
-                <InteractiveButtons
-                  memeId={meme.id}
-                  memeTitle={meme.title}
-                  liked={meme.likes.length > 0}
-                  comments={meme._count.comments}
-                  likes={meme._count.likes}
+              </div>
+              <div className="mx-4 my-2 flex">
+                <a
+                  className="my-2 text-sm text-slate-900 outline-offset-4 hover:underline
+                    md:text-lg"
+                  href={memePath(meme.id, meme.title)}
+                >
+                  {meme.title}
+                </a>
+              </div>
+              <div className="inline-flex w-full content-center justify-center">
+                <MemeLazyImage
+                  key={meme.id}
+                  id={meme.id}
+                  src={meme.url}
+                  title={meme.title}
+                  alt={meme.title}
+                  visibleByDefault={index < 2}
                 />
-              </li>
-            );
-          })}
+              </div>
+              <InteractiveButtons
+                memeId={meme.id}
+                memeTitle={meme.title}
+                liked={meme.likes.length > 0}
+                comments={meme._count.comments}
+                likes={meme._count.likes}
+              />
+            </li>
+          );
+        })}
       </ul>
 
       <div id="scroll-load-div" className="page-number flex justify-center p-5">

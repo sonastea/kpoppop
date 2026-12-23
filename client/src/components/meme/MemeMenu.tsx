@@ -1,103 +1,60 @@
-import { faEllipsis } from '@fortawesome/free-solid-svg-icons';
+import { faFlag } from '@fortawesome/free-regular-svg-icons';
+import { faBan, faGavel, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useAuth } from 'contexts/AuthContext';
-import { useEffect, useState } from 'react';
-import useMemeMenuButtons from './hooks/useMemeMenuButtons';
-import {
-  autoUpdate,
-  flip,
-  offset,
-  shift,
-  useClick,
-  useDismiss,
-  useFloating,
-  useInteractions,
-  useTransitionStyles,
-} from '@floating-ui/react';
+import PopoverMenu, { MenuItem } from 'components/PopoverMenu';
+import { isModerator, useAuth } from 'contexts/AuthContext';
+import useRemoveMemeStore from 'hooks/useRemoveMeme';
+import { toast } from 'react-toastify/unstyled';
+import useReportMemeStore from './hooks/useReportMeme';
+import { toggleMeme } from './MemeAPI';
 
 const MemeMenu = ({ authorId, memeId }: { authorId: number; memeId: number }) => {
-  const [isAuthorized, setAuthorized] = useState<boolean>(false);
-  const [open, setOpen] = useState(false);
   const { user } = useAuth();
-  const isAuthor = user?.id === authorId;
-  const { DefaultMenuButtons, LoggedInMenuButtons, ModerationMenuButtons } = useMemeMenuButtons(
-    user?.id ?? false,
-    memeId
-  );
+  const reportingMeme = useReportMemeStore((state) => state.reportingMeme);
+  const confirmRemoval = useRemoveMemeStore((state) => state.open);
 
-  const { context, refs, floatingStyles } = useFloating({
-    open: open,
-    onOpenChange: setOpen,
-    whileElementsMounted: autoUpdate,
-    middleware: [
-      offset(({ rects }) => {
-        return -rects.reference.height / 2 - rects.floating.height / 2;
-      }),
-      flip(),
-      shift({ padding: 4 }),
-    ],
-  });
+  const handleReport = () => {
+    if (!user?.id) window.location.href = '/login';
+    else reportingMeme(memeId);
+  };
 
-  const { isMounted, styles: transitionStyles } = useTransitionStyles(context, {
-    initial: {
-      opacity: 0,
-    },
-    close: {
-      opacity: 0,
-    },
-    open: {
-      opacity: 1,
-    },
-    duration: {
-      open: 150,
-      close: 100,
-    },
-  });
-
-  const dismiss = useDismiss(context);
-  const click = useClick(context);
-  const { getReferenceProps, getFloatingProps } = useInteractions([click, dismiss]);
-
-  useEffect(() => {
-    if (user?.role === 'MODERATOR' || user?.role === 'ADMIN') setAuthorized(true);
-  }, [user?.role]);
+  const handleToggle = async () => toast.warning(JSON.stringify(await toggleMeme(memeId)));
 
   return (
-    <div>
-      <button
-        className="group rounded-full outline-hidden"
-        ref={refs.setReference}
-        aria-label="Meme menu"
-        role="button"
-        {...getReferenceProps()}
-      >
-        <FontAwesomeIcon
-          className="rounded-full p-1 group-hover:rounded-full group-hover:bg-slate-200
-            group-focus-visible:rounded-full group-focus-visible:bg-slate-200
-            group-focus-visible:outline"
-          icon={faEllipsis}
-        />
-      </button>
-      {isMounted && (
-        <div style={transitionStyles}>
-          <div
-            className="absolute z-100"
-            ref={refs.setFloating}
-            style={floatingStyles}
-            {...getFloatingProps()}
+    <PopoverMenu label="Meme menu">
+      {user?.id === authorId ? (
+        <MenuItem
+          label="remove-meme"
+          icon={<FontAwesomeIcon className="text-lg text-red-500" icon={faXmark} />}
+          onClick={() => confirmRemoval(memeId)}
+        >
+          Remove
+        </MenuItem>
+      ) : (
+        isModerator(user) && (
+          <MenuItem
+            label="toggle-meme"
+            icon={
+              <span className="fa-layers my-auto w-[18px]">
+                <FontAwesomeIcon className="text-red-600" icon={faBan} />
+                <FontAwesomeIcon size="xs" icon={faGavel} />
+              </span>
+            }
+            onClick={handleToggle}
           >
-            <div
-              className="overflow-hidden rounded-md border border-gray-200 bg-white text-sm
-                shadow-xs"
-            >
-              {isAuthor && LoggedInMenuButtons}
-              {isAuthorized && !isAuthor && ModerationMenuButtons}
-              {DefaultMenuButtons}
-            </div>
-          </div>
-        </div>
+            Toggle active
+          </MenuItem>
+        )
       )}
-    </div>
+      <MenuItem
+        label="report-meme"
+        className={user?.id ? '' : 'cursor-not-allowed'}
+        icon={<FontAwesomeIcon className="text-red-500" icon={faFlag} flip="horizontal" />}
+        onClick={handleReport}
+      >
+        {user?.id ? 'Report meme' : 'Login to report'}
+      </MenuItem>
+    </PopoverMenu>
   );
 };
 

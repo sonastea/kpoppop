@@ -1,29 +1,24 @@
+import Avatar from 'components/Avatar';
 import UserMenu from 'components/user/UserMenu';
 import UserTooltip from 'components/user/UserTooltip';
 import { useAuth } from 'contexts/AuthContext';
 import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import CommentButtons from './CommentButtons';
-import CommentModerationButtons from './CommentModerationButtons';
 import { commentError, CommentProps, MAX_COMMENT_CHAR_LENGTH } from './InteractiveComments';
 import { editComment } from './MemeAPI';
 
+const nameBackground = ({ id, role }: CommentProps['user'], memeOwnerId: number) => {
+  if (role === 'ADMIN') return 'bg-once-500';
+  if (id === memeOwnerId) return 'bg-once-900 text-white';
+  return role === 'MODERATOR' ? 'bg-blue-400' : '';
+};
+
 const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: () => void }) => {
   const [comment, setComment] = useState<CommentProps>(props.props);
-  const [newComment, setNewComment] = useState<string>(props.props.text);
-  const [isEditing, setEditing] = useState<boolean>(false);
+  const [newComment, setNewComment] = useState(comment.text);
+  const [isEditing, setEditing] = useState(false);
   const { user } = useAuth();
-  const isAuthor = comment.user.id === user?.id;
-
-  const user_bg = ['self-center', 'rounded-md', 'ml-2']
-    .concat(
-      comment.user.id === props.memeOwnerId && comment.user.role !== 'ADMIN'
-        ? ['text-white', 'bg-once-900']
-        : [],
-      comment.user.role === 'ADMIN' ? ['bg-once-500'] : [],
-      comment.user.role === 'MODERATOR' ? ['bg-blue-400'] : []
-    )
-    .join(' ');
 
   const handleEditComment = async () => {
     const error = commentError(newComment);
@@ -32,44 +27,23 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
       return;
     }
 
-    await editComment(newComment, comment.id).then(
-      (data: { id: number; text: string; updatedAt: string; edited: boolean }) => {
-        if (data.id) {
-          setEditing(false);
-          setComment((prev) => ({
-            ...prev,
-            text: data.text,
-            updatedAt: data.updatedAt,
-            edited: data.edited,
-          }));
-        }
-      }
-    );
+    const { id, text, updatedAt, edited } = await editComment(newComment, comment.id);
+    if (id) {
+      setEditing(false);
+      setComment((prev) => ({ ...prev, text, updatedAt, edited }));
+    }
   };
+
+  const updatedAt = new Date(comment.updatedAt);
 
   return (
     <div className="comment-container p-2">
       <div className="mb-1 flex flex-wrap gap-x-2 font-bold">
-        <picture>
-          <source
-            media="(max-width: 639px)"
-            srcSet={
-              comment.user.photo
-                ? `${comment.user.photo}?tr=w-72`
-                : '/images/default_photo_white_200x200.png'
-            }
-          />
-          <img
-            className="h-12 w-12 rounded-full"
-            src={
-              comment.user.photo
-                ? `${comment.user.photo}?tr=w-100`
-                : '/images/default_photo_white_200x200.png'
-            }
-            alt={`${comment.user.username} profile`}
-          />
-        </picture>
-        <span className={user_bg}>
+        <Avatar photo={comment.user.photo} alt={`${comment.user.username} profile`} />
+        <span
+          className={`ml-2 self-center rounded-md ${nameBackground( comment.user, props.memeOwnerId
+            )}`}
+        >
           <UserTooltip comment={comment} />
         </span>
         <span className="ml-auto">
@@ -80,10 +54,7 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
         <p className="whitespace-pre-wrap">{comment.text}</p>
         {comment.edited && (
           <p className="text-right text-xs text-gray-400/90">
-            Edited{' '}
-            {`${new Date(comment.updatedAt).toLocaleTimeString()} ${new Date(
-              comment.updatedAt
-            ).toLocaleDateString()}`}
+            Edited {updatedAt.toLocaleTimeString()} {updatedAt.toLocaleDateString()}
           </p>
         )}
       </div>
@@ -115,16 +86,15 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
           </div>
         </div>
       </div>
-      {isAuthor && (
-        <CommentButtons
-          commentId={comment.id}
-          isEditing={isEditing}
-          onToggleEdit={() => setEditing((editing) => !editing)}
-          onDelete={props.onDelete}
-        />
-      )}
-      {!isAuthor && <CommentModerationButtons commentId={comment.id} />}
+      <CommentButtons
+        commentId={comment.id}
+        isAuthor={comment.user.id === user?.id}
+        isEditing={isEditing}
+        onToggleEdit={() => setEditing((editing) => !editing)}
+        onDelete={props.onDelete}
+      />
     </div>
   );
 };
+
 export default Comment;

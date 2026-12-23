@@ -1,4 +1,3 @@
-/* eslint-disable prefer-const */
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import updateLocale from 'dayjs/plugin/updateLocale';
@@ -40,13 +39,8 @@ dayjs.updateLocale('en', {
   },
 });
 
-export let PUBLIC_URL: string;
-export let API_URL: string | undefined;
-export let MESSAGES_WS_URL: string;
-export let SITE_KEY: string;
-export let DAY = dayjs;
-
-PUBLIC_URL = import.meta.env.VITE_PUBLIC_URL;
-API_URL = import.meta.env.VITE_API_URL;
-MESSAGES_WS_URL = import.meta.env.VITE_MESSAGES_WS_URL ?? 'wss://localhost:8080';
-SITE_KEY = import.meta.env.VITE_SITE_KEY!;
+export const DAY = dayjs;
+export const API_URL: string | undefined = import.meta.env.VITE_API_URL;
+export const MESSAGES_WS_URL: string =
+  import.meta.env.VITE_MESSAGES_WS_URL ?? 'wss://localhost:8080';
+export const SITE_KEY: string = import.meta.env.VITE_SITE_KEY!;

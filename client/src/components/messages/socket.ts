@@ -1,4 +1,5 @@
 import { MESSAGES_WS_URL } from 'Global.d';
+import { ContentMarkAsRead, EventMessage, EventType } from 'proto/ipc/ts/messages';
 import { create } from 'zustand';
 
 type MessagesSocketType = {
@@ -20,18 +21,16 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
   reconnecting: false,
   ws: null,
 
-  connect: () =>
-    set(() => {
-      const ws = new WebSocket(`${MESSAGES_WS_URL}`);
-      ws.binaryType = 'arraybuffer';
-      return { ws: ws };
-    }),
+  connect: () => {
+    const ws = new WebSocket(MESSAGES_WS_URL);
+    ws.binaryType = 'arraybuffer';
+    set({ ws });
+  },
 
-  close: () =>
-    set((state) => {
-      state.ws?.close(1000);
-      return { ws: null };
-    }),
+  close: () => {
+    get().ws?.close(1000);
+    set({ ws: null });
+  },
 
   reconnect: () => {
     const { reconnectAttempts, reconnecting, close, connect } = get();
@@ -54,7 +53,7 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
           `Reconnection attempt ${attempt}/${MAX_RECONNECT_ATTEMPTS}, waiting ${expInterval}ms`
         );
 
-        set({ reconnectAttempts: reconnectAttempts + 1 });
+        set({ reconnectAttempts: attempt });
         connect();
         set({ reconnecting: false });
       }, expInterval);
@@ -64,11 +63,12 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
     }
   },
 
-  resetAttempts: () =>
-    set(() => ({
-      reconnectAttempts: 0,
-      reconnecting: false,
-    })),
+  resetAttempts: () => set({ reconnectAttempts: 0, reconnecting: false }),
 }));
+
+export const sendEvent = (ws: WebSocket, event: EventType, reqRead?: ContentMarkAsRead) => {
+  const encoded = EventMessage.encode(EventMessage.create({ event, reqRead })).finish();
+  ws.send(encoded as Uint8Array<ArrayBuffer>);
+};
 
 export default MessagesSocket;

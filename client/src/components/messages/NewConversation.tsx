@@ -1,7 +1,7 @@
 import { faCircleRight } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { debounce as throttle } from 'lodash';
-import { useEffect, useState } from 'react';
+import debounce from 'lodash/debounce';
+import { useState } from 'react';
 import { findUserIfExists } from './MessagesAPI';
 import { UserCardProps } from './UserCard';
 
@@ -12,11 +12,10 @@ const NewConversation = ({
   setDrafting: React.Dispatch<React.SetStateAction<boolean>>;
   setRecipient: (u: UserCardProps | null) => void;
 }) => {
-  const [newMessage, setNewMessage] = useState<boolean>(true);
   const [error, setError] = useState<string>();
   const [username, setUsername] = useState<string>('');
 
-  const findUser = throttle(() => {
+  const findUser = debounce(() => {
     if (username.length < 1) {
       setError('Please enter a valid username.');
     } else {
@@ -25,14 +24,11 @@ const NewConversation = ({
 
         if (user.id) {
           setDrafting(false);
-          setNewMessage(false);
           setRecipient(user);
         }
       });
     }
   }, 1000);
-
-  useEffect(() => {}, [newMessage]);
 
   return (
     <div className="mx-2 flex flex-col p-2 md:mx-0">
@@ -56,9 +52,7 @@ const NewConversation = ({
               type="button"
               className="group absolute top-1.5 right-0 h-6 w-6 hover:rounded-full
                 hover:bg-once-500/10"
-              onClick={() => {
-                findUser();
-              }}
+              onClick={findUser}
             >
               <FontAwesomeIcon
                 className="group-hover:text-once-600"

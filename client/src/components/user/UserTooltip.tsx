@@ -14,137 +14,97 @@ import {
 } from '@floating-ui/react';
 import { faFlag } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Avatar from 'components/Avatar';
 import { CommentProps } from 'components/meme/InteractiveComments';
-import { useAuth } from 'contexts/AuthContext';
+import { MenuItemProps } from 'components/PopoverMenu';
 import useReportCommentStore from 'hooks/useReportComment';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import Badges from './Badges';
-import useTooltipModerationButtons from './hooks/useTooltipModerationButtons';
+import ModerationButtons, { useModeration } from './ModerationButtons';
 
 export interface UserTooltipProps {
   comment: CommentProps;
 }
 
+const TooltipItem = ({ label, icon, onClick, children }: MenuItemProps) => (
+  <div className="mx-2 flex flex-wrap space-x-1" role="button" aria-label={label} onClick={onClick}>
+    <span>{icon}</span>
+    <span className="whitespace-nowrap text-black hover:text-red-500">{children}</span>
+  </div>
+);
+
 const UserTooltip = ({ comment }: UserTooltipProps) => {
-  const [isAuthorized, setAuthorized] = useState<boolean>(false);
+  const { username, displayname, photo, createdAt } = comment.user;
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
-
-  const { isBanned, status, ModerationButtons } = useTooltipModerationButtons(comment);
+  const moderation = useModeration(comment.user);
   const { reportingComment } = useReportCommentStore();
   const arrowRef = useRef(null);
 
   const { context, floatingStyles, refs } = useFloating({
     placement: 'top-end',
-    open: open,
+    open,
     onOpenChange: setOpen,
     whileElementsMounted: autoUpdate,
-    middleware: [
-      offset(2),
-      flip(),
-      shift(),
-      arrow({
-        element: arrowRef,
-      }),
-    ],
+    middleware: [offset(2), flip(), shift(), arrow({ element: arrowRef })],
   });
-
-  const { isMounted, styles: transitionStyles } = useTransitionStyles(context, {
-    initial: {
-      opacity: 0,
-    },
-    close: {
-      opacity: 0,
-    },
-    open: {
-      opacity: 1,
-    },
-    duration: {
-      open: 75,
-      close: 150,
-    },
+  const { isMounted, styles } = useTransitionStyles(context, {
+    duration: { open: 75, close: 150 },
   });
-
-  const dismiss = useDismiss(context);
-  const hover = useHover(context, {
-    delay: { open: 300 },
-    handleClose: safePolygon(),
-  });
-  const { getReferenceProps, getFloatingProps } = useInteractions([dismiss, hover]);
-
-  useEffect(() => {
-    if (user?.role === 'MODERATOR' || user?.role === 'ADMIN') setAuthorized(true);
-  }, [user?.role]);
-
-  const handleReport = () => {
-    reportingComment(comment.id);
-  };
+  const { getReferenceProps, getFloatingProps } = useInteractions([
+    useDismiss(context),
+    useHover(context, { delay: { open: 300 }, handleClose: safePolygon() }),
+  ]);
 
   return (
     <div>
       <button
         className={`px-1 hover:cursor-pointer hover:underline hover:decoration-black
-          hover:decoration-solid ${isBanned ? 'line-through decoration-ponce-500' : ''}`}
-        onClick={() => navigate(`/user/${comment.user.username}`)}
+          hover:decoration-solid
+          ${moderation.status === 'BANNED' ? 'line-through decoration-ponce-500' : ''}`}
+        onClick={() => navigate(`/user/${username}`)}
         ref={refs.setReference}
-        role="button"
         {...getReferenceProps()}
       >
-        {comment.user.displayname ? comment.user.displayname : comment.user.username}
+        {displayname || username}
       </button>
       {isMounted && (
-        <div style={transitionStyles}>
+        <div style={styles}>
           <div
             ref={refs.setFloating}
             style={floatingStyles}
-            className={'absolute w-fit rounded-md border border-slate-300 bg-gray-200 shadow-md'}
+            className="w-fit rounded-md border border-slate-300 bg-gray-200 shadow-md"
             {...getFloatingProps()}
           >
-            <div className="tooltip-contents w-[75vw] divide-y divide-slate-300 md:w-[35vw]">
-              <div className="tooltip-contents flex flex-wrap gap-2 p-2">
-                <a className="tooltip-image" href={comment.user.photo && comment.user.photo}>
-                  <picture>
-                    <img
-                      className="h-16 w-16 rounded-full"
-                      src={
-                        comment.user.photo
-                          ? `${comment.user.photo}?tr=w-72,h-72`
-                          : '/images/default_photo_white_200x200.png'
-                      }
-                      alt={`${comment.user.username} profile pic`}
-                    />
-                  </picture>
+            <div className="w-[75vw] divide-y divide-slate-300 md:w-[35vw]">
+              <div className="flex flex-wrap gap-2 p-2">
+                <a href={photo}>
+                  <Avatar
+                    photo={photo}
+                    alt={`${username} profile pic`}
+                    className="h-16 w-16 rounded-full"
+                  />
                 </a>
                 <div className="grid grow content-between">
-                  <Badges user={{ ...comment.user, status }} />
+                  <Badges user={{ ...comment.user, status: moderation.status }} />
                   <div className="flex flex-wrap justify-between text-xs">
-                    <a
-                      className="text-once-900 hover:underline"
-                      href={`/user/${comment.user.username}`}
-                    >
-                      {comment.user.username}
+                    <a className="text-once-900 hover:underline" href={`/user/${username}`}>
+                      {username}
                     </a>
-                    <span className="text-black">
-                      {new Date(comment.user.createdAt).toLocaleDateString()}
-                    </span>
+                    <span className="text-black">{new Date(createdAt).toLocaleDateString()}</span>
                   </div>
                 </div>
               </div>
               <div className="flex flex-wrap justify-evenly p-1">
-                <div
-                  className="mx-2 flex flex-wrap space-x-1"
-                  role="button"
-                  aria-label="report-user"
-                  onClick={handleReport}
+                <TooltipItem
+                  label="report-user"
+                  icon={<FontAwesomeIcon className="text-red-500" icon={faFlag} />}
+                  onClick={() => reportingComment(comment.id)}
                 >
-                  <span>
-                    <FontAwesomeIcon className="text-red-500" icon={faFlag} transform="flip" />
-                  </span>
-                  <span className="whitespace-nowrap text-black hover:text-red-500">Report</span>
-                </div>
-                {isAuthorized && user?.id !== comment.user.id && ModerationButtons}
+                  Report
+                </TooltipItem>
+                <ModerationButtons moderation={moderation} Item={TooltipItem} />
               </div>
             </div>
             <FloatingArrow
@@ -162,4 +122,5 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
     </div>
   );
 };
+
 export default UserTooltip;

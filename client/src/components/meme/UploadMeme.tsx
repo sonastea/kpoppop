@@ -20,6 +20,9 @@ export type MemeFormData = {
 };
 
 const MAX_TITLE_CHAR_LENGTH = 320;
+const COMPRESSIBLE = ['image/png', 'image/jpg', 'image/jpeg'];
+const VIDEOS = ['video/quicktime', 'video/mp4'];
+const SUPPORTED = ['image/gif', ...COMPRESSIBLE, ...VIDEOS];
 
 const moderate = ({ className, probability }: PredictionType) => ({
   postable: className !== 'Porn' || probability <= 0.5,
@@ -42,87 +45,52 @@ const UploadMeme = () => {
     resetField,
     handleSubmit,
   } = useForm<MemeFormData>();
-  const filter = [
-    'image/gif',
-    'image/png',
-    'image/jpg',
-    'image/jpeg',
-    'video/quicktime',
-    'video/mp4',
-  ];
-
-  const TypeSkipCompress = ['video/quicktime', 'video/mp4', 'image/gif'];
 
   const memeHandler: SubmitHandler<MemeFormData> = async (data) => {
-    const formData = new FormData();
-    if (files && files.length > 0) {
-      let compressed: File;
-      if (TypeSkipCompress.includes(files[0].type)) {
-        compressed = files[0];
-      } else {
-        compressed = await compressImage(files[0]);
-      }
-      formData.append('file', compressed);
-    } else {
-      formData.append('file', files?.[0] as File);
+    if (!postable) {
+      toast.error('This content has been flagged as potentially explicit.');
+      return;
     }
 
+    const file = files?.[0];
+    const formData = new FormData();
+    formData.append(
+      'file',
+      file && COMPRESSIBLE.includes(file.type) ? await compressImage(file) : (file as File)
+    );
     formData.append('title', data.title);
     formData.append('url', data.url!);
     formData.append('flagged', JSON.stringify(flagged));
 
-    if (!postable) toast.error('This content has been flagged as potentially explicit.');
-
-    if (postable) {
-      setUploading(true);
-      setUploadFinished(false);
-      submitMeme(formData)
-        .then((response) => {
-          if (response.status === 400) {
-            setTimeout(() => {
-              toast.error('Upload failed.');
-              setUploadFinished(false);
-              setUploading(false);
-            }, 500);
-          }
-          if (response.status === 422) {
-            return response.json().then((data) => {
-              setTimeout(() => {
-                toast.error(data.message);
-                setUploadFinished(false);
-                setUploading(false);
-              }, 500);
-            });
-          }
-          if (response.status >= 401 && response.status < 600) {
-            toast.error(
-              response.status === 401 || response.status === 403
-                ? 'You must be logged in to submit a meme.'
-                : 'Upload failed.'
-            );
-            setTimeout(() => {
-              setUploadFinished(false);
-              setUploading(false);
-            }, 500);
-          }
-          if (response.status === 201) {
-            setTimeout(() => {
-              toast.success('Successfully uploaded meme.');
-              setUploadFinished(true);
-              setUploading(false);
-              window.location.reload();
-            }, 2000);
-          }
-        })
-        .catch((err) => {
-          console.log(err);
+    setUploading(true);
+    setUploadFinished(false);
+    try {
+      const response = await submitMeme(formData);
+      if (response.status === 201) {
+        setTimeout(() => {
+          toast.success('Successfully uploaded meme.');
+          setUploadFinished(true);
           setUploading(false);
-          toast.error('Failed to upload meme.');
-        });
+          window.location.reload();
+        }, 2000);
+        return;
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        toast.error('You must be logged in to submit a meme.');
+      } else {
+        toast.error(response.status === 422 ? (await response.json()).message : 'Upload failed.');
+      }
+      setTimeout(() => setUploading(false), 500);
+    } catch (err) {
+      console.log(err);
+      setUploading(false);
+      toast.error('Failed to upload meme.');
     }
   };
 
-  const handleChangeEvent = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChangeEvent = async ({ target }: { target: EventTarget }) => {
+    const input = target as HTMLInputElement;
     const urlInput = document.getElementById('url-input-box')!;
     const fileInput = document.getElementById('file-input-box')!;
 
@@ -132,74 +100,49 @@ const UploadMeme = () => {
     setPostable(false);
     setDetecting(false);
 
-    if (e.target.files?.length === 1) setFiles(e.target.files); // UploadMeme Image Preview
-
-    if (e.target.files && e.target.files.length > 1) {
-      if (!filter.some((format) => e.target.files?.[0].type.includes(format))) {
-        toast.error('We do not support ' + e.target.files[0].type + ' files');
-        resetField('file');
-        return;
-      }
-      toast.error('Cannot post more than 1 photo.');
-      setPostable(false);
+    if (input.name === 'url') {
+      const url = input.value;
+      fileInput.style.display = url ? 'none' : 'block';
+      setPreviewURL(url || null);
+      setPostable(url !== '');
       return;
-    } else if (e.target.files?.length === 1) {
-      // Skip identifying video formats and just set postable to true.
-      if (e.target.files[0].type.match('^video/(quicktime|mp4)$')) {
-        setPostable(true);
-        return;
+    }
+
+    const picked = input.files;
+    if (picked && picked.length > 1) {
+      if (!SUPPORTED.includes(picked[0].type)) {
+        toast.error(`We do not support ${picked[0].type} files`);
+        resetField('file');
+      } else {
+        toast.error('Cannot post more than 1 photo.');
       }
-      setDetecting(true);
-      const { identifyImage } = await import('./IdentifyImage.tsx');
-      const prediction = await identifyImage(e.target.files[0]).finally(() => {
-        if (change === latestChange.current) setDetecting(false);
-      });
-      if (change !== latestChange.current) return;
-
-      const verdict = moderate(prediction);
-      setPostable(verdict.postable);
-      setFlagged(verdict.flagged);
+      return;
     }
 
-    switch (e.target?.name) {
-      case 'url':
-        if (e.target.value !== '') {
-          fileInput.style.display = 'none';
-          setPreviewURL(e.target.value);
-          setPostable(true);
-        } else {
-          fileInput.style.display = 'block';
-          setPreviewURL(null);
-          setPostable(false);
-        }
-        break;
+    setFiles(picked);
+    urlInput.style.display = picked?.length ? 'none' : 'block';
+    if (!picked?.length) return;
 
-      case 'file':
-        if (e.target.files?.length !== 0) {
-          urlInput.style.display = 'none';
-        } else {
-          urlInput.style.display = 'block';
-          setPostable(false);
-        }
-        setFiles(e.target.files);
-        break;
-      default:
-        setPostable(false);
-        break;
+    // Videos can't be identified
+    if (VIDEOS.includes(picked[0].type)) {
+      setPostable(true);
+      return;
     }
+
+    setDetecting(true);
+    const { identifyImage } = await import('./IdentifyImage.tsx');
+    const prediction = await identifyImage(picked[0]).finally(() => {
+      if (change === latestChange.current) setDetecting(false);
+    });
+    if (change !== latestChange.current) return;
+
+    const verdict = moderate(prediction);
+    setPostable(verdict.postable);
+    setFlagged(verdict.flagged);
   };
 
   return (
     <div className="flex justify-center">
-      {/* <button
-        onClick={() => setShowUploadMeme()}
-        type="button"
-        className="duration-400 z-10 m-4 overflow-hidden whitespace-pre rounded-md border-once-400
-          bg-once-400 p-2 font-semibold text-gray-900 transition hover:bg-once"
-      >
-        Submit a post
-      </button> */}
-
       {showUploadMeme && (
         <div
           onClick={() => setShowUploadMeme()}
@@ -284,33 +227,22 @@ const UploadMeme = () => {
                   </div>
                 )}
 
-                {files &&
-                  files.length <= 1 &&
-                  Array.from(files).map((file) => {
-                    switch (file.type) {
-                      case 'video/mp4':
-                      case 'video/quicktime':
-                        return (
-                          <video
-                            key={file.name}
-                            className="m-auto aspect-video h-56 sm:h-64 md:h-96"
-                            controls
-                          >
-                            <source src={URL.createObjectURL(file)} type="video/mp4" />
-                          </video>
-                        );
-
-                      default:
-                        return (
-                          <img
-                            className="mx-auto my-1 max-h-96 flex-initial"
-                            key={file.name}
-                            src={URL.createObjectURL(file)}
-                            alt={file.name}
-                          />
-                        );
-                    }
-                  })}
+                {files?.length === 1 &&
+                  (VIDEOS.includes(files[0].type) ? (
+                    <video
+                      key={files[0].name}
+                      className="m-auto aspect-video h-56 sm:h-64 md:h-96"
+                      controls
+                    >
+                      <source src={URL.createObjectURL(files[0])} type="video/mp4" />
+                    </video>
+                  ) : (
+                    <img
+                      className="mx-auto my-1 max-h-96 flex-initial"
+                      src={URL.createObjectURL(files[0])}
+                      alt={files[0].name}
+                    />
+                  ))}
               </div>
 
               {previewURL && (

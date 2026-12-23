@@ -1,15 +1,14 @@
-import { API_URL } from 'Global.d';
 import {
   createContext,
-  ReactElement,
   ReactNode,
   useCallback,
   useContext,
   useEffect,
   useMemo,
-  useReducer,
+  useState,
 } from 'react';
 import { toast } from 'react-toastify/unstyled';
+import { send } from 'utils/api';
 
 export type User = {
   id?: number;
@@ -32,113 +31,58 @@ export interface IAuthContext {
   updateUser: (user: User) => void;
 }
 
-enum ActionType {
-  LOGOUT = 'LOGOUT',
-  UPDATE_USER = 'UPDATE_USER',
-  SESSION_EXPIRED = 'SESSION_EXPIRED',
-}
+/** Whether the user can see the moderation tools. The API checks this again. */
+export const isModerator = (user?: { role?: string }) =>
+  user?.role === 'MODERATOR' || user?.role === 'ADMIN';
 
-type AuthAction = {
-  type: ActionType;
-  payload: User;
+const forgetUser = () => {
+  localStorage.removeItem('userID');
+  localStorage.removeItem('notifiedUserToLogin');
+  sessionStorage.removeItem('current-user');
 };
 
-const authReducer = (state: User | undefined, action: AuthAction) => {
-  switch (action.type) {
-    case ActionType.LOGOUT:
-      window.location.reload();
-      localStorage.removeItem('userID');
-      localStorage.removeItem('notifiedUserToLogin');
-      sessionStorage.removeItem('current-user');
-      return { ...state };
-
-    case ActionType.UPDATE_USER:
-      sessionStorage.setItem('current-user', JSON.stringify(action.payload));
-      return { ...state, ...action.payload };
-
-    case ActionType.SESSION_EXPIRED:
-      if (!state) return state;
-      localStorage.removeItem('userID');
-      localStorage.removeItem('notifiedUserToLogin');
-      sessionStorage.removeItem('current-user');
-      return undefined;
-
-    default:
-      return state;
-  }
-};
-
-const initialAuthContext: IAuthContext = {
-  user: JSON.parse(sessionStorage.getItem('current-user')!) ?? undefined,
+export const AuthContext = createContext<IAuthContext>({
   login: () => Promise.resolve(),
   logout: () => {},
   updateUser: () => {},
-};
+});
 
-export const AuthContext = createContext<IAuthContext>(initialAuthContext);
+type AuthProviderProps = { children: ReactNode; initialUser: User | undefined };
 
-const AuthProviderComponent = ({
-  children,
-  initialUser,
-}: {
-  children: ReactNode;
-  initialUser: User | undefined;
-}): ReactElement => {
-  const [user, dispatch] = useReducer(authReducer, initialUser);
+export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
+  const [user, setUser] = useState(initialUser);
 
-  const login = useCallback(async (data: LoginFormData) => {
-    return await fetch(`${API_URL}/user/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(data),
-    });
-  }, []);
+  const login = useCallback((data: LoginFormData) => send('POST', '/user/login', data), []);
 
   const logout = useCallback(async () => {
-    await fetch(`${API_URL}/user/logout`, {
-      method: 'POST',
-      credentials: 'include',
-    })
-      .then((response) => {
-        if (response.ok) {
-          dispatch({ type: ActionType.LOGOUT, payload: {} });
-        }
-        return response.text();
-      })
-      .then((statusText: string) => {
-        console.warn(statusText);
-        dispatch({ type: ActionType.LOGOUT, payload: {} });
-      })
-      .catch((error) => console.log(error));
-  }, [dispatch]);
+    try {
+      await send('POST', '/user/logout');
+      forgetUser();
+      window.location.reload();
+    } catch (error) {
+      console.log(error);
+    }
+  }, []);
 
-  const updateUser = useCallback(
-    async (user: User) => {
-      dispatch({ type: ActionType.UPDATE_USER, payload: user });
-    },
-    [dispatch]
-  );
+  const updateUser = useCallback((user: User) => {
+    sessionStorage.setItem('current-user', JSON.stringify(user));
+    setUser((prev) => ({ ...prev, ...user }));
+  }, []);
 
   useEffect(() => {
     const getCurrentUser = async () => {
       try {
-        const response = await fetch(`${API_URL}/auth/session`, {
-          method: 'GET',
-          credentials: 'include',
-        });
+        const response = await send('GET', '/auth/session');
+        if (!response.ok) throw new Error('Failed to fetch');
 
-        if (response.ok) {
-          const data = await response.json();
-          if (data.id || data.discordId) {
-            updateUser(data);
-            localStorage.setItem('userID', data.id);
-          } else {
-            // The API still responds with a 200 when there's no session
-            dispatch({ type: ActionType.SESSION_EXPIRED, payload: {} });
-          }
-        } else {
-          throw new Error('Failed to fetch');
+        const data = await response.json();
+        if (data.id || data.discordId) {
+          updateUser(data);
+          localStorage.setItem('userID', data.id);
+        } else if (initialUser) {
+          // The API still responds with a 200 when there's no session
+          forgetUser();
+          setUser(undefined);
         }
       } catch (error: unknown) {
         if (error instanceof Error && error.message === 'Failed to fetch') {
@@ -152,16 +96,14 @@ const AuthProviderComponent = ({
     getCurrentUser();
   }, []);
 
-  const memoedValues = useMemo(
+  const value = useMemo(
     () => ({ user, login, logout, updateUser }),
     [user, login, logout, updateUser]
   );
 
-  return <AuthContext.Provider value={memoedValues}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = (): IAuthContext => useContext(AuthContext);
-
-export const AuthProvider = AuthProviderComponent;
 
 export default AuthContext;

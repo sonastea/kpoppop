@@ -1,23 +1,19 @@
 import { create } from 'zustand';
 
-interface RemoveMemeState {
+interface RemoveMemeStore {
   confirming: boolean;
-  memeId: number;
-  remove: boolean;
-  confirmingOpen: (memeId: number) => void;
-  confirmingCloseNo: () => void;
-  confirmingCloseYes: () => void;
-  resetMeme: () => void;
+  /** Kept after closing the dialog, so that it doesn't change while it fades out. */
+  memeId: number | null;
+  open: (memeId: number) => void;
+  close: () => void;
 }
 
-const useRemoveMemeStore = create<RemoveMemeState>()((set) => ({
+/** The meme whose removal has to be confirmed. */
+const useRemoveMemeStore = create<RemoveMemeStore>((set) => ({
   confirming: false,
-  memeId: 0,
-  remove: false,
-  confirmingOpen: (memeId: number) => set(() => ({ confirming: true, memeId: memeId })),
-  confirmingCloseNo: () => set(() => ({ confirming: false, remove: false, memeId: 0 })),
-  confirmingCloseYes: () => set(() => ({ confirming: false, remove: true })),
-  resetMeme: () => set(() => ({ remove: false, memeId: 0 })),
+  memeId: null,
+  open: (memeId) => set({ confirming: true, memeId }),
+  close: () => set({ confirming: false }),
 }));
 
 export default useRemoveMemeStore;

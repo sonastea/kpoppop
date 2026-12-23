@@ -1,11 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    './src/**/*.{js,jsx,ts,tsx}',
-    './public/**/*.html',
-    './src/components/*.{js,jsx,ts,tsx}',
-    '!./src/proto',
-  ],
+  content: ['./src/**/*.{ts,tsx}', '!./src/proto'],
   theme: {
     extend: {
       animation: {
@@ -49,22 +44,14 @@ export default {
         'nav-mobile': '56px',
         'nav-larger': '80px',
       },
-      maxHeight: {
-        lg: '32rem',
-        '2xl': '42rem',
-      },
       transformOrigin: {
         0: '0%',
       },
       zIndex: {
         '-1': '-1',
-        '-10': '-10',
         100: '100',
       },
     },
-  },
-  variants: {
-    extend: {},
   },
   plugins: [
     function ({ addUtilities }) {

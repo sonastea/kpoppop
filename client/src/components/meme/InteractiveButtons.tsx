@@ -17,48 +17,33 @@ type InteractiveButtonProps = {
 
 const LOGGED_OUT_MESSAGE = 'You must be logged in to like this meme.';
 
+const { format: shortForm } = Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
 const InteractiveButtons = (props: InteractiveButtonProps) => {
   const { user } = useAuth();
-  const { memeId, memeTitle, liked, comments, likes } = props;
-  const [likedState, setLiked] = useState<boolean>(liked);
-  const [totalLikes, setTotalLikes] = useState<number>(likes);
-
-  const showError = (res: { statusCode?: number }, error?: string) => {
-    if (res.statusCode === 403) toast.warning(LOGGED_OUT_MESSAGE);
-    else toast.error(error ?? 'Unable to update your like.');
-  };
+  const { memeId, memeTitle, comments } = props;
+  const [liked, setLiked] = useState(props.liked);
+  const [likes, setLikes] = useState(props.likes);
 
   const handleLiked = async () => {
-    if (user?.id) {
-      if (!likedState) {
-        await likeMeme(memeId).then((res) => {
-          if (res.LikeMeme === true) {
-            setTotalLikes((prev) => ++prev);
-            setLiked(true);
-          } else {
-            showError(res, res.LikeMeme?.error);
-          }
-        });
-      } else if (likedState) {
-        await unlikeMeme(memeId).then((res) => {
-          if (res.UnlikeMeme === true) {
-            setTotalLikes((prev) => --prev);
-            setLiked(false);
-          } else {
-            showError(res, res.UnlikeMeme?.error);
-          }
-        });
-      }
-    } else {
+    if (!user?.id) {
       toast.warning(LOGGED_OUT_MESSAGE);
+      return;
     }
-  };
 
-  const shortForm = (number: number) => {
-    return Intl.NumberFormat('en-US', {
-      notation: 'compact',
-      maximumFractionDigits: 1,
-    }).format(number);
+    const response = await (liked ? unlikeMeme(memeId) : likeMeme(memeId));
+    const result = liked ? response.UnlikeMeme : response.LikeMeme;
+    if (result === true) {
+      setLikes((likes) => likes + (liked ? -1 : 1));
+      setLiked(!liked);
+    } else if (response.statusCode === 403) {
+      toast.warning(LOGGED_OUT_MESSAGE);
+    } else {
+      toast.error(result?.error ?? 'Unable to update your like.');
+    }
   };
 
   return (
@@ -76,7 +61,7 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
           }}
           tabIndex={0}
         >
-          {likedState ? (
+          {liked ? (
             <FontAwesomeIcon
               className="liked group-hover:text-red-500/80 group-focus-visible:text-red-500/80
                 md:text-lg"
@@ -86,7 +71,7 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
             <FontAwesomeIcon className="group-hover:text-red-500 md:text-lg" icon={faHeart} />
           )}
           <span className="ml-1 overflow-hidden text-gray-700 group-hover:text-red-500">
-            {totalLikes ? `${shortForm(totalLikes)}` : `0`}
+            {shortForm(likes)}
           </span>
         </div>
       </div>

@@ -1,15 +1,28 @@
+import type { NSFWJS } from 'nsfwjs/core';
 import { PredictionType } from './UploadMeme';
 
-export const identifyImage = async (image: any): Promise<PredictionType> => {
-  // eslint-disable-next-line prefer-const
-  let img = new window.Image();
+let model: Promise<NSFWJS> | undefined;
 
-  const objectUrl = URL.createObjectURL(image);
-  fetch(objectUrl).then((blob) => (img.src = blob.url));
+/** Downloads the model once, or again if that failed. `nsfwjs` itself would bundle every model. */
+const loadModel = () => {
+  model ??= import('nsfwjs/core')
+    .then(({ load }) => load('/models/inception_v3/model.json', { size: 299 }))
+    .catch((error) => {
+      model = undefined;
+      throw error;
+    });
+  return model;
+};
 
-  const nsfwjs = await import('nsfwjs');
-  const model = await nsfwjs.load('/models/inception_v3/model.json', { size: 299 });
-  const predictions = await model.classify(img);
+export const identifyImage = async (file: File): Promise<PredictionType> => {
+  const image = new Image();
+  image.src = URL.createObjectURL(file);
 
-  return predictions[0];
+  try {
+    const [nsfw] = await Promise.all([loadModel(), image.decode()]);
+    const predictions = await nsfw.classify(image);
+    return predictions[0];
+  } finally {
+    URL.revokeObjectURL(image.src);
+  }
 };

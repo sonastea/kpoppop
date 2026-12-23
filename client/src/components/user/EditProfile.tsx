@@ -1,8 +1,8 @@
-import autoAnimate from '@formkit/auto-animate';
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { DEFAULT_PHOTO, showDefault } from 'components/Avatar';
 import { useAuth } from 'contexts/AuthContext';
-import { BaseSyntheticEvent, useEffect, useRef, useState } from 'react';
+import { ComponentProps, FormEvent, useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import EditProfilePhoto from './EditProfilePhoto';
 import { EditSocialLinkFormData, SocialMediaLink } from './SocialMedias';
@@ -35,7 +35,22 @@ type EditProfileData = {
 };
 
 const DEFAULT_BANNER = '/images/default_banner_white_1920x320.png';
-const DEFAULT_PHOTO = '/images/default_photo_white_200x200.png';
+
+const TextInput = ({ className, ...props }: ComponentProps<'input'>) => (
+  <input
+    type="text"
+    className={`rounded-md border border-slate-400 p-1 text-sm focus-within:border-once
+      focus:outline-hidden sm:text-lg ${className ?? ''}`}
+    {...props}
+  />
+);
+
+const buttonClassName =
+  'rounded-md p-1 text-sm font-semibold shadow-xs disabled:cursor-not-allowed ' +
+  'disabled:opacity-50 md:text-xl';
+const primaryClassName = 'bg-once-200 text-once-800 shadow-once-400 hover:bg-once-300';
+const secondaryClassName =
+  'bg-slate-200 text-slate-600 shadow-slate-400 hover:bg-slate-300 hover:text-slate-800';
 
 const EditProfile = () => {
   const { user } = useAuth();
@@ -43,9 +58,8 @@ const EditProfile = () => {
   const [photo, setPhoto] = useState<FileList | null>();
   const [banner, setBanner] = useState<FileList | null>();
   const [isLoading, setLoading] = useState<boolean>(true);
-  const [croppedUrl, setCroppedUrl] = useState<RequestInfo | URL | null>(null);
-  const [socials, setSocials] = useState<SocialMediaLink[] | undefined>([]);
-  const socialsRef = useRef<HTMLDivElement>(null);
+  const [croppedUrl, setCroppedUrl] = useState<string | null>(null);
+  const [socials, setSocials] = useState<SocialMediaLink[]>([]);
   const [edittingProfilePhoto, setEdittingProfilePhoto] = useState<boolean>(false);
   const { register, handleSubmit, setValue } = useForm<EditProfileFormData>({
     defaultValues: { displayname: user?.displayname },
@@ -62,14 +76,10 @@ const EditProfile = () => {
         window.location.href = '/login';
       }
       setData(d);
-      setSocials(d.socialMedias);
+      setSocials(d.socialMedias ?? []);
       setLoading(false);
     });
   }, []);
-
-  useEffect(() => {
-    if (socialsRef.current) autoAnimate(socialsRef.current);
-  }, [socialsRef]);
 
   const editProfileHandler: SubmitHandler<EditProfileFormData> = async (newData) => {
     const formData = new FormData();
@@ -85,53 +95,43 @@ const EditProfile = () => {
     }
 
     await updateProfile(formData).finally(() => {
-      setTimeout(() => {
-        window.location.reload();
-      }, 1000);
+      setTimeout(() => window.location.reload(), 1000);
     });
   };
 
-  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    switch (e.target.name) {
-      case 'banner':
-        setBanner(e.target.files);
-        break;
-
-      case 'photo':
-        setEdittingProfilePhoto(true);
-        setPhoto(e.target.files);
-        break;
-    }
+  const handleBanner = (e: FormEvent<HTMLInputElement>) => setBanner(e.currentTarget.files);
+  const handlePhoto = (e: FormEvent<HTMLInputElement>) => {
+    setEdittingProfilePhoto(true);
+    setPhoto(e.currentTarget.files);
   };
 
-  const showDefault = (image: HTMLImageElement, defaultSrc: string) => {
-    // Setting it again when the default is what failed would never stop
-    if (image.getAttribute('src') !== defaultSrc) image.src = defaultSrc;
+  const cancel = () => {
+    setValue('displayname', data?.displayname ?? '');
+    setValue('banner', '');
+    setValue('photo', '');
+    setCroppedUrl(null);
+    setPhoto(null);
+    setBanner(null);
   };
 
-  const addSocial: SubmitHandler<EditSocialLinkFormData> = async (
-    newData: EditSocialLinkFormData
-  ) => {
+  const addSocial: SubmitHandler<EditSocialLinkFormData> = async ({ title, url }) => {
     const formData = new FormData();
-    formData.append('title', newData.title!);
-    formData.append('url', newData.url);
+    formData.append('title', title!);
+    formData.append('url', url);
 
-    await addSocialMediaLink(formData).then((social) => {
-      if (social.uuid) socials?.push(social);
-    });
+    const social = await addSocialMediaLink(formData);
+    if (social.uuid) setSocials((prev) => [...prev, social]);
   };
 
-  const deleteSocial = async (e: BaseSyntheticEvent<MouseEvent | TouchEvent>) => {
-    const index = parseInt(e.currentTarget.dataset.index); // dataset is a string
-
-    await deleteSocialMediaLink(socials![index].uuid).then((response) => {
-      if (response.success) {
-        setSocials(socials?.filter((_, idx) => idx !== index));
-      }
-    });
+  const deleteSocial = async (uuid: string) => {
+    const { success } = await deleteSocialMediaLink(uuid);
+    if (success) setSocials((prev) => prev.filter((social) => social.uuid !== uuid));
   };
 
   if (isLoading) return null;
+
+  const newBanner = banner?.[0];
+  const newPhoto = photo?.[0];
 
   return (
     <div className="w-full">
@@ -143,25 +143,12 @@ const EditProfile = () => {
             <div className="mx-2 space-y-3">
               <div className="flex w-full flex-wrap py-3 text-center">
                 <img
-                  className={`${banner?.length === 1 ? 'hidden' : 'block'} h-40 w-full rounded-md
-                    object-cover sm:h-60 lg:h-80`}
-                  src={data?.banner ? data?.banner : DEFAULT_BANNER}
-                  alt="banner"
-                  onError={(e) => showDefault(e.currentTarget, DEFAULT_BANNER)}
+                  className="h-40 w-full rounded-md object-cover sm:h-60 lg:h-80"
+                  key={newBanner?.name}
+                  src={newBanner ? URL.createObjectURL(newBanner) : data?.banner || DEFAULT_BANNER}
+                  alt={newBanner?.name ?? 'banner'}
+                  onError={(e) => showDefault(e, DEFAULT_BANNER)}
                 />
-                {banner &&
-                  banner.length === 1 &&
-                  Array.from(banner).map((file) => {
-                    return (
-                      <img
-                        className={`${banner.length === 0 && 'hidden'} h-40 w-full rounded-md
-                        object-cover sm:h-60 lg:h-80`}
-                        key={file.name}
-                        src={URL.createObjectURL(file)}
-                        alt={file.name}
-                      />
-                    );
-                  })}
                 <div className="my-2 w-full text-right">
                   <label
                     htmlFor="banner"
@@ -173,7 +160,7 @@ const EditProfile = () => {
                       className="hidden"
                       type="file"
                       {...register('banner')}
-                      onInput={handleImageSelect}
+                      onInput={handleBanner}
                     />
                   </label>
                 </div>
@@ -181,37 +168,19 @@ const EditProfile = () => {
 
               <div className="flex w-full items-center justify-between">
                 <img
-                  className={`${photo?.length === 1 || croppedUrl ? 'hidden' : 'flex'} h-24 w-24
-                    rounded-full border border-slate-900 bg-white md:h-48 md:w-48`}
-                  src={data?.photo ? data?.photo : DEFAULT_PHOTO}
-                  alt="profile"
-                  onError={(e) => showDefault(e.currentTarget, DEFAULT_PHOTO)}
+                  className="h-24 w-24 rounded-full border border-slate-900 bg-white object-cover
+                    md:h-48 md:w-48"
+                  key={croppedUrl ?? newPhoto?.name}
+                  src={
+                    croppedUrl ??
+                    (newPhoto ? URL.createObjectURL(newPhoto) : data?.photo || DEFAULT_PHOTO)
+                  }
+                  alt={newPhoto?.name ?? 'profile'}
+                  onError={(e) => showDefault(e, DEFAULT_PHOTO)}
                 />
-                {photo &&
-                  !croppedUrl &&
-                  photo.length === 1 &&
-                  Array.from(photo).map((file) => {
-                    return (
-                      <img
-                        className="left-0 z-20 h-24 w-24 rounded-full border border-slate-900
-                          bg-white object-cover md:h-48 md:w-48"
-                        key={file.name}
-                        src={URL.createObjectURL(file)}
-                        alt={file.name}
-                      />
-                    );
-                  })}
-                {croppedUrl && (
-                  <img
-                    className="left-0 z-30 h-24 w-24 rounded-full border border-slate-900 bg-white
-                      object-cover md:h-48 md:w-48"
-                    src={croppedUrl.toString()}
-                    alt={'cropped profile'}
-                  />
-                )}
-                {photo && photo[0] && edittingProfilePhoto && (
+                {newPhoto && edittingProfilePhoto && (
                   <EditProfilePhoto
-                    image_src={URL.createObjectURL(photo[0])}
+                    image_src={URL.createObjectURL(newPhoto)}
                     setCroppedUrl={setCroppedUrl}
                     setPhoto={setPhoto}
                     editting={setEdittingProfilePhoto}
@@ -235,7 +204,7 @@ const EditProfile = () => {
                       className="hidden w-auto cursor-pointer"
                       type="file"
                       {...register('photo')}
-                      onInput={handleImageSelect}
+                      onInput={handlePhoto}
                       onClick={(e) => (e.currentTarget.value = '')}
                     />
                   </label>
@@ -249,12 +218,10 @@ const EditProfile = () => {
                 >
                   Display Name
                 </label>
-                <input
-                  type="text"
+                <TextInput
                   placeholder={data?.displayname}
-                  className="w-1/2 rounded-md border border-slate-400 p-1 text-center
-                    focus-within:border-once focus:outline-hidden"
-                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                  className="w-1/2 text-center"
+                  onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       handleSubmit(editProfileHandler)();
@@ -266,23 +233,14 @@ const EditProfile = () => {
               </div>
               <div className="flex w-full justify-end space-x-2 py-2">
                 <button
-                  className="w-auto rounded-md bg-slate-200 p-1 text-sm font-semibold text-slate-600
-                    shadow-xs shadow-slate-400 hover:bg-slate-300 hover:text-slate-800 md:text-xl"
+                  className={`${buttonClassName} ${secondaryClassName}`}
                   type="button"
-                  onClick={() => {
-                    setValue('displayname', data?.displayname ?? '');
-                    setValue('banner', '');
-                    setValue('photo', '');
-                    setCroppedUrl(null);
-                    setPhoto(null);
-                    setBanner(null);
-                  }}
+                  onClick={cancel}
                 >
                   Cancel
                 </button>
                 <button
-                  className="w-auto rounded-md bg-once-200 p-1 text-sm font-semibold text-once-800
-                    shadow-xs shadow-once-400 hover:bg-once-300 md:text-xl"
+                  className={`${buttonClassName} ${primaryClassName}`}
                   type="button"
                   onClick={handleSubmit(editProfileHandler)}
                 >
@@ -309,23 +267,14 @@ const EditProfile = () => {
               <label className="text-sm font-semibold sm:text-lg" htmlFor="social-title">
                 Link title
               </label>
-              <input
-                className="w-auto rounded-md border border-slate-400 p-1 text-sm
-                  focus-within:border-once focus:outline-hidden sm:text-lg"
-                type="text"
-                id="social-title"
-                {...registerSocial('title')}
-              />
+              <TextInput id="social-title" {...registerSocial('title')} />
               <span className="text-sm text-slate-500">Text shown for the link</span>
             </div>
             <div className="m-2 flex flex-col">
               <label className="text-sm font-semibold sm:text-lg" htmlFor="social-url">
                 Link URL
               </label>
-              <input
-                className="w-auto rounded-md border border-slate-400 p-1 text-sm
-                  focus-within:border-once focus:outline-hidden sm:text-lg"
-                type="text"
+              <TextInput
                 id="social-url"
                 {...registerSocial('url', {
                   required: true,
@@ -344,37 +293,29 @@ const EditProfile = () => {
             <div className="relative border-b border-slate-300 p-2 text-right">
               <button
                 type="button"
-                className="w-auto cursor-pointer rounded-md bg-once-200 p-1 text-sm font-semibold
-                  text-once-800 shadow-xs shadow-once-400 hover:bg-once-300
-                  disabled:cursor-not-allowed disabled:opacity-50 md:text-xl"
+                className={`${buttonClassName} ${primaryClassName}`}
                 onClick={handleSubmitSocial(addSocial)}
-                disabled={socials && socials?.length >= 6 ? true : false}
+                disabled={socials.length >= 6}
               >
                 Add
               </button>
             </div>
           </form>
-          <div className="m-2 space-y-2 text-sm sm:text-lg" ref={socialsRef}>
-            {socials &&
-              socials.map((social: SocialMediaLink, index: number) => {
-                return (
-                  <div className="relative rounded-md bg-gray-200 p-2" key={social.uuid}>
-                    <p className="font-semibold">{social.title}</p>
-                    <a className="text-slate-600" href={social.url}>
-                      {social.url}
-                    </a>
-                    <FontAwesomeIcon
-                      key={social.uuid}
-                      className="text-md absolute inset-y-0 right-2 my-auto cursor-pointer
-                        rounded-md p-1 text-red-500 hover:bg-red-200/90 hover:text-red-600
-                        sm:text-xl"
-                      icon={faTrashCan}
-                      data-index={index}
-                      onClick={(e: any) => deleteSocial(e)}
-                    />
-                  </div>
-                );
-              })}
+          <div className="m-2 space-y-2 text-sm sm:text-lg">
+            {socials.map(({ uuid, title, url }) => (
+              <div className="relative rounded-md bg-gray-200 p-2" key={uuid}>
+                <p className="font-semibold">{title}</p>
+                <a className="text-slate-600" href={url}>
+                  {url}
+                </a>
+                <FontAwesomeIcon
+                  className="text-md absolute inset-y-0 right-2 my-auto cursor-pointer rounded-md
+                    p-1 text-red-500 hover:bg-red-200/90 hover:text-red-600 sm:text-xl"
+                  icon={faTrashCan}
+                  onClick={() => deleteSocial(uuid)}
+                />
+              </div>
+            ))}
           </div>
         </div>
       </div>

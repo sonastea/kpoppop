@@ -1,7 +1,4 @@
-import { API_URL } from 'Global.d';
+import { anonymous, request } from 'utils/api';
 
-export const findUserIfExists = async (user: string) => {
-  return await fetch(`${API_URL}/user/exists-${user}`, {
-    method: 'GET',
-  }).then((response) => response.json());
-};
+export const findUserIfExists = (username: string) =>
+  request('GET', `/user/exists-${username}`, undefined, anonymous);

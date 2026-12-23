@@ -18,8 +18,8 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    "baseUrl": "src",
-    "types": ["node", "vite/client", "unplugin-fonts/client"]
+    "paths": { "*": ["./src/*"] },
+    "types": ["vite/client"]
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["node_modules"]
