@@ -85,4 +85,20 @@ describe('Render profile page according to authentication status', () => {
 
     expect(await screen.findByRole('heading', { name: /^Unable to load/ })).toBeInTheDocument();
   });
+
+  test('Posts go from left to right, each in its own column', async () => {
+    const memes = [5, 4, 3, 2, 1].map((id) => ({ id, title: `meme ${id}`, url: `/${id}.png` }));
+    vi.mocked(fetchUser).mockResolvedValue({ ...profile, memes });
+    renderProfile();
+
+    const columnOf = async (id: number) =>
+      (await screen.findByRole('link', { name: `meme ${id}` })).parentElement!;
+    const columns = await Promise.all([5, 4, 3].map(columnOf));
+    expect(new Set(columns).size).toBe(3);
+    expect(columns.map((column) => column.textContent)).toEqual([
+      'meme 5meme 2',
+      'meme 4meme 1',
+      'meme 3',
+    ]);
+  });
 });

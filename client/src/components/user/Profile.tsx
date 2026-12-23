@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
 import Notice from 'components/Notice';
 import { useAuth } from 'contexts/AuthContext';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import SocialMedias, { SocialMediaLink } from './SocialMedias';
@@ -31,7 +31,7 @@ export type Post = {
 const DEFAULT_BANNER = '/images/default_banner_white_1920x320.png';
 
 const THUMBNAIL_WIDTHS = [160, 320, 480, 640];
-// Has to match the columns of the grid. Without it, browsers pick an image as wide as the screen.
+// Has to match the columns of the posts. Without it, browsers pick an image as wide as the screen.
 const THUMBNAIL_SIZES =
   '(min-width: 1536px) 256px, (min-width: 1280px) 17vw, (min-width: 768px) 25vw, 33vw';
 
@@ -62,9 +62,9 @@ const Banner = ({ banner }: { banner?: string }) => (
   </a>
 );
 
-/** Square, because the size of an image isn't known until it has loaded. */
+/** Takes up a square until it has loaded, which is when its real size is known. */
 const Thumbnail = ({ url }: { url: string }) => {
-  const className = 'aspect-square w-full rounded-lg bg-gray-100 object-cover';
+  const className = 'aspect-[auto_1/1] h-auto w-full rounded-lg bg-gray-100';
 
   if (isVideo(url)) {
     return (
@@ -79,11 +79,46 @@ const Thumbnail = ({ url }: { url: string }) => {
       // `loading` and `sizes` only work when they're set before `src`
       loading="lazy"
       sizes={THUMBNAIL_SIZES}
-      srcSet={THUMBNAIL_WIDTHS.map((w) => `${resized(url, w, w)} ${w}w`).join(', ')}
-      src={resized(url, 320, 320)}
+      srcSet={THUMBNAIL_WIDTHS.map((w) => `${resized(url, w)} ${w}w`).join(', ')}
+      src={resized(url, 320)}
       className={className}
       alt=""
     />
+  );
+};
+
+const wideScreen = window.matchMedia('(min-width: 768px)');
+const onScreenChange = (callback: () => void) => {
+  wideScreen.addEventListener('change', callback);
+  return () => wideScreen.removeEventListener('change', callback);
+};
+
+/**
+ * Masonry where every post has a fixed column. CSS `columns` would balance them again whenever an
+ * image loads, which moves posts to other columns.
+ */
+const Posts = ({ posts }: { posts: Post[] }) => {
+  const columns = useSyncExternalStore(onScreenChange, () => (wideScreen.matches ? 4 : 3));
+
+  return (
+    <div className="flex w-full gap-3 p-3 text-center text-xs font-semibold md:text-lg">
+      {Array.from({ length: columns }, (_, column) => (
+        <div key={column} className="flex min-w-0 flex-1 flex-col gap-6">
+          {posts
+            .filter((_, index) => index % columns === column)
+            .map(({ id, title, url }) => (
+              <a
+                key={id}
+                className="mx-auto w-full wrap-break-word xl:w-2/3"
+                href={memePath(id, title)}
+              >
+                <Thumbnail url={url} />
+                {title}
+              </a>
+            ))}
+        </div>
+      ))}
+    </div>
   );
 };
 
@@ -188,21 +223,7 @@ const Profile = () => {
             )}
           </div>
         </div>
-        <div
-          className="grid w-full grid-cols-3 gap-x-3 gap-y-6 p-3 text-center text-xs font-semibold
-            md:grid-cols-4 md:text-lg"
-        >
-          {data?.memes?.map((meme) => (
-            <a
-              key={meme.id}
-              className="mx-auto w-full min-w-0 wrap-break-word xl:w-2/3"
-              href={memePath(meme.id, meme.title)}
-            >
-              <Thumbnail url={meme.url} />
-              {meme.title}
-            </a>
-          ))}
-        </div>
+        <Posts posts={data?.memes ?? []} />
       </div>
     </div>
   );
