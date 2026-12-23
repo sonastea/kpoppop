@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  NotFoundException,
   Param,
   Post,
   Put,
@@ -392,22 +393,13 @@ export class UserController {
   @Put('ban_user')
   async banUser(
     @Res() res: Response,
-    @Body() data: { name?: string; userId?: number }
+    @Body() data: { username?: string; userId?: number }
   ): Promise<any> {
-    // Check if suspect is an ADMIN, returns error
-    const banSuspect = await this.userService.findOne({ id: data.userId });
-    if (banSuspect.role === Role.ADMIN) {
-      throw new HttpException(
-        {
-          status: HttpStatus.FORBIDDEN,
-          error: 'You do not have the authority to ban this person.',
-        },
-        HttpStatus.FORBIDDEN
-      );
-    }
+    const where = { username: data.username, id: data.userId };
+    await this.checkCanBan(where);
 
     const bannedUser = await this.userService.banUser(
-      { id: data.userId },
+      where,
       { status: 'BANNED' },
       {
         id: true,
@@ -424,22 +416,13 @@ export class UserController {
   @Put('unban_user')
   async unbanUser(
     @Res() res: Response,
-    @Body() data: { name?: string; userId?: number }
+    @Body() data: { username?: string; userId?: number }
   ): Promise<any> {
-    // Check if suspect is an ADMIN, returns error
-    const banSuspect = await this.userService.findOne({ id: data.userId });
-    if (banSuspect.role === Role.ADMIN) {
-      throw new HttpException(
-        {
-          status: HttpStatus.FORBIDDEN,
-          error: 'You do not have the authority to ban this person.',
-        },
-        HttpStatus.FORBIDDEN
-      );
-    }
+    const where = { username: data.username, id: data.userId };
+    await this.checkCanBan(where);
 
     const unbannedUser = await this.userService.unbanUser(
-      { id: data.userId },
+      where,
       { status: 'ACTIVE' },
       {
         id: true,
@@ -448,5 +431,21 @@ export class UserController {
       }
     );
     res.json(unbannedUser);
+  }
+
+  /** Throws unless the user exists and isn't an admin. */
+  private async checkCanBan(where: Prisma.UserWhereUniqueInput): Promise<void> {
+    const suspect = await this.userService.findOne(where);
+    if (!suspect) throw new NotFoundException('User not found.');
+
+    if (suspect.role === Role.ADMIN) {
+      throw new HttpException(
+        {
+          status: HttpStatus.FORBIDDEN,
+          error: 'You do not have the authority to ban this person.',
+        },
+        HttpStatus.FORBIDDEN
+      );
+    }
   }
 }
