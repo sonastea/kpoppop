@@ -1,11 +1,13 @@
-import { render, screen } from 'utils/test-utils';
 import NavBar from 'components/NavBar';
-import '@testing-library/jest-dom';
-import * as api from '../MemeAPI';
+import { MemoryRouter } from 'react-router';
+import { render, screen, within } from 'utils/test-utils';
+import { describe, expect, test, vi } from 'vitest';
+import { fetchMemes } from '../MemeAPI';
 import Memes from '../Memes';
-import { act } from 'react-dom/test-utils';
-import Like from '../Like';
-import userEvent from '@testing-library/user-event';
+
+vi.mock('../MemeAPI');
+// Pulls in TensorFlow for image classification
+vi.mock('../UploadMeme', () => ({ default: () => null }));
 
 const memes = [
   {
@@ -14,7 +16,10 @@ const memes = [
     authorId: 420,
     id: 80085,
     title: 'What is a Korean heart?',
-    url: 'https://qph.fs.quoracdn.net/main-qimg-f2c83425896aa46196fb90a361b95b5f-pjlq',
+    url: 'https://example.com/heart-1',
+    createdAt: '2024-01-01T00:00:00.000Z',
+    likes: [],
+    _count: { comments: 3, likes: 7 },
   },
   {
     author: { username: 'korra' },
@@ -22,75 +27,37 @@ const memes = [
     authorId: 421,
     id: 80086,
     title: 'Test a korean heart.',
-    url: 'https://qph.fs.quoracdn.net/main-qimg-f2c83425896aa46196fb90a361b95b5f-pjlq',
+    url: 'https://example.com/heart-2',
+    createdAt: '2024-01-02T00:00:00.000Z',
+    likes: [{ id: 1 }],
+    _count: { comments: 0, likes: 1500 },
   },
 ];
 
 describe('MemePage `Memes` component', () => {
-  beforeEach(() => {
-    act(() => {
-      jest.spyOn(api, 'fetchMemes').mockResolvedValue(memes);
-    });
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  test('Load 2 memes and find the author and title of each post', async () => {
+  test('Load 2 memes and find the author, title and counts of each post', async () => {
+    vi.mocked(fetchMemes).mockResolvedValue(memes);
     render(
-      <>
+      <MemoryRouter>
         <NavBar />
         <Memes />
-      </>,
-      {}
-    );
-    expect(await screen.findByText(memes[0].title)).toHaveTextContent(memes[0].title);
-    expect(await screen.findByText(memes[0].author.username)).toHaveTextContent(
-      memes[0].author.username
-    );
-    expect(await screen.findByText(memes[1].title)).toHaveTextContent(memes[1].title);
-    expect(await screen.findByText(memes[1].author.username)).toHaveTextContent(
-      memes[1].author.username
-    );
-  });
-});
-
-describe('MemePage `Like` component', () => {
-  beforeEach(() => {
-    act(() => {
-      jest.spyOn(api, 'fetchMemeTotalLikes').mockResolvedValue(1);
-    });
-  });
-
-  afterEach(() => {
-    jest.resetAllMocks();
-  });
-
-  test('Get initial total likes, like post, unlike post', async () => {
-    render(
-      <>
-        <Like memeId={memes[0].id} />
-      </>,
-      {}
+      </MemoryRouter>
     );
 
-    expect(await screen.findByText('1')).toHaveTextContent('1');
+    const post = async (title: string) =>
+      within((await screen.findByRole('link', { name: title })).closest('li')!);
 
-    const spyLikeMeme = jest.spyOn(api, 'likeMeme').mockResolvedValue(true);
-    const spyUnlikeMeme = jest.spyOn(api, 'unlikeMeme').mockResolvedValue(true);
-    const button = await screen.findByRole('button', { name: 'like' });
+    const first = await post(memes[0].title);
+    expect(first.getByRole('link', { name: 'quora' })).toHaveAttribute('href', '/user/quora');
+    expect(first.getByRole('link', { name: memes[0].title })).toHaveAttribute(
+      'href',
+      '/meme/80085/What_is_a_Korean_heart?'
+    );
+    expect(await first.findByRole('button', { name: 'like' })).toHaveTextContent('7');
+    expect(first.getByRole('button', { name: 'comments' })).toHaveTextContent('3');
 
-    userEvent.click(button);
-    jest.spyOn(api, 'fetchMemeTotalLikes').mockResolvedValue(2);
-
-    expect(await screen.findByText('2')).toHaveTextContent('2');
-    expect(spyLikeMeme).toHaveBeenCalledTimes(1);
-
-    userEvent.click(button);
-    jest.spyOn(api, 'fetchMemeTotalLikes').mockResolvedValue(1);
-
-    expect(await screen.findByText('1')).toHaveTextContent('1');
-    expect(spyUnlikeMeme).toHaveBeenCalledTimes(1);
+    const second = await post(memes[1].title);
+    expect(second.getByRole('link', { name: 'korra' })).toHaveAttribute('href', '/user/korra');
+    expect(second.getByRole('button', { name: 'like' })).toHaveTextContent('1.5K');
   });
 });

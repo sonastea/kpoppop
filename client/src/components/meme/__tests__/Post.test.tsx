@@ -1,70 +1,79 @@
-import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { act, render, screen, waitFor } from 'utils/test-utils';
-import * as api from '../MemeAPI';
+import { render, screen } from 'utils/test-utils';
+import { describe, expect, test, vi } from 'vitest';
+import { fetchMeme, likeMeme, unlikeMeme } from '../MemeAPI';
 import Post from '../Post';
 
-const memes = {
-  author: { username: 'quora' },
-  active: true,
-  authorId: 420,
+vi.mock('../MemeAPI');
+
+const meme = {
+  author: { id: 420, username: 'quora' },
   id: 80085,
   title: 'What is a Korean heart?',
-  url: 'https://qph.fs.quoracdn.net/main-qimg-f2c83425896aa46196fb90a361b95b5f-pjlq',
+  url: 'https://example.com/heart',
+  createdAt: '2024-01-01T00:00:00.000Z',
+  likes: [],
+  _count: { comments: 1, likes: 1 },
+  comments: [
+    {
+      id: 5,
+      text: 'Nice heart',
+      createdAt: '2024-01-02T00:00:00.000Z',
+      updatedAt: '2024-01-02T00:00:00.000Z',
+      edited: false,
+      user: {
+        id: 421,
+        username: 'korra',
+        role: 'USER',
+        status: 'ACTIVE',
+        createdAt: '2023-01-01T00:00:00.000Z',
+      },
+    },
+  ],
 };
 
-const titleURL = 'What_is_a_Korean_heart?';
+const renderPost = () =>
+  render(
+    <MemoryRouter initialEntries={[`/meme/${meme.id}/What_is_a_Korean_heart`]}>
+      <Routes>
+        <Route path="/meme/:memeid/:title" element={<Post />} />
+      </Routes>
+    </MemoryRouter>
+  );
 
 describe('`Post` component', () => {
-  beforeEach(() => {
-    act(() => {
-      jest.spyOn(api, 'fetchMeme').mockResolvedValue(memes);
-      jest.spyOn(api, 'fetchMemeTotalLikes').mockResolvedValue(1);
-    });
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   test('Find contents of the post, like and unlike the post', async () => {
-    render(
-      <>
-        <MemoryRouter initialEntries={[`/meme/${memes.id}/${titleURL}`]}>
-          <Routes>
-            <Route path={`/meme/:memeid/:title`} element={<Post />} />
-          </Routes>
-        </MemoryRouter>
-      </>,
-      {}
+    vi.mocked(fetchMeme).mockResolvedValue(meme);
+    vi.mocked(likeMeme).mockResolvedValue({ LikeMeme: true });
+    vi.mocked(unlikeMeme).mockResolvedValue({ UnlikeMeme: true });
+    renderPost();
+
+    expect(await screen.findByText(meme.title)).toBeInTheDocument();
+    expect(fetchMeme).toHaveBeenCalledWith(80085);
+    expect(screen.getByRole('img', { name: meme.title })).toHaveAttribute(
+      'src',
+      `${meme.url}?tr=w-640`
     );
+    expect(screen.getByRole('link', { name: 'quora' })).toHaveAttribute('href', '/user/quora');
+    expect(screen.getByText('Nice heart', { ignore: 'textarea' })).toBeInTheDocument();
 
-    jest.spyOn(api, 'fetchMeme').mockResolvedValue(memes);
+    const like = screen.getByRole('button', { name: 'like' });
+    expect(like).toHaveTextContent('1');
 
-    await waitFor(async () => {
-      expect(await screen.findByRole('img')).toBeTruthy();
-      expect(await screen.findByText('1')).toHaveTextContent('1');
-      expect(await screen.findByText(memes.title)).toHaveTextContent(memes.title);
-      expect(await screen.findByText(memes.author.username)).toHaveTextContent(
-        memes.author.username
-      );
-    });
+    await userEvent.click(like);
+    expect(like).toHaveTextContent('2');
+    expect(likeMeme).toHaveBeenCalledExactlyOnceWith(80085);
 
-    const spyLikeMeme = jest.spyOn(api, 'likeMeme').mockResolvedValue(true);
-    const spyUnlikeMeme = jest.spyOn(api, 'unlikeMeme').mockResolvedValue(true);
-    const button = await screen.findByRole('button', { name: 'like' });
+    await userEvent.click(like);
+    expect(like).toHaveTextContent('1');
+    expect(unlikeMeme).toHaveBeenCalledExactlyOnceWith(80085);
+  });
 
-    userEvent.click(button);
-    jest.spyOn(api, 'fetchMemeTotalLikes').mockResolvedValue(2);
+  test("Show a message when the post doesn't exist", async () => {
+    vi.mocked(fetchMeme).mockResolvedValue(null);
+    renderPost();
 
-    expect(await screen.findByText('2')).toHaveTextContent('2');
-    expect(spyLikeMeme).toHaveBeenCalledTimes(1);
-
-    userEvent.click(button);
-    jest.spyOn(api, 'fetchMemeTotalLikes').mockResolvedValue(1);
-
-    expect(await screen.findByText('1')).toHaveTextContent('1');
-    expect(spyUnlikeMeme).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Post does not exist')).toBeInTheDocument();
   });
 });

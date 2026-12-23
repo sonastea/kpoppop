@@ -1,22 +1,29 @@
-import { render } from '@testing-library/react';
+import { render, type RenderOptions } from '@testing-library/react';
 import { AuthContext, IAuthContext, User } from 'contexts/AuthContext';
+import { ReactNode } from 'react';
 
 export const user: User = {
   id: 1,
   username: 'mockUser',
   displayname: undefined,
-  role: 'user',
-};
-const logout = jest.fn();
-const updateUser = jest.fn();
-const initial: IAuthContext = {
-  user,
-  logout,
-  updateUser,
+  role: 'USER',
 };
 
-const customRender = (ui: JSX.Element | null, { Context = initial, ...renderOptions }: any) => {
-  return render(<AuthContext.Provider value={Context}>{ui}</AuthContext.Provider>, renderOptions);
+const authContext: IAuthContext = {
+  user,
+  login: async () => {},
+  logout: () => {},
+  updateUser: () => {},
+};
+
+type CustomRenderOptions = RenderOptions & { Context?: Partial<IAuthContext> };
+
+/** Renders as `user` by default. Pass `Context: { user: undefined }` to render logged out. */
+const customRender = (ui: ReactNode, { Context, ...options }: CustomRenderOptions = {}) => {
+  return render(
+    <AuthContext.Provider value={{ ...authContext, ...Context }}>{ui}</AuthContext.Provider>,
+    options
+  );
 };
 
 export * from '@testing-library/react';

@@ -1,43 +1,78 @@
-import '@testing-library/jest-dom';
-import { screen } from '@testing-library/react';
-import { User } from 'contexts/AuthContext';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { render } from 'utils/test-utils';
-import Profile from '../Profile';
+import { render, screen } from 'utils/test-utils';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import Profile, { type UserProfileData } from '../Profile';
+import { fetchUser } from '../UserAPI';
+
+vi.mock('../UserAPI');
+
+const profile: UserProfileData = {
+  id: 1,
+  username: 'mockUser',
+  role: 'USER',
+  memes: [{ id: 80085, title: 'What is a Korean heart?', url: 'https://example.com/heart' }],
+  _count: { memes: 12, likedMemes: 34 },
+};
+
+const renderProfile = (options?: Parameters<typeof render>[1]) =>
+  render(
+    <MemoryRouter initialEntries={['/user/mockUser']}>
+      <Routes>
+        <Route path="/user/:username" element={<Profile />} />
+      </Routes>
+    </MemoryRouter>,
+    options
+  );
 
 describe('Render profile page according to authentication status', () => {
-  test(`Render profile page unauthenticated`, () => {
-    render(
-      <MemoryRouter initialEntries={['/user/profile/mockUser']}>
-        <Routes>
-          <Route path="/user/profile/:username" element={<Profile />} />
-        </Routes>
-      </MemoryRouter>,
-      { Context: {} }
-    );
-
-    expect(screen.getByText(`mockUser`)).toHaveTextContent(`mockUser`);
+  beforeEach(() => {
+    vi.mocked(fetchUser).mockResolvedValue(profile);
   });
 
-  test(`Render profile page authenticated`, () => {
-    const user: User = {
-      id: 1,
-      username: 'mockUser',
-      displayname: undefined,
-      role: 'user',
-    };
+  test('Render profile page unauthenticated', async () => {
+    renderProfile({ Context: { user: undefined } });
 
-    render(
-      <MemoryRouter initialEntries={[`/user/profile/${user.username}`]}>
-        <Routes>
-          <Route path="/user/profile/:username" element={<Profile />} />
-        </Routes>
-      </MemoryRouter>,
-      { Context: { user } }
+    expect(await screen.findByRole('heading', { name: 'mockUser' })).toBeInTheDocument();
+    expect(fetchUser).toHaveBeenCalledWith('mockUser');
+    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getByText('34')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'What is a Korean heart?' })).toHaveAttribute(
+      'href',
+      '/meme/80085/What_is_a_Korean_heart?'
     );
+    expect(screen.queryByRole('link', { name: 'Profile settings' })).not.toBeInTheDocument();
+  });
 
-    expect(screen.getByText(`Hello, ${user.username}`)).toHaveTextContent(
-      `Hello, ${user.username}`
+  test('Link to settings on your own profile', async () => {
+    renderProfile();
+
+    expect(await screen.findByRole('link', { name: 'Profile settings' })).toHaveAttribute(
+      'href',
+      '/profile/settings'
     );
+  });
+
+  test("Don't link to settings on someone else's profile", async () => {
+    renderProfile({ Context: { user: { id: 2, username: 'someoneElse' } } });
+
+    expect(await screen.findByRole('heading', { name: 'mockUser' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Profile settings' })).not.toBeInTheDocument();
+  });
+
+  test('Toggle between display name and username', async () => {
+    vi.mocked(fetchUser).mockResolvedValue({ ...profile, displayname: 'Mock Name' });
+    renderProfile();
+
+    const heading = await screen.findByRole('heading', { name: /^Mock Name/ });
+    await userEvent.click(heading);
+    expect(heading).toHaveTextContent(/^mockUser$/);
+  });
+
+  test("Show the error when the user doesn't exist", async () => {
+    vi.mocked(fetchUser).mockResolvedValue({ errors: { User: 'User not found.' } });
+    renderProfile();
+
+    expect(await screen.findByRole('heading', { name: 'User not found.' })).toBeInTheDocument();
   });
 });

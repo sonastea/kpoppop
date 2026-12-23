@@ -1,51 +1,69 @@
-import '@testing-library/jest-dom';
-import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Home from 'components/Home';
 import NavBar from 'components/NavBar';
-import Profile from 'components/user/Profile';
-import { User } from 'contexts/AuthContext';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { render } from 'utils/test-utils';
+import { render, screen } from 'utils/test-utils';
+import { describe, expect, test, vi } from 'vitest';
+
+const renderApp = (options?: Parameters<typeof render>[1]) =>
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <NavBar />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/memes" element={<div>memes page</div>} />
+        <Route path="/login" element={<div>login page</div>} />
+        <Route path="/user/:username" element={<div>profile page</div>} />
+      </Routes>
+    </MemoryRouter>,
+    options
+  );
+
+// The desktop and mobile menus are both in the DOM, so links can appear more than once.
+const expectLinks = (name: string, href: string) => {
+  const links = screen.getAllByRole('link', { name });
+  links.forEach((link) => expect(link).toHaveAttribute('href', href));
+};
 
 describe('Render app according to authentication status', () => {
-  test('Render app as anonymous user', () => {
-    const user: User = {};
+  test('Home redirects to the memes page', async () => {
+    renderApp();
 
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <NavBar />
-        <Routes>
-          <Route path="/" element={<Home />} />
-        </Routes>
-      </MemoryRouter>,
-      { Context: { user } }
-    );
-
-    expect(screen.getByText('Home')).toHaveTextContent('Home');
-    expect(screen.getByText('Sign Up').closest('a')).toHaveAttribute('href', '/register');
-    expect(screen.getByText('Login').closest('a')).toHaveAttribute('href', '/login');
+    expect(await screen.findByText('memes page')).toBeInTheDocument();
   });
 
-  test('Render app as authenticated user', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <NavBar />
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="user/profile/:username" element={<Profile />} />
-        </Routes>
-      </MemoryRouter>,
-      {}
-    );
+  test('Render app as anonymous user', async () => {
+    renderApp({ Context: { user: undefined } });
 
-    expect(screen.getByText('Home')).toHaveTextContent('Home');
-    userEvent.click(screen.getByText('mockUser'));
+    expectLinks('Home', '/');
+    expectLinks('Register', '/register');
+    expectLinks('Login', '/login');
+    expect(screen.queryByText('mockUser')).not.toBeInTheDocument();
+    expect(screen.queryByText('Logout')).not.toBeInTheDocument();
 
-    expect(screen.getByText('Profile').closest('a')).toHaveTextContent('Profile');
-    expect(screen.getByText('Profile').closest('a')).toHaveAttribute(
-      'href',
-      '/user/profile/mockUser'
-    );
+    await userEvent.click(screen.getAllByRole('link', { name: 'Login' })[0]);
+    expect(await screen.findByText('login page')).toBeInTheDocument();
+  });
+
+  test('Render app as authenticated user', async () => {
+    renderApp();
+
+    expectLinks('Home', '/');
+    expect(screen.queryByRole('link', { name: 'Login' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'mockUser' }));
+    const profile = await screen.findByRole('menuitem', { name: 'Profile' });
+    expect(profile).toHaveAttribute('href', '/user/mockUser');
+    await userEvent.click(profile);
+    expect(await screen.findByText('profile page')).toBeInTheDocument();
+  });
+
+  test('Log out from the user menu', async () => {
+    const logout = vi.fn();
+    renderApp({ Context: { logout } });
+
+    await userEvent.click(screen.getByRole('button', { name: 'mockUser' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+    expect(logout).toHaveBeenCalledTimes(1);
   });
 });
