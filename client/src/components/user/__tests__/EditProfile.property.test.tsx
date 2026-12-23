@@ -53,3 +53,27 @@ test('Save sends the edits, unless they were cancelled', async () => {
     { plugins: [fc.beforeEach(() => void vi.mocked(updateProfile).mockClear())] }
   );
 });
+
+test.each([
+  ['banner', '/images/default_banner_white_1920x320.png'],
+  ['photo', '/images/default_photo_white_200x200.png'],
+])('A %s that fails to load is replaced by its default, once', async (kind, defaultSrc) => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.option(fc.webUrl()),
+      fc.integer({ min: 1, max: 4 }),
+      async (url, failures) => {
+        const none = { displayname: null, banner: null, photo: null, socialMedias: [] };
+        vi.mocked(fetchUserSettings).mockResolvedValue({ ...user, ...none, [kind]: url });
+        render(<EditProfile />);
+        await screen.findByLabelText('Display Name');
+        const image = document.querySelector<HTMLImageElement>(`img[src="${url ?? defaultSrc}"]`)!;
+        const setSrc = vi.spyOn(image, 'src', 'set');
+
+        for (let i = 0; i < failures; i++) fireEvent.error(image);
+        expect(image).toHaveAttribute('src', defaultSrc);
+        expect(setSrc).toHaveBeenCalledTimes(url ? 1 : 0);
+      }
+    )
+  );
+});

@@ -34,6 +34,9 @@ type EditProfileData = {
   photo: string | undefined;
 };
 
+const DEFAULT_BANNER = '/images/default_banner_white_1920x320.png';
+const DEFAULT_PHOTO = '/images/default_photo_white_200x200.png';
+
 const EditProfile = () => {
   const { user } = useAuth();
   const [data, setData] = useState<EditProfileData>();
@@ -65,7 +68,7 @@ const EditProfile = () => {
   }, []);
 
   useEffect(() => {
-    socialsRef.current && autoAnimate(socialsRef.current);
+    if (socialsRef.current) autoAnimate(socialsRef.current);
   }, [socialsRef]);
 
   const editProfileHandler: SubmitHandler<EditProfileFormData> = async (newData) => {
@@ -101,12 +104,9 @@ const EditProfile = () => {
     }
   };
 
-  const imageChange = (e: BaseSyntheticEvent) => {
-    if (data?.banner === (null || undefined)) {
-      // no banner, what should we have as default?
-    } else {
-      e.target.src = data?.banner;
-    }
+  const showDefault = (image: HTMLImageElement, defaultSrc: string) => {
+    // Setting it again when the default is what failed would never stop
+    if (image.getAttribute('src') !== defaultSrc) image.src = defaultSrc;
   };
 
   const addSocial: SubmitHandler<EditSocialLinkFormData> = async (
@@ -145,9 +145,9 @@ const EditProfile = () => {
                 <img
                   className={`${banner?.length === 1 ? 'hidden' : 'block'} h-40 w-full rounded-md
                     object-cover sm:h-60 lg:h-80`}
-                  src={data?.banner ? data?.banner : '/images/default_banner_white_1920x320.png'}
+                  src={data?.banner ? data?.banner : DEFAULT_BANNER}
                   alt="banner"
-                  onError={(e) => imageChange(e)}
+                  onError={(e) => showDefault(e.currentTarget, DEFAULT_BANNER)}
                 />
                 {banner &&
                   banner.length === 1 &&
@@ -183,9 +183,9 @@ const EditProfile = () => {
                 <img
                   className={`${photo?.length === 1 || croppedUrl ? 'hidden' : 'flex'} h-24 w-24
                     rounded-full border border-slate-900 bg-white md:h-48 md:w-48`}
-                  src={data?.photo ? data?.photo : '/images/default_photo_white_200x200.png'}
+                  src={data?.photo ? data?.photo : DEFAULT_PHOTO}
                   alt="profile"
-                  onError={(e) => imageChange(e)}
+                  onError={(e) => showDefault(e.currentTarget, DEFAULT_PHOTO)}
                 />
                 {photo &&
                   !croppedUrl &&
@@ -266,8 +266,9 @@ const EditProfile = () => {
               </div>
               <div className="flex w-full justify-end space-x-2 py-2">
                 <button
-                  className="w-auto rounded-md bg-slate-200 p-1 text-sm font-semibold text-slate-600
-                    shadow-xs shadow-slate-400 hover:bg-slate-300 hover:text-slate-800 md:text-xl"
+                  className="shadow-xs w-auto rounded-md bg-slate-200 p-1 text-sm font-semibold
+                    text-slate-600 shadow-slate-400 hover:bg-slate-300 hover:text-slate-800
+                    md:text-xl"
                   type="button"
                   onClick={() => {
                     setValue('displayname', data?.displayname ?? '');
@@ -281,8 +282,8 @@ const EditProfile = () => {
                   Cancel
                 </button>
                 <button
-                  className="w-auto rounded-md bg-once-200 p-1 text-sm font-semibold text-once-800
-                    shadow-xs shadow-once-400 hover:bg-once-300 md:text-xl"
+                  className="shadow-xs w-auto rounded-md bg-once-200 p-1 text-sm font-semibold
+                    text-once-800 shadow-once-400 hover:bg-once-300 md:text-xl"
                   type="button"
                   onClick={handleSubmit(editProfileHandler)}
                 >
@@ -344,8 +345,8 @@ const EditProfile = () => {
             <div className="relative border-b border-slate-300 p-2 text-right">
               <button
                 type="button"
-                className="w-auto cursor-pointer rounded-md bg-once-200 p-1 text-sm font-semibold
-                  text-once-800 shadow-xs shadow-once-400 hover:bg-once-300
+                className="shadow-xs w-auto cursor-pointer rounded-md bg-once-200 p-1 text-sm
+                  font-semibold text-once-800 shadow-once-400 hover:bg-once-300
                   disabled:cursor-not-allowed disabled:opacity-50 md:text-xl"
                 onClick={handleSubmitSocial(addSocial)}
                 disabled={socials && socials?.length >= 6 ? true : false}
