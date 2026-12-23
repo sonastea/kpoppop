@@ -353,8 +353,8 @@ const Messages = () => {
             {m.recipient && (
               <div className="message-container flex w-full flex-1 flex-col md:relative md:mx-2">
                 <div
-                  className="message-header backdrop-blur-xs flex flex-col items-center border-b
-                    border-b-slate-300"
+                  className="message-header flex flex-col items-center border-b border-b-slate-300
+                    backdrop-blur-xs"
                 >
                   <div className="align-center mr-2 flex h-12 w-12">
                     <a href={`/user/${m.recipient.username}`}>
@@ -393,7 +393,7 @@ const Messages = () => {
                 </div>
                 <ul
                   className="message-window messages-scroll-bar h-screen w-full overflow-auto
-                    break-all border-x-slate-300 py-1 md:border-x"
+                    border-x-slate-300 py-1 break-all md:border-x"
                 >
                   <MessagesList
                     messages={sortMessages(m?.conversations as UserCardProps[])}

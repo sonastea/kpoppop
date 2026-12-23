@@ -78,7 +78,7 @@ const VerifyEmail = () => {
               <FontAwesomeIcon className="h-12 md:h-24" icon={faEnvelope} />
             </div>
             <h3
-              className={`text-md whitespace-pre-line text-center font-bold text-gray-900
+              className={`text-md text-center font-bold whitespace-pre-line text-gray-900
                 md:text-2xl`}
             >
               {verifyError}
@@ -88,8 +88,8 @@ const VerifyEmail = () => {
               <input
                 required
                 placeholder=" "
-                className="focus:outline-hidden block w-full appearance-none place-self-center
-                  bg-transparent p-3 text-lg"
+                className="block w-full appearance-none place-self-center bg-transparent p-3 text-lg
+                  focus:outline-hidden"
                 type="email"
                 {...register('email', {
                   pattern: {
@@ -112,9 +112,9 @@ const VerifyEmail = () => {
 
             <div className="grid py-3">
               <button
-                className={`${isResend && 'cursor-not-allowed'} duration-400 place-self-center
-                  overflow-hidden rounded-md border-once-400 bg-once-400 p-2 font-bold text-gray-900
-                  transition hover:bg-once disabled:hover:bg-once-400`}
+                className={`${isResend && 'cursor-not-allowed'} place-self-center overflow-hidden
+                  rounded-md border-once-400 bg-once-400 p-2 font-bold text-gray-900 transition
+                  duration-400 hover:bg-once disabled:hover:bg-once-400`}
                 disabled={isResend && true}
               >
                 Resend verification link
@@ -147,8 +147,8 @@ const VerifyEmail = () => {
 
         <a href="/login" className="place-self-center">
           <button
-            className="duration-400 place-self-center overflow-hidden rounded-md border-once-400
-              bg-once-400 p-2 font-bold text-gray-900 transition hover:bg-once"
+            className="place-self-center overflow-hidden rounded-md border-once-400 bg-once-400 p-2
+              font-bold text-gray-900 transition duration-400 hover:bg-once"
           >
             Return to login
           </button>

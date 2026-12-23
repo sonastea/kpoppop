@@ -5,7 +5,7 @@ const MemesSkeletonLoader = () => {
         className="my-2 w-full max-w-5xl animate-pulse bg-white shadow-xs sm:max-w-2xl
           sm:rounded-md"
       >
-        <div className="mx-4 mb-2 mt-4 flex flex-wrap overflow-auto leading-normal md:text-xl">
+        <div className="mx-4 mt-4 mb-2 flex flex-wrap overflow-auto leading-normal md:text-xl">
           <div className="w-1/3 rounded-full bg-gray-200" />
           <div className="ml-2 w-1/6 rounded-full bg-gray-200"></div>
           <div className="ml-auto">&nbsp;</div>

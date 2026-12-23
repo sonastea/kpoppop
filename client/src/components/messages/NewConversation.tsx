@@ -40,8 +40,8 @@ const NewConversation = ({
         <div className="flex w-full">
           <div className="relative w-full">
             <input
-              className="focus-visible:outline-hidden block w-full border border-slate-400 py-1
-                text-center text-xl font-bold focus-visible:border-once-400"
+              className="block w-full border border-slate-400 py-1 text-center text-xl font-bold
+                focus-visible:border-once-400 focus-visible:outline-hidden"
               placeholder="Send to username"
               value={username}
               onChange={(e) => {
@@ -54,7 +54,7 @@ const NewConversation = ({
             />
             <button
               type="button"
-              className="group absolute right-0 top-1.5 h-6 w-6 hover:rounded-full
+              className="group absolute top-1.5 right-0 h-6 w-6 hover:rounded-full
                 hover:bg-once-500/10"
               onClick={() => {
                 findUser();

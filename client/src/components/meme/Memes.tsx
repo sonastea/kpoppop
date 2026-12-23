@@ -151,10 +151,10 @@ const Memes = () => {
           posts.map((meme: Meme, index: number) => {
             return (
               <li
-                className="shadow-xs my-2 w-full border bg-white sm:max-w-2xl sm:rounded-md"
+                className="my-2 w-full border bg-white shadow-xs sm:max-w-2xl sm:rounded-md"
                 key={meme.id}
               >
-                <div className="author-bar mx-4 mb-2 mt-4 flex flex-wrap leading-normal md:text-xl">
+                <div className="author-bar mx-4 mt-4 mb-2 flex flex-wrap leading-normal md:text-xl">
                   <a
                     className="px-1 font-bold hover:text-once-800
                       focus-visible:outline-offset-[-1px]"

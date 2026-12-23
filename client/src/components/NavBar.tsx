@@ -158,7 +158,7 @@ const NavBar = () => {
 
   return (
     <nav className="fixed z-10 w-full bg-white shadow-md">
-      <div className="md:max-w-(--breakpoint-2xl) mx-auto">
+      <div className="mx-auto md:max-w-(--breakpoint-2xl)">
         <div className="flex flex-wrap justify-between overflow-hidden md:overflow-visible">
           <div className="flex shrink-0 space-x-2">
             <Link
@@ -182,9 +182,10 @@ const NavBar = () => {
                     <li key={item.id}>
                       <Link
                         role="button"
-                        className={`${ !['/', '/memes'].includes(location.pathname) &&
-                        'cursor-not-allowed border-none text-slate-900/50' } ${item.className}
-                        border-transparent`}
+                        className={`${
+                          !['/', '/memes'].includes(location.pathname) &&
+                          'cursor-not-allowed border-none text-slate-900/50'
+                        } ${item.className} border-transparent`}
                         onClick={(e) => {
                           e.preventDefault();
                           toggleUploadMemeModal();
@@ -202,7 +203,8 @@ const NavBar = () => {
                     <Link
                       to={`${item.to}`}
                       className={`${item.className} ${
-                      active === item.id ? 'border-once' : 'border-transparent' }`}
+                        active === item.id ? 'border-once' : 'border-transparent'
+                      }`}
                       onClick={() => setNavItem(item.id)}
                     >
                       {item.name}
@@ -249,7 +251,7 @@ const NavBar = () => {
           <div
             id="mobileNav"
             className={`${!isActiveMobileNav && 'translate-x-full duration-100'} fixed right-0 z-100
-              h-screen w-3/4 transform overflow-auto rounded-l bg-white py-6 pl-6 pr-10 shadow-md
+              h-screen w-3/4 transform overflow-auto rounded-l bg-white py-6 pr-10 pl-6 shadow-md
               duration-300 ease-in-out sm:w-64 md:hidden`}
           >
             <Link
@@ -265,14 +267,14 @@ const NavBar = () => {
             </Link>
             <div>
               <button
-                className="absolute right-4 top-4 sm:right-6 sm:top-7"
+                className="absolute top-4 right-4 sm:top-7 sm:right-6"
                 aria-label="Toggle mobile nav"
                 onClick={() => setMobileNav((prev) => !prev)}
               >
                 <FontAwesomeIcon className="text-2xl" icon={faXmark} />
               </button>
             </div>
-            <div className="divider mb-4 mt-6 h-px w-full bg-gray-300/80" />
+            <div className="divider mt-6 mb-4 h-px w-full bg-gray-300/80" />
             <nav className="flex flex-col overflow-hidden overflow-x-auto">
               {user?.username ? (
                 <>
@@ -284,7 +286,7 @@ const NavBar = () => {
                           active === item.id
                             ? 'rounded-md bg-slate-200/80 font-semibold text-thrice'
                             : 'bg-transparent'
-                            } ${item.className}`}
+                          } ${item.className}`}
                         onClick={() => setNavItem(item.id)}
                         key={item.id}
                         reloadDocument={item.to === '/'}
@@ -314,7 +316,7 @@ const NavBar = () => {
                           active === item.id
                             ? 'rounded-md bg-gray-200/60 text-thrice'
                             : 'bg-transparent'
-                        } ${item.className}`}
+                          } ${item.className}`}
                         onClick={() => setNavItem(item.id)}
                         key={item.id}
                         reloadDocument={item.to === '/'}

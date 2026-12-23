@@ -44,7 +44,7 @@ const ConfirmationDialog = ({ title, updateList }: ConfirmationDialogProps) => {
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
           >
-            <div className="fixed inset-0 bg-black bg-opacity-25" />
+            <div className="bg-opacity-25 fixed inset-0 bg-black" />
           </TransitionChild>
 
           <div className="fixed inset-0 overflow-y-auto">
@@ -62,7 +62,7 @@ const ConfirmationDialog = ({ title, updateList }: ConfirmationDialogProps) => {
                   className="w-full max-w-md transform overflow-hidden rounded-2xl bg-white p-6
                     text-left align-middle shadow-xl transition-all"
                 >
-                  <DialogTitle as="h3" className="mb-4 text-lg font-bold leading-6 text-gray-900">
+                  <DialogTitle as="h3" className="mb-4 text-lg leading-6 font-bold text-gray-900">
                     Remove meme
                   </DialogTitle>
                   <div className="mb-2">
@@ -74,9 +74,9 @@ const ConfirmationDialog = ({ title, updateList }: ConfirmationDialogProps) => {
                   <div className="mt-4 flex flex-row-reverse gap-2">
                     <button
                       type="button"
-                      className="focus:outline-hidden inline-flex justify-center rounded-md border
-                        border-transparent bg-green-600 p-2 px-4 text-sm text-white
-                        hover:bg-green-800 focus-visible:ring-2 focus-visible:ring-green-500
+                      className="inline-flex justify-center rounded-md border border-transparent
+                        bg-green-600 p-2 px-4 text-sm text-white hover:bg-green-800
+                        focus:outline-hidden focus-visible:ring-2 focus-visible:ring-green-500
                         focus-visible:ring-offset-2"
                       onClick={() => confirmingCloseYes()}
                     >
@@ -84,8 +84,8 @@ const ConfirmationDialog = ({ title, updateList }: ConfirmationDialogProps) => {
                     </button>
                     <button
                       type="button"
-                      className="focus:outline-hidden inline-flex justify-center rounded-md border
-                        border-transparent bg-red-600 p-2 px-4 text-sm text-white hover:bg-red-800
+                      className="inline-flex justify-center rounded-md border border-transparent
+                        bg-red-600 p-2 px-4 text-sm text-white hover:bg-red-800 focus:outline-hidden
                         focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
                       onClick={() => confirmingCloseNo()}
                     >

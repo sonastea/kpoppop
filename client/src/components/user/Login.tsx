@@ -65,8 +65,8 @@ const Login = () => {
             required
             autoComplete="username"
             placeholder=" "
-            className="focus:outline-hidden block w-full appearance-none rounded-md bg-white p-3
-              text-lg"
+            className="block w-full appearance-none rounded-md bg-white p-3 text-lg
+              focus:outline-hidden"
             type="text"
             id="username"
             {...register('username')}
@@ -88,8 +88,8 @@ const Login = () => {
             required
             autoComplete="current-password"
             placeholder=" "
-            className="focus:outline-hidden block w-full appearance-none rounded-md bg-white p-3
-              text-lg"
+            className="block w-full appearance-none rounded-md bg-white p-3 text-lg
+              focus:outline-hidden"
             type={showPassword ? 'text' : 'password'}
             id="password"
             {...register('password')}
@@ -103,7 +103,7 @@ const Login = () => {
           </label>
 
           <i
-            className="absolute right-0 top-0 p-3 text-lg"
+            className="absolute top-0 right-0 p-3 text-lg"
             onClick={() => setShowPassword((toggle) => !toggle)}
           >
             <FontAwesomeIcon icon={showPassword ? faEye : faEyeSlash} />
@@ -120,8 +120,8 @@ const Login = () => {
 
         <div className="py-3">
           <button
-            className="duration-400 w-full overflow-hidden rounded-md border-once-400 bg-once-400
-              p-2 font-bold text-gray-900 transition hover:bg-once"
+            className="w-full overflow-hidden rounded-md border-once-400 bg-once-400 p-2 font-bold
+              text-gray-900 transition duration-400 hover:bg-once"
           >
             {loginSuccess ? 'Login successful' : 'Login'}
             {loginSuccess && !redirecting && (

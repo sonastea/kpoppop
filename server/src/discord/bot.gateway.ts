@@ -41,7 +41,9 @@ export class BotGateway {
           { name: 'memeId: ', value: payload.id.toString(), inline: true }
         );
 
-      (this.client.channels.cache.get(process.env.DISCORD_CHANNEL_ID!) as unknown as TextChannel).send({
+      (
+        this.client.channels.cache.get(process.env.DISCORD_CHANNEL_ID!) as unknown as TextChannel
+      ).send({
         embeds: [embed],
         components: [row],
       });

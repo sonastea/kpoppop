@@ -118,7 +118,7 @@ export class MemeService {
       } else {
         return { UnlikeMeme: false };
       }
-    } catch (e) {
+    } catch {
       return { Unlikememe: { error: 'There was an error unliking this.' } };
     }
   }

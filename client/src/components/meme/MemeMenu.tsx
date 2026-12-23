@@ -65,7 +65,7 @@ const MemeMenu = ({ authorId, memeId }: { authorId: number; memeId: number }) =>
   return (
     <div>
       <button
-        className="outline-hidden group rounded-full"
+        className="group rounded-full outline-hidden"
         ref={refs.setReference}
         aria-label="Meme menu"
         role="button"

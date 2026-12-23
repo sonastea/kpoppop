@@ -6,5 +6,5 @@
   "printWidth": 100,
   "bracketSpacing": true,
   "plugins": ["prettier-plugin-tailwindcss", "prettier-plugin-classnames", "prettier-plugin-merge"],
-  "tailwindConfig": "./client/tailwind.config.js"
+  "tailwindStylesheet": "./client/src/index.css"
 }

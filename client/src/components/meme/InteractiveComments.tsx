@@ -92,7 +92,7 @@ const InteractiveComments = ({
   return (
     <>
       <form
-        className="flex flex-wrap items-center justify-center space-x-2 space-y-2 overflow-auto p-1"
+        className="flex flex-wrap items-center justify-center space-y-2 space-x-2 overflow-auto p-1"
       >
         <picture>
           <source
@@ -108,8 +108,8 @@ const InteractiveComments = ({
           />
         </picture>
         <textarea
-          className="focus:outline-hidden m-2 h-6 w-full max-w-2xl overflow-hidden rounded-md border
-            bg-gray-200/60 px-2 text-center focus:border-once"
+          className="m-2 h-6 w-full max-w-2xl overflow-hidden rounded-md border bg-gray-200/60 px-2
+            text-center focus:border-once focus:outline-hidden"
           name="comment"
           placeholder="Add comment"
           value={comment}

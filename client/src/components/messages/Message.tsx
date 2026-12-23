@@ -48,7 +48,8 @@ const Message = forwardRef<HTMLLIElement, MessageModalProps>(
     return (
       <li
         className={`${mostRecent ? 'pb-2' : 'pb-1'} group flex whitespace-break-spaces ${
-          isAuthor ? 'flex-row-reverse' : 'flex-row' }`}
+          isAuthor ? 'flex-row-reverse' : 'flex-row'
+        }`}
         style={{ wordBreak: 'break-word' }}
         ref={mostRecent ? ref : null}
       >
@@ -65,7 +66,8 @@ const Message = forwardRef<HTMLLIElement, MessageModalProps>(
           {mostRecent && (
             <div
               className={`message-time-stamp mx-1 flex-1 content-center text-xs sm:text-sm ${
-              isAuthor ? 'text-end' : 'text-start' }`}
+                isAuthor ? 'text-end' : 'text-start'
+              }`}
             >
               <small className="text-gray-500">{latestDate ?? date}</small>
             </div>
@@ -74,7 +76,8 @@ const Message = forwardRef<HTMLLIElement, MessageModalProps>(
         {!showDate && !mostRecent && (
           <div
             className={`message-time-stamp mx-3 flex-1 content-center text-xs sm:text-sm ${
-            isAuthor ? 'text-start' : 'text-end' }
+              isAuthor ? 'text-start' : 'text-end'
+            }
             ${'opacity-0 transition-all duration-300 group-hover:visible group-hover:opacity-100'}`}
           >
             <small className="text-gray-500">{date}</small>

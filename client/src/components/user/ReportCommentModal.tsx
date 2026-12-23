@@ -84,7 +84,7 @@ const ReportCommentModal = () => {
             <form className="grid gap-2" onSubmit={handleSubmit(handleReportComment)}>
               <textarea
                 placeholder="Description of the report"
-                className="outline-hidden rounded-md border border-once-300 p-1
+                className="rounded-md border border-once-300 p-1 outline-hidden
                   focus:border-once-500"
                 {...register('description', { required: true })}
               />

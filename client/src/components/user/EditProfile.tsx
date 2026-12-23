@@ -135,7 +135,7 @@ const EditProfile = () => {
 
   return (
     <div className="w-full">
-      <div className="max-w-(--breakpoint-md) mx-auto flex h-full w-full justify-center">
+      <div className="mx-auto flex h-full w-full max-w-(--breakpoint-md) justify-center">
         <form className="edit-profile mx-auto">
           <div className="w-full flex-col space-y-3 text-2xl md:text-3xl">
             <h2 className="py-3 text-center font-bold">Edit profile</h2>
@@ -243,7 +243,7 @@ const EditProfile = () => {
               </div>
               <div className="flex justify-between text-sm sm:text-lg">
                 <label
-                  className="my-auto w-24 whitespace-nowrap text-center font-semibold md:w-48
+                  className="my-auto w-24 text-center font-semibold whitespace-nowrap md:w-48
                     md:text-xl"
                   htmlFor="displayname"
                 >
@@ -252,8 +252,8 @@ const EditProfile = () => {
                 <input
                   type="text"
                   placeholder={data?.displayname}
-                  className="focus:outline-hidden w-1/2 rounded-md border border-slate-400 p-1
-                    text-center focus-within:border-once"
+                  className="w-1/2 rounded-md border border-slate-400 p-1 text-center
+                    focus-within:border-once focus:outline-hidden"
                   onKeyDown={(e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -266,9 +266,8 @@ const EditProfile = () => {
               </div>
               <div className="flex w-full justify-end space-x-2 py-2">
                 <button
-                  className="shadow-xs w-auto rounded-md bg-slate-200 p-1 text-sm font-semibold
-                    text-slate-600 shadow-slate-400 hover:bg-slate-300 hover:text-slate-800
-                    md:text-xl"
+                  className="w-auto rounded-md bg-slate-200 p-1 text-sm font-semibold text-slate-600
+                    shadow-xs shadow-slate-400 hover:bg-slate-300 hover:text-slate-800 md:text-xl"
                   type="button"
                   onClick={() => {
                     setValue('displayname', data?.displayname ?? '');
@@ -282,8 +281,8 @@ const EditProfile = () => {
                   Cancel
                 </button>
                 <button
-                  className="shadow-xs w-auto rounded-md bg-once-200 p-1 text-sm font-semibold
-                    text-once-800 shadow-once-400 hover:bg-once-300 md:text-xl"
+                  className="w-auto rounded-md bg-once-200 p-1 text-sm font-semibold text-once-800
+                    shadow-xs shadow-once-400 hover:bg-once-300 md:text-xl"
                   type="button"
                   onClick={handleSubmit(editProfileHandler)}
                 >
@@ -295,7 +294,7 @@ const EditProfile = () => {
         </form>
       </div>
 
-      <div className="max-w-(--breakpoint-lg) mx-auto mt-4 flex h-3/5 w-full justify-center pb-40">
+      <div className="mx-auto mt-4 flex h-3/5 w-full max-w-(--breakpoint-lg) justify-center pb-40">
         <div className="w-full sm:w-3/4">
           <form className="edit-socials">
             <h2
@@ -311,8 +310,8 @@ const EditProfile = () => {
                 Link title
               </label>
               <input
-                className="focus:outline-hidden w-auto rounded-md border border-slate-400 p-1
-                  text-sm focus-within:border-once sm:text-lg"
+                className="w-auto rounded-md border border-slate-400 p-1 text-sm
+                  focus-within:border-once focus:outline-hidden sm:text-lg"
                 type="text"
                 id="social-title"
                 {...registerSocial('title')}
@@ -324,8 +323,8 @@ const EditProfile = () => {
                 Link URL
               </label>
               <input
-                className="focus:outline-hidden w-auto rounded-md border border-slate-400 p-1
-                  text-sm focus-within:border-once sm:text-lg"
+                className="w-auto rounded-md border border-slate-400 p-1 text-sm
+                  focus-within:border-once focus:outline-hidden sm:text-lg"
                 type="text"
                 id="social-url"
                 {...registerSocial('url', {
@@ -345,8 +344,8 @@ const EditProfile = () => {
             <div className="relative border-b border-slate-300 p-2 text-right">
               <button
                 type="button"
-                className="shadow-xs w-auto cursor-pointer rounded-md bg-once-200 p-1 text-sm
-                  font-semibold text-once-800 shadow-once-400 hover:bg-once-300
+                className="w-auto cursor-pointer rounded-md bg-once-200 p-1 text-sm font-semibold
+                  text-once-800 shadow-xs shadow-once-400 hover:bg-once-300
                   disabled:cursor-not-allowed disabled:opacity-50 md:text-xl"
                 onClick={handleSubmitSocial(addSocial)}
                 disabled={socials && socials?.length >= 6 ? true : false}

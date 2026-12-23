@@ -6,7 +6,10 @@ import { UserService } from 'src/user/user.service';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService, private readonly userService: UserService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly userService: UserService
+  ) {}
 
   async validateLoginInfo(username: string, password: string): Promise<Prisma.UserWhereInput> {
     const user = await this.userService.findOneWithCredentials({ username });

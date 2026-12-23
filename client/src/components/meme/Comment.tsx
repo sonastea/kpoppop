@@ -76,7 +76,7 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
           <UserMenu comment={comment} />
         </span>
       </div>
-      <div className={`${isEditing ? 'hidden' : ''} break-words text-sm text-slate-800 sm:text-lg`}>
+      <div className={`${isEditing ? 'hidden' : ''} text-sm break-words text-slate-800 sm:text-lg`}>
         <p className="whitespace-pre-wrap">{comment.text}</p>
         {comment.edited && (
           <p className="text-right text-xs text-gray-400/90">
@@ -89,13 +89,13 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
       </div>
       <div
         aria-label="edit-comment-input"
-        className={`${isEditing ? '' : 'hidden'} h-60 break-words rounded-md bg-gray-200/60 text-xs
+        className={`${isEditing ? '' : 'hidden'} h-60 rounded-md bg-gray-200/60 text-xs break-words
           text-slate-800 sm:text-lg`}
       >
         <div className="flex h-full rounded-md text-center">
           <textarea
-            className="focus:outline-hidden h-full w-full resize-none rounded-md border
-              bg-gray-200/60 p-2 focus:border-once"
+            className="h-full w-full resize-none rounded-md border bg-gray-200/60 p-2
+              focus:border-once focus:outline-hidden"
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}
           />

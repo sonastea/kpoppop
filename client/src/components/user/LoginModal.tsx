@@ -70,13 +70,13 @@ const LoginModal = () => {
   if (!notified) {
     return (
       <div
-        className={`backdrop-blur-xs fixed inset-0 z-50 flex min-h-screen w-full items-center
-          justify-center bg-black/10 ${hidden}`}
+        className={`fixed inset-0 z-50 flex min-h-screen w-full items-center justify-center
+          bg-black/10 backdrop-blur-xs ${hidden}`}
         onClick={toggleVisbility}
       >
         <div className="relative" onClick={(e) => e.stopPropagation()}>
           <FontAwesomeIcon
-            className="absolute right-0 top-0 m-2 cursor-pointer px-[4px] py-[2.5px]
+            className="absolute top-0 right-0 m-2 cursor-pointer px-[4px] py-[2.5px]
               hover:rounded-full hover:bg-slate-200"
             icon={faXmark}
             onClick={toggleVisbility}
@@ -100,8 +100,8 @@ const LoginModal = () => {
                 required
                 autoComplete="username"
                 placeholder=" "
-                className="focus:outline-hidden z-10 block w-full appearance-none rounded-md
-                  bg-transparent p-3 text-lg"
+                className="z-10 block w-full appearance-none rounded-md bg-transparent p-3 text-lg
+                  focus:outline-hidden"
                 type="text"
                 id="username"
                 {...register('username')}
@@ -123,8 +123,8 @@ const LoginModal = () => {
                 required
                 autoComplete="current-password"
                 placeholder=" "
-                className="focus:outline-hidden block w-full appearance-none rounded-md
-                  bg-transparent p-3 text-lg"
+                className="block w-full appearance-none rounded-md bg-transparent p-3 text-lg
+                  focus:outline-hidden"
                 type={showPassword ? 'text' : 'password'}
                 id="password"
                 {...register('password')}
@@ -138,7 +138,7 @@ const LoginModal = () => {
               </label>
 
               <i
-                className="absolute right-0 top-0 p-3 text-lg"
+                className="absolute top-0 right-0 p-3 text-lg"
                 onClick={() => setShowPassword((toggle) => !toggle)}
               >
                 <FontAwesomeIcon icon={showPassword ? faEye : faEyeSlash} />
@@ -157,8 +157,8 @@ const LoginModal = () => {
 
             <div className="py-3">
               <button
-                className="duration-400 w-full overflow-hidden rounded-md border-once-400
-                  bg-once-400 p-2 font-bold text-gray-900 transition hover:bg-once"
+                className="w-full overflow-hidden rounded-md border-once-400 bg-once-400 p-2
+                  font-bold text-gray-900 transition duration-400 hover:bg-once"
               >
                 {loginSuccess ? 'Login successful' : 'Login'}
                 {loginSuccess && !redirecting && (

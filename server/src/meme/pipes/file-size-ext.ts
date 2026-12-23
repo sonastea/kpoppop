@@ -10,7 +10,7 @@ export class FileSizeExtValidator implements PipeTransform {
   private readonly ALLOWED_MIMETYPES = ['image/jpeg', 'image/png', 'image/gif'];
   private readonly MAX_SIZE = 2000000;
   transform(value: Express.Multer.File, _metadata: ArgumentMetadata) {
-    const mimetype = (value.mimetype);
+    const mimetype = value.mimetype;
 
     if (value.size > this.MAX_SIZE) {
       throw new UnprocessableEntityException(

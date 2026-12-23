@@ -93,7 +93,7 @@ const RegisterRedirect = () => {
       return (
         <div className="mt-20 flex items-center justify-center">
           {/* eslint-disable-next-line max-len */}
-          <div className="rounded-sm border border-once-200 bg-opacity-95 p-8 shadow-md md:max-w-lg">
+          <div className="bg-opacity-95 rounded-sm border border-once-200 p-8 shadow-md md:max-w-lg">
             <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
               {data?.existing && (
                 <>
@@ -102,8 +102,8 @@ const RegisterRedirect = () => {
                   </h3>
                   <div className="space-y-3">
                     <button
-                      className="duration-400 w-full overflow-hidden rounded-md border-once-400
-                        bg-once-400 px-2 py-2 font-bold transition hover:bg-once"
+                      className="w-full overflow-hidden rounded-md border-once-400 bg-once-400 px-2
+                        py-2 font-bold transition duration-400 hover:bg-once"
                       type="button"
                       onClick={() => setLinkExisting(true)}
                     >
@@ -116,8 +116,8 @@ const RegisterRedirect = () => {
               )}
 
               <button
-                className="duration-400 w-full overflow-hidden rounded-md border-once-400
-                  bg-once-400 px-2 py-2 font-bold transition hover:bg-once"
+                className="w-full overflow-hidden rounded-md border-once-400 bg-once-400 px-2 py-2
+                  font-bold transition duration-400 hover:bg-once"
                 type="button"
                 onClick={() => setLinkExisting(false)}
               >
@@ -137,9 +137,9 @@ const RegisterRedirect = () => {
       return (
         <div className="mt-20 flex items-center justify-center">
           {/* eslint-disable-next-line max-len*/}
-          <div className="rounded-sm border border-once-200 bg-opacity-95 p-8 shadow-md md:max-w-lg">
+          <div className="bg-opacity-95 rounded-sm border border-once-200 p-8 shadow-md md:max-w-lg">
             <form className="space-y-4" id="signupForm">
-              <h3 className="whitespace-nowrap py-3 text-center font-bold">
+              <h3 className="py-3 text-center font-bold whitespace-nowrap">
                 {`Link account to ${data?.SocialType}?`}
               </h3>
               <div>
@@ -147,8 +147,8 @@ const RegisterRedirect = () => {
                 <input
                   required
                   disabled
-                  className="focus:outline-hidden w-full cursor-not-allowed rounded border
-                    border-gray-800 p-1 focus:border-once"
+                  className="w-full cursor-not-allowed rounded border border-gray-800 p-1
+                    focus:border-once focus:outline-hidden"
                   type="text"
                   placeholder={data?.existing}
                 />
@@ -159,8 +159,8 @@ const RegisterRedirect = () => {
                 <input
                   required
                   disabled
-                  className="focus:outline-hidden w-full cursor-not-allowed rounded border
-                    border-gray-800 p-1 focus:border-once"
+                  className="w-full cursor-not-allowed rounded border border-gray-800 p-1
+                    focus:border-once focus:outline-hidden"
                   type="email"
                   {...register('email', { required: true })}
                   placeholder={data?.email}
@@ -169,8 +169,8 @@ const RegisterRedirect = () => {
 
               <div className="flex space-x-3 py-3">
                 <button
-                  className="duration-400 w-1/2 overflow-hidden rounded-md border-once-400
-                    bg-once-400 px-2 py-2 font-bold transition hover:bg-once"
+                  className="w-1/2 overflow-hidden rounded-md border-once-400 bg-once-400 px-2 py-2
+                    font-bold transition duration-400 hover:bg-once"
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => linkAccountToDiscord()}
@@ -178,8 +178,8 @@ const RegisterRedirect = () => {
                   Yes
                 </button>
                 <button
-                  className="duration-400 w-1/2 overflow-hidden rounded-md border-once-400
-                    bg-once-400 px-2 py-2 font-bold transition hover:bg-once"
+                  className="w-1/2 overflow-hidden rounded-md border-once-400 bg-once-400 px-2 py-2
+                    font-bold transition duration-400 hover:bg-once"
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => window.location.reload()}
@@ -215,8 +215,8 @@ const RegisterRedirect = () => {
                 <label className="mb-2 block font-bold">Username</label>
                 <input
                   required
-                  className="focus:outline-hidden w-full rounded border border-gray-800 p-1
-                    focus:border-once"
+                  className="w-full rounded border border-gray-800 p-1 focus:border-once
+                    focus:outline-hidden"
                   type="text"
                   {...register('username', { required: true })}
                 />
@@ -226,8 +226,8 @@ const RegisterRedirect = () => {
                 <label className="mb-2 block font-bold">Email</label>
                 <input
                   required
-                  className="focus:outline-hidden w-full rounded border border-gray-800 p-1
-                    focus:border-once"
+                  className="w-full rounded border border-gray-800 p-1 focus:border-once
+                    focus:outline-hidden"
                   type="email"
                   {...register('email', { required: true })}
                 />
@@ -239,8 +239,8 @@ const RegisterRedirect = () => {
               </div>
               <div className="flex justify-center py-3">
                 <button
-                  className="duration-400 w-full cursor-pointer overflow-hidden rounded-md
-                    border-once-400 bg-once-400 px-2 py-2 font-semibold transition hover:bg-once"
+                  className="w-full cursor-pointer overflow-hidden rounded-md border-once-400
+                    bg-once-400 px-2 py-2 font-semibold transition duration-400 hover:bg-once"
                   type="submit"
                 >
                   Link to discord

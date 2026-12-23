@@ -89,8 +89,8 @@ const Register = () => {
   return (
     <div className="mt-20 flex justify-center">
       <div
-        className="m-1 w-[35rem] max-w-[calc(-1.5em+100vw)] rounded-md border border-gray-300
-          bg-slate-100 bg-opacity-95 p-8 shadow-md sm:m-0"
+        className="bg-opacity-95 m-1 w-[35rem] max-w-[calc(-1.5em+100vw)] rounded-md border
+          border-gray-300 bg-slate-100 p-8 shadow-md sm:m-0"
       >
         <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
           <h3 className="py-3 text-center font-semibold">Join kpoppop</h3>
@@ -98,8 +98,8 @@ const Register = () => {
             <label className="mb-2 block font-bold">Username</label>
             <input
               required
-              className="focus:outline-hidden w-full rounded border border-gray-300 p-1
-                focus:border-once"
+              className="w-full rounded border border-gray-300 p-1 focus:border-once
+                focus:outline-hidden"
               type="text"
               autoComplete="username"
               {...register('username', { required: true })}
@@ -110,8 +110,8 @@ const Register = () => {
             <label className="mb-2 block font-bold">Email</label>
             <input
               required
-              className="focus:outline-hidden w-full rounded border border-gray-300 p-1
-                focus:border-once"
+              className="w-full rounded border border-gray-300 p-1 focus:border-once
+                focus:outline-hidden"
               type="email"
               autoComplete="email"
               {...register('email', { required: true })}
@@ -127,8 +127,8 @@ const Register = () => {
             <label className="mb-2 block font-bold">Password</label>
             <input
               required
-              className="focus:outline-hidden w-full rounded border border-gray-300 p-1
-                focus:border-once"
+              className="w-full rounded border border-gray-300 p-1 focus:border-once
+                focus:outline-hidden"
               type="password"
               autoComplete="new-password"
               {...register('password', {
@@ -147,13 +147,13 @@ const Register = () => {
           </div>
 
           <div>
-            <label className="focus:outline-hidden mb-2 block font-bold focus:border-once">
+            <label className="mb-2 block font-bold focus:border-once focus:outline-hidden">
               Confirm password
             </label>
             <input
               required
-              className="focus:outline-hidden w-full rounded border border-gray-300 p-1
-                focus:border-once"
+              className="w-full rounded border border-gray-300 p-1 focus:border-once
+                focus:outline-hidden"
               type="password"
               autoComplete="new-password2"
               {...register('password2', {
@@ -187,8 +187,8 @@ const Register = () => {
 
           <div className="py-3">
             <button
-              className="duration-400 w-full overflow-hidden rounded-md border-once-400 bg-once-400
-                px-2 py-2 font-semibold transition hover:bg-once"
+              className="w-full overflow-hidden rounded-md border-once-400 bg-once-400 px-2 py-2
+                font-semibold transition duration-400 hover:bg-once"
               type="submit"
               disabled={isSubmitting || !verified}
             >

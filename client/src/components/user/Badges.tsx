@@ -32,7 +32,7 @@ const RoleTooltip = ({ children, tooltipText }: IRoleTooltipProps) => {
       {children}
       {showTooltip && (
         <span
-          className="absolute left-0 top-6 z-100 rounded bg-zinc-800 p-1 text-sm text-gray-100
+          className="absolute top-6 left-0 z-100 rounded bg-zinc-800 p-1 text-sm text-gray-100
             shadow-sm"
         >
           {tooltipText}

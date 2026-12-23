@@ -56,13 +56,13 @@ const MessageInputBox = ({
 
   return (
     <div className="border border-slate-300 p-4">
-      <div className="shadow-xs flex rounded-lg bg-white">
+      <div className="flex rounded-lg bg-white shadow-xs">
         <div className="flex-1">
           <textarea
             autoFocus={true}
             id="message-input"
-            className="outline-hidden block w-full overflow-hidden whitespace-nowrap bg-transparent
-              px-4 py-4"
+            className="block w-full overflow-hidden bg-transparent px-4 py-4 whitespace-nowrap
+              outline-hidden"
             ref={chatInput}
             placeholder="Start a new message"
             style={{ resize: 'none' }}

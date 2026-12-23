@@ -11,7 +11,7 @@ const ContactUs = () => {
         <h2 className="text-center text-2xl md:text-7xl md:text-once-400">Contact us</h2>
       </div>
       <div
-        className="font-semi-bold md:bg-linear-to-r h-full w-full items-center md:flex
+        className="font-semi-bold h-full w-full items-center md:flex md:bg-linear-to-r
           md:from-once-400 md:to-ponce-400 md:text-2xl md:font-semibold md:text-gray-800"
       >
         <div className="py-2 text-center md:flex-1">

@@ -1,8 +1,8 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import * as cookie from 'cookie';
+import cookieParser from 'cookie-parser';
 import { Observable } from 'rxjs';
 import { prismaSessionStore } from 'src/store/prisma-session-store';
-import cookieParser = require('cookie-parser');
 
 @Injectable()
 export class WebSocketSessionInterceptor implements NestInterceptor {

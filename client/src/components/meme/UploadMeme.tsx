@@ -217,7 +217,7 @@ const UploadMeme = () => {
                   setShowUploadMeme();
                 }}
                 type="button"
-                className="absolute right-2 top-0 p-2"
+                className="absolute top-0 right-2 p-2"
               >
                 <FontAwesomeIcon icon={faXmark} />
               </button>
@@ -230,8 +230,8 @@ const UploadMeme = () => {
                 <input
                   id="title-input"
                   required
-                  className="label-outline focus:outline-hidden w-full appearance-none border
-                    border-gray-300 px-1 focus-within:border-once"
+                  className="label-outline w-full appearance-none border border-gray-300 px-1
+                    focus-within:border-once focus:outline-hidden"
                   type="text"
                   {...register('title', {
                     required: true,
@@ -259,8 +259,8 @@ const UploadMeme = () => {
                 </label>
                 <input
                   id="url-input"
-                  className="focus:outline-hidden w-full border border-gray-300 px-1
-                    focus-within:border-once"
+                  className="w-full border border-gray-300 px-1 focus-within:border-once
+                    focus:outline-hidden"
                   type="url"
                   {...register('url', { onChange: handleChangeEvent })}
                 />
@@ -279,7 +279,7 @@ const UploadMeme = () => {
 
               <div className="relative">
                 {detecting && (
-                  <div className="absolute right-1/2 top-2 text-white mix-blend-difference">
+                  <div className="absolute top-2 right-1/2 text-white mix-blend-difference">
                     <FontAwesomeIcon className="fa-beat-fade" size="xl" icon={faHourglass} />
                   </div>
                 )}
@@ -324,8 +324,8 @@ const UploadMeme = () => {
               <div className="flex justify-center">
                 <button
                   type="submit"
-                  className="duration-400 z-10 rounded-md border-once-400 bg-once-400 p-2
-                    font-semibold text-gray-900 transition hover:bg-once"
+                  className="z-10 rounded-md border-once-400 bg-once-400 p-2 font-semibold
+                    text-gray-900 transition duration-400 hover:bg-once"
                 >
                   Post
                   {isUploading && <FontAwesomeIcon className="ml-2" icon={faSpinner} spin />}

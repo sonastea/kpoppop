@@ -6,7 +6,9 @@ const ValidateToken = async (): Promise<any> => {
       method: 'GET',
       credentials: 'include',
     }).then((response) => response.json());
-  } catch (err) {}
+  } catch {
+    return undefined;
+  }
 };
 
 export default ValidateToken;

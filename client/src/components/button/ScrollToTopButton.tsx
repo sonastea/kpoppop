@@ -26,7 +26,7 @@ const ScrollToTopButton = () => {
   return (
     <button
       aria-label="Scroll to top"
-      className="group fixed bottom-4 right-4 z-50 text-3xl md:bottom-8 md:right-8"
+      className="group fixed right-4 bottom-4 z-50 text-3xl md:right-8 md:bottom-8"
       onClick={scrollToTop}
     >
       <FontAwesomeIcon

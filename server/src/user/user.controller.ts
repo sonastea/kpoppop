@@ -32,7 +32,7 @@ import { PrismaService } from 'src/database/prisma.service';
 /* import { MailService } from 'src/mail/mail.service'; */
 import * as cookieParser from 'cookie-parser';
 import { UserService } from './user.service';
-import path = require('path');
+import * as path from 'path';
 
 type UpdateProfileData = {
   displayname: string;
