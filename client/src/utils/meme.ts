@@ -8,11 +8,15 @@ const IMAGEKIT = 'https://ik.imagekit.io/qxhlbjhesx/';
 // ImageKit serves the files in here too. This only has the originals, which can be several MB.
 const STORAGE = 'https://images.kpoppop.com/';
 
+/** An image that was picked but not uploaded yet, see useDataUrl. */
+export const isDataUrl = (url: string) => url.startsWith('data:');
+
 /**
  * Has ImageKit resize an image, and crop it when there's a height. Images that are already smaller
  * stay as they are: enlarging them doesn't add detail, but made some GIFs 8 times the download.
  */
 export const resized = (url: string, width: number, height?: number) => {
+  if (isDataUrl(url)) return url;
   const crop = height ? `,h-${height},c-maintain_ratio_no_enlarge` : ',c-at_max';
   return `${url.replace(STORAGE, IMAGEKIT)}?tr=w-${width}${crop}`;
 };

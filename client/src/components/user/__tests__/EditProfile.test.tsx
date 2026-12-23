@@ -1,26 +1,43 @@
 import userEvent from '@testing-library/user-event';
-import { render, screen } from 'utils/test-utils';
+import { ToastContainer } from 'react-toastify/unstyled';
+import { fireEvent, render, screen, waitFor } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import EditProfile from '../EditProfile';
-import { addSocialMediaLink, fetchUserSettings } from '../UserAPI';
+import {
+  addSocialMediaLink,
+  deleteSocialMediaLink,
+  fetchUser,
+  fetchUserSettings,
+  updateProfile,
+} from '../UserAPI';
 
 vi.mock('../UserAPI');
 
+const settings = {
+  id: 1,
+  username: 'mockUser',
+  displayname: null,
+  banner: null,
+  photo: null,
+  role: 'USER',
+  socialMedias: [],
+};
+const link = { uuid: 'a', title: 'My page', url: 'https://twitter.com/OfficialKpoppop' };
+const image = new File(['x'], 'new.png', { type: 'image/png' });
+
+/** The titles next to the icons on the profile. */
+const previewedLinks = () =>
+  Array.from(document.querySelectorAll('a.align-sub'), ({ textContent }) => textContent);
+
 describe('`EditProfile` component', () => {
   beforeEach(() => {
-    vi.mocked(fetchUserSettings).mockResolvedValue({
-      id: 1,
-      username: 'mockUser',
-      displayname: null,
-      banner: null,
-      photo: null,
-      role: 'USER',
-      socialMedias: [],
-    });
+    vi.resetAllMocks();
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.mocked(fetchUserSettings).mockResolvedValue(settings);
+    vi.mocked(fetchUser).mockResolvedValue({ _count: { memes: 12, likedMemes: 34 } });
   });
 
   test('A new social link is listed after adding it', async () => {
-    const link = { uuid: 'a', title: 'My page', url: 'https://twitter.com/OfficialKpoppop' };
     vi.mocked(addSocialMediaLink).mockResolvedValue(link);
     render(<EditProfile />);
 
@@ -28,6 +45,111 @@ describe('`EditProfile` component', () => {
     await userEvent.type(screen.getByLabelText('Link URL'), link.url);
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    expect(await screen.findByRole('link', { name: link.url })).toBeInTheDocument();
+    expect(await screen.findByText(link.url)).toHaveAttribute('href', link.url);
+    expect(screen.getByLabelText('Link URL')).toHaveValue('');
+    expect(previewedLinks()).toEqual(['My page']);
+  });
+
+  test('A removed social link is gone', async () => {
+    vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, socialMedias: [link] });
+    vi.mocked(deleteSocialMediaLink).mockResolvedValue({ success: true });
+    render(<EditProfile />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove My page' }));
+    expect(deleteSocialMediaLink).toHaveBeenCalledWith('a');
+    await waitFor(() => expect(previewedLinks()).toEqual([]));
+  });
+
+  test('There is no way to add more than 6 links', async () => {
+    const socialMedias = Array.from({ length: 6 }, (_, i) => ({ ...link, uuid: `${i}` }));
+    vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, socialMedias });
+    render(<EditProfile />);
+
+    expect(await screen.findByText('Remove a link to add another one.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
+  });
+
+  test('Every change shows in the preview before it is saved', async () => {
+    render(<EditProfile />);
+    const heading = await screen.findByRole('heading', { name: 'mockUser' });
+    expect(await screen.findByText('12')).toBeInTheDocument();
+    expect(screen.getByTestId('gradient')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/^Preview$/);
+
+    await userEvent.type(screen.getByLabelText('Display Name'), 'Mock Name');
+    expect(heading).toHaveTextContent('Mock Name *');
+    expect(screen.getByRole('status')).toHaveTextContent('Preview, not saved yet');
+
+    await userEvent.upload(screen.getByLabelText('Edit banner'), image);
+    // Not a `blob:`, those are blocked on the site
+    expect(await screen.findByAltText('profile-banner')).toHaveAttribute(
+      'src',
+      'data:image/png;base64,eA=='
+    );
+
+    await userEvent.type(screen.getByLabelText('Link title'), 'Draft');
+    expect(previewedLinks()).toEqual([]);
+    await userEvent.type(screen.getByLabelText('Link URL'), link.url);
+    expect(previewedLinks()).toEqual(['Draft']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(heading).toHaveTextContent(/^mockUser$/);
+    expect(screen.getByTestId('gradient')).toBeInTheDocument();
+    expect(previewedLinks()).toEqual([]);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Preview$/);
+    expect(updateProfile).not.toHaveBeenCalled();
+    expect(addSocialMediaLink).not.toHaveBeenCalled();
+  });
+
+  test('Save adds the link that is in the preview', async () => {
+    vi.mocked(updateProfile).mockResolvedValue(settings);
+    vi.mocked(addSocialMediaLink).mockReturnValue(new Promise(() => {}));
+    render(<EditProfile />);
+
+    await userEvent.type(await screen.findByLabelText('Link title'), link.title);
+    await userEvent.type(screen.getByLabelText('Link URL'), link.url);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(addSocialMediaLink).toHaveBeenCalledOnce());
+    const sent = vi.mocked(addSocialMediaLink).mock.calls[0][0];
+    expect(Object.fromEntries(sent)).toEqual({ title: link.title, url: link.url });
+  });
+
+  test('Edits are kept when saving them fails', async () => {
+    vi.mocked(updateProfile).mockResolvedValue({ statusCode: 500, message: 'Oh no' });
+    render(
+      <>
+        <EditProfile />
+        <ToastContainer />
+      </>
+    );
+
+    const input = await screen.findByLabelText('Display Name');
+    await userEvent.type(input, 'Mock Name{Enter}');
+    expect(await screen.findByText(/^Unable to save your profile/)).toBeInTheDocument();
+    expect(input).toHaveValue('Mock Name');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  test.each([
+    ['an account', settings],
+    ['a Discord account', { user: settings }],
+  ])('Saving %s is confirmed', async (_name, response) => {
+    vi.mocked(updateProfile).mockResolvedValue(response);
+    vi.useFakeTimers({ toFake: ['setTimeout'], shouldAdvanceTime: false });
+    try {
+      render(<EditProfile />);
+      await vi.waitFor(() => screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await vi.waitFor(() => screen.getByRole('button', { name: 'Saved!' }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('Show an error when the settings fail to load', async () => {
+    vi.mocked(fetchUserSettings).mockRejectedValue(new Error());
+    render(<EditProfile />);
+    expect(await screen.findByText(/^Unable to load your settings/)).toBeInTheDocument();
   });
 });
