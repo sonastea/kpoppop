@@ -29,6 +29,35 @@ describe('Profiles', () => {
     expect(body.memes.map(({ id }) => id)).toEqual([visible.id]);
   });
 
+  test('Count the posts and likes of this user only', async () => {
+    const korra = await app.createUser('korra');
+    const other = await app.createUser('other');
+    const mine = [await app.createMeme(korra.id), await app.createMeme(korra.id)];
+    const theirs = await app.createMeme(other.id);
+    for (const { id } of [...mine, theirs])
+      await app.send('put', `/meme/like/${id}`, { as: other });
+    await app.send('put', `/meme/like/${theirs.id}`, { as: korra });
+
+    const counts = async (name: string) => (await app.send('get', `/user/${name}`)).body._count;
+    expect(await counts('korra')).toEqual({ memes: 2, likedMemes: 1 });
+    expect(await counts('other')).toEqual({ memes: 1, likedMemes: 3 });
+  });
+
+  test.each(['exists', 'id'])('Look up who to message with %s', async (by) => {
+    const { id } = await app.createUser('korra', { password: 'hash', displayname: 'Korra' });
+    const lookup = async (value: string | number) =>
+      (await app.send('get', `/user/${by}-${value}`)).body;
+
+    expect(await lookup(by === 'id' ? id : 'korra')).toEqual({
+      id,
+      username: 'korra',
+      displayname: 'Korra',
+      photo: null,
+      status: 'ACTIVE',
+    });
+    expect(await lookup(404)).toEqual({ errors: { User: 'User does not exist.' } });
+  });
+
   test("Say when the user doesn't exist", async () => {
     const { body } = await app.send('get', '/user/nobody');
 

@@ -60,6 +60,8 @@ model Meme {
   likes     UserMemeLike[]
   comments  Comment[]      @relation("CommentsForMeme")
   reports   ReportMeme[]   @relation("MemeForReport")
+
+  @@index([authorId])
 }
 
 model Comment {
@@ -74,6 +76,8 @@ model Comment {
   createdAt     DateTime        @default(now()) @db.Timestamptz()
   updatedAt     DateTime?       @updatedAt @db.Timestamptz()
   ReportComment ReportComment[]
+
+  @@index([memeId])
 }
 
 model SocialMedia {
@@ -83,6 +87,8 @@ model SocialMedia {
   url    String
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId Int
+
+  @@index([userId])
 }
 
 model Session {
@@ -158,6 +164,7 @@ model UserMemeLike {
   updatedAt DateTime? @updatedAt @db.Timestamptz()
 
   @@unique([userId, memeId])
+  @@index([memeId])
 }
 
 enum Role {

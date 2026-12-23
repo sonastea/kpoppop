@@ -32,6 +32,22 @@ describe('Loading posts', () => {
     expect(await load(ids[ids.length - 1])).toEqual([]);
   });
 
+  test('Counts the comments and likes of each post', async () => {
+    const [quiet, popular] = [await app.createMeme(korra.id), await app.createMeme(korra.id)];
+    const { id: memeId } = popular;
+    const comment = { text: 'Nice', memeId, userId: other.id };
+    await app.prisma.comment.createMany({
+      data: [comment, comment, { ...comment, active: false }],
+    });
+    await app.send('put', `/meme/like/${memeId}`, { as: other });
+
+    const { body } = await app.send('post', '/meme/posts', { body: { cursor: 0 } });
+    expect(body.map(({ id, _count }) => [id, _count])).toEqual([
+      [popular.id, { comments: 2, likes: 1 }],
+      [quiet.id, { comments: 0, likes: 0 }],
+    ]);
+  });
+
   test('Skips hidden and flagged posts', async () => {
     const visible = await app.createMeme(korra.id);
     const hidden = await app.createMeme(korra.id, { active: false });

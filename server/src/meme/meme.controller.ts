@@ -152,12 +152,6 @@ export class MemeController {
           where: { user: whereSessionUser(session.passport?.user) },
           select: { userId: true },
         },
-        _count: {
-          select: {
-            comments: { where: { active: true } },
-            likes: true,
-          },
-        },
       },
       where: {
         active: { equals: true },
@@ -165,19 +159,10 @@ export class MemeController {
       },
     };
 
-    if (body.cursor === 0) {
-      return await this.memeService.posts({
-        take: 15,
-        ...queryOptions,
-      });
-    } else {
-      return await this.memeService.posts({
-        cursor: { id: body.cursor },
-        skip: 1,
-        take: 7,
-        ...queryOptions,
-      });
-    }
+    const page =
+      body.cursor === 0 ? { take: 15 } : { cursor: { id: body.cursor }, skip: 1, take: 7 };
+    const memes = await this.memeService.posts({ ...page, ...queryOptions });
+    return await this.memeService.withCounts(memes);
   }
 
   @Get(':id')

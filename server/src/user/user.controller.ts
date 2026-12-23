@@ -156,7 +156,8 @@ export class UserController {
       const url = baseUrl + fileName;
       data[key] = url;
 
-      getStorage()
+      // The page reloads after this, and would request the file before it exists
+      await getStorage()
         .bucket()
         .file(fileName)
         .save(files[key][0].buffer, {
@@ -179,14 +180,7 @@ export class UserController {
   @Get('exists-:name')
   @SkipThrottle()
   async getUserExists(@Res() res: Response, @Param('name') username: string): Promise<any> {
-    const user = await this.userService.getUser({ username });
-
-    if (user['errors']) {
-      return res.status(200).json(user).end();
-    }
-
-    const { banner, createdAt, role, memes, socialMedias, _count, ...strippedUser } = user;
-    return res.json(strippedUser);
+    return res.json(await this.userService.getUserCard({ username }));
   }
 
   @Get('id-:id')
@@ -195,14 +189,7 @@ export class UserController {
     if (userID === undefined) return res.status(400).send('Invalid url request').end();
 
     const id = parseInt(userID, 10);
-    const user = await this.userService.getUser({ id });
-
-    if (user['errors']) {
-      return res.status(200).json(user).end();
-    }
-
-    const { banner, createdAt, role, memes, socialMedias, _count, ...strippedUser } = user;
-    return res.json(strippedUser);
+    return res.json(await this.userService.getUserCard({ id }));
   }
 
   @Get(':name')

@@ -130,13 +130,6 @@ export class UserService {
               url: true,
             },
           },
-
-          _count: {
-            select: {
-              memes: { where: visibleMemes },
-              likedMemes: true,
-            },
-          },
         },
       });
 
@@ -147,10 +140,22 @@ export class UserService {
           },
         };
       }
-      return user;
+
+      // Selecting `_count` instead would count the posts and likes of every user first
+      const likedMemes = await this.prisma.userMemeLike.count({ where: { userId: user.id } });
+      return { ...user, _count: { memes: user.memes.length, likedMemes } };
     } catch (e) {
       console.log(e.code);
     }
+  }
+
+  // What is needed to message someone
+  async getUserCard(where: Prisma.UserWhereUniqueInput): Promise<any> {
+    const user = await this.prisma.user.findUnique({
+      where,
+      select: { id: true, username: true, displayname: true, photo: true, status: true },
+    });
+    return user ?? { errors: { User: 'User does not exist.' } };
   }
 
   async getUserProfile(where: UserIdentifier): Promise<any> {
