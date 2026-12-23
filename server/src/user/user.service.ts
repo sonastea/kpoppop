@@ -88,6 +88,7 @@ export class UserService {
         password: true,
         displayname: true,
         role: true,
+        status: true,
       },
     });
     return user;

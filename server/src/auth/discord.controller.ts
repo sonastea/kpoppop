@@ -64,6 +64,7 @@ export class DiscordController {
     res.json({ linked: user?.discord?.discordId === discordId });
   }
 
+  @UseGuards(SessionGuard)
   @Post('register')
   async register(
     @Req() req: Request,

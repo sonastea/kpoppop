@@ -1,17 +1,26 @@
-import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
-import { Observable } from 'rxjs';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/database/prisma.service';
+import { whereSessionUser } from '../session-user';
+
+export const BANNED_MESSAGE = 'Your account has been banned.';
 
 @Injectable()
 export class SessionGuard implements CanActivate {
-  constructor() {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  canActivate(context: ExecutionContext): boolean | Promise<boolean> | Observable<boolean> {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
+    const sessionUser = req.session.passport?.user;
+    if (!sessionUser) return false;
 
-    if (req.session.passport?.user) {
-      return true;
-    }
+    // Checked on every request, so a ban also ends existing sessions.
+    // There is no user yet while registering with Discord.
+    const user = await this.prisma.user.findFirst({
+      where: whereSessionUser(sessionUser),
+      select: { status: true },
+    });
+    if (user?.status === 'BANNED') throw new ForbiddenException(BANNED_MESSAGE);
 
-    return null;
+    return true;
   }
 }

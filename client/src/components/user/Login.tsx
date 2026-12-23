@@ -28,6 +28,11 @@ const Login = () => {
             message: 'Incorrect username or password.',
           });
         }
+        // The password is right, but the account is banned
+        if (response.status === 403) {
+          const body = await response.json();
+          setError('password', { type: 'manual', message: body?.message });
+        }
         if (response.status === 201) {
           setLoginSuccess(true);
           setTimeout(() => {

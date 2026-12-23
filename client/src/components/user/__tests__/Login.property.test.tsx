@@ -22,29 +22,51 @@ const success = fc.record({
 
 const wrongPassword = 'Incorrect username or password.';
 
-test.each([
+const forms = [
   ['Login', Login],
   ['LoginModal', LoginModal],
-])('%s only ever logs in the user from a successful response', async (_name, Component) => {
-  await fc.assert(
-    fc.asyncProperty(fc.oneof(failure, success), async ({ status, body }) => {
-      const updateUser = vi.fn();
-      const login = vi.fn(async () => Response.json(body, { status }));
-      render(
-        <MemoryRouter>
-          <Component />
-        </MemoryRouter>,
-        { Context: { user: undefined, login, updateUser } }
-      );
+] as const;
 
-      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mockUser' } });
-      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
-      fireEvent.submit(document.getElementById('loginForm')!);
-      await settle();
+test.each(forms)(
+  '%s only ever logs in the user from a successful response',
+  async (_name, Component) => {
+    await fc.assert(
+      fc.asyncProperty(fc.oneof(failure, success), async ({ status, body }) => {
+        const updateUser = vi.fn();
+        const login = vi.fn(async () => Response.json(body, { status }));
+        render(
+          <MemoryRouter>
+            <Component />
+          </MemoryRouter>,
+          { Context: { user: undefined, login, updateUser } }
+        );
 
-      expect(login).toHaveBeenCalledOnce();
-      expect(updateUser.mock.calls).toEqual(status === 201 ? [[body]] : []);
-      expect(screen.queryAllByText(wrongPassword)).toHaveLength(status === 401 ? 1 : 0);
-    })
+        fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mockUser' } });
+        fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
+        fireEvent.submit(document.getElementById('loginForm')!);
+        await settle();
+
+        expect(login).toHaveBeenCalledOnce();
+        expect(updateUser.mock.calls).toEqual(status === 201 ? [[body]] : []);
+        expect(screen.queryAllByText(wrongPassword)).toHaveLength(status === 401 ? 1 : 0);
+      })
+    );
+  }
+);
+
+test.each(forms)('%s says when your account is banned', async (_name, Component) => {
+  const message = 'Your account has been banned.';
+  const login = async () => Response.json({ statusCode: 403, message }, { status: 403 });
+  render(
+    <MemoryRouter>
+      <Component />
+    </MemoryRouter>,
+    { Context: { user: undefined, login } }
   );
+
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mockUser' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
+  fireEvent.submit(document.getElementById('loginForm')!);
+
+  expect(await screen.findByText(message)).toBeInTheDocument();
 });

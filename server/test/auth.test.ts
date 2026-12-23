@@ -78,6 +78,54 @@ describe('The session', () => {
   });
 });
 
+describe('Being banned', () => {
+  const banned = 'Your account has been banned.';
+  const discord = { discordId: '80085' };
+
+  beforeEach(async () => {
+    const { id: userId } = await app.createUser('korra', {
+      password: bcrypt.hashSync('password', 4),
+      role: 'MODERATOR',
+      status: 'BANNED',
+    });
+    await app.prisma.discordUser.create({ data: { ...discord, userId } });
+  });
+
+  test('Stops you from logging in, but only tells who knows the password', async () => {
+    const login = (password: string) =>
+      app.send('post', '/user/login', { body: { username: 'korra', password } });
+
+    expect(await login('password')).toMatchObject({ status: 403, body: { message: banned } });
+    expect((await login('wrong')).status).toBe(401);
+  });
+
+  test('Ends your sessions until you are unbanned', async () => {
+    const korra = await app.prisma.user.findUnique({ where: { username: 'korra' } });
+
+    for (const as of [korra, discord]) {
+      const post = () => app.send('get', '/user/profile/settings', { as });
+      expect(await post()).toMatchObject({ status: 403, body: { message: banned } });
+      const { body } = await app.send('get', '/auth/session', { as });
+      expect(body).toEqual({ message: 'Invalid session.' });
+      const moderate = { as, body: { username: 'korra' } };
+      expect((await app.send('put', '/user/unban_user', moderate)).status).toBe(403);
+
+      await app.prisma.user.update({ where: { id: korra.id }, data: { status: 'ACTIVE' } });
+      expect((await post()).status).toBe(200);
+      await app.prisma.user.update({ where: { id: korra.id }, data: { status: 'BANNED' } });
+    }
+  });
+
+  test("Can't be avoided by registering again with the same Discord", async () => {
+    const body = { username: 'korra2', email: 'korra2@example.com' };
+
+    expect((await app.send('post', '/auth/discord/register', { as: discord, body })).status).toBe(
+      403
+    );
+    expect(await app.prisma.user.count()).toBe(1);
+  });
+});
+
 describe('Discord', () => {
   const discord = { discordId: '80085' };
 

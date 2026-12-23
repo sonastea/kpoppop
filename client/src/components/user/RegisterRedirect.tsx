@@ -41,7 +41,10 @@ const RegisterRedirect = () => {
     const linked = async () => {
       await linkedDiscord()
         .then((data) => {
-          if (data.statusCode === 403) navigate('/');
+          if (data.statusCode === 403) {
+            if (data.message?.includes('banned')) toast.error(data.message);
+            navigate('/');
+          }
           if (data.linked) {
             setLinked(true);
             setTimeout(() => {
