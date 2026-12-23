@@ -10,7 +10,7 @@ import { editComment } from './MemeAPI';
 
 const MAX_COMMENT_CHAR_LENGTH: number = 640;
 
-const Comment = (props: { props: CommentProps; memeOwnerId: number }) => {
+const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: () => void }) => {
   const [comment, setComment] = useState<CommentProps>(props.props);
   const [newComment, setNewComment] = useState<string>(props.props.text);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -129,7 +129,13 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number }) => {
           </div>
         </div>
       </div>
-      {isAuthor && <CommentButtons commentId={comment.id} containerRef={containerRef} />}
+      {isAuthor && (
+        <CommentButtons
+          commentId={comment.id}
+          containerRef={containerRef}
+          onDelete={props.onDelete}
+        />
+      )}
       {!isAuthor && <CommentModerationButtons commentId={comment.id} />}
     </div>
   );

@@ -1,6 +1,6 @@
 import { faCheck, faHourglass, faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
 import { profanityFilter } from 'utils/profanity-filter';
@@ -19,6 +19,11 @@ export type MemeFormData = {
   file?: FileList | undefined;
 };
 
+const moderate = ({ className, probability }: PredictionType) => ({
+  postable: className !== 'Porn' || probability <= 0.5,
+  flagged: ['Porn', 'Hentai', 'Sexy'].includes(className) && probability > 0.25,
+});
+
 const UploadMeme = () => {
   const [isUploading, setUploading] = useState<boolean>(false);
   const [uploadFinished, setUploadFinished] = useState<boolean>(false);
@@ -27,6 +32,7 @@ const UploadMeme = () => {
   const [postable, setPostable] = useState<boolean>(false);
   const [flagged, setFlagged] = useState<boolean>(false);
   const [detecting, setDetecting] = useState<boolean>(false);
+  const latestChange = useRef(0);
   const { showUploadMeme, setShowUploadMeme } = useUploadMemeStore();
   const {
     formState: { errors },
@@ -110,30 +116,15 @@ const UploadMeme = () => {
     }
   };
 
-  const isSFW = (prediction: PredictionType) => {
-    switch (prediction.className) {
-      case 'Porn':
-        if (prediction.probability > 0.5) {
-          setFlagged(true);
-          return false;
-        } else if (prediction.probability > 0.25) {
-          setFlagged(true);
-        }
-        return true;
-      case 'Hentai':
-      case 'Sexy':
-        if (prediction.probability > 0.25) {
-          setFlagged(true);
-        }
-        return true;
-      default:
-        return true;
-    }
-  };
-
   const handleChangeEvent = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const urlInput = document.getElementById('url-input-box')!;
     const fileInput = document.getElementById('file-input-box')!;
+
+    // Forget the verdict on whatever was picked before, including one that is still on its way
+    const change = ++latestChange.current;
+    setFlagged(false);
+    setPostable(false);
+    setDetecting(false);
 
     if (e.target.files?.length === 1) setFiles(e.target.files); // UploadMeme Image Preview
 
@@ -154,8 +145,14 @@ const UploadMeme = () => {
       }
       setDetecting(true);
       const { identifyImage } = await import('./IdentifyImage.tsx');
-      const prediction = await identifyImage(e.target.files[0]).finally(() => setDetecting(false));
-      setPostable(isSFW(prediction));
+      const prediction = await identifyImage(e.target.files[0]).finally(() => {
+        if (change === latestChange.current) setDetecting(false);
+      });
+      if (change !== latestChange.current) return;
+
+      const verdict = moderate(prediction);
+      setPostable(verdict.postable);
+      setFlagged(verdict.flagged);
     }
 
     switch (e.target?.name) {

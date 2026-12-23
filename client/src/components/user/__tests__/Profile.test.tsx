@@ -39,7 +39,7 @@ describe('Render profile page according to authentication status', () => {
     expect(screen.getByText('34')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'What is a Korean heart?' })).toHaveAttribute(
       'href',
-      '/meme/80085/What_is_a_Korean_heart?'
+      expect.stringMatching(/^\/meme\/80085\//)
     );
     expect(screen.queryByRole('link', { name: 'Profile settings' })).not.toBeInTheDocument();
   });

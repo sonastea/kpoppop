@@ -13,5 +13,7 @@ export default defineConfig({
     exclude: ['src/proto/**', '**/node_modules/**'],
     setupFiles: ['./src/setupTests.ts'],
     restoreMocks: true,
+    // Leaves time for a failing property test to find its simplest counterexample
+    testTimeout: 30000,
   },
 });

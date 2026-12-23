@@ -41,7 +41,7 @@ const LoginModal = () => {
     setLoginSuccess(false);
     try {
       await login(data)
-        .then((response) => {
+        .then(async (response) => {
           if (response.status === 401) {
             setError('password', {
               type: 'manual',
@@ -55,9 +55,9 @@ const LoginModal = () => {
             }, 500);
             setTimeout(() => (window.location.href = '/'), 1000);
           }
-          return response.json();
+          // Error responses have a body too, but it isn't a user
+          if (response.ok) updateUser(await response.json());
         })
-        .then((user) => updateUser(user))
         .catch((_error) => {});
     } catch (err) {
       console.error(err);

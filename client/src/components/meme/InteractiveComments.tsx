@@ -57,6 +57,10 @@ const InteractiveComments = ({ memeId, ownerId, comments: c }: InteractiveCommen
       .finally(() => setTimeout(() => setIsCommenting(false), 10000));
   };
 
+  const removeComment = (id: number) => {
+    setComments((prev) => prev.filter((comment) => comment.id !== id));
+  };
+
   const addCommentEventHandler = async (e: ChangeEvent<HTMLTextAreaElement>) => {
     e.target.style.height = 'inherit';
     e.target.style.height = `${e.target.scrollHeight}px`;
@@ -111,7 +115,14 @@ const InteractiveComments = ({ memeId, ownerId, comments: c }: InteractiveCommen
 
       {comments &&
         comments.map((comment: CommentProps) => {
-          return <Comment props={comment} memeOwnerId={ownerId} key={comment.id} />;
+          return (
+            <Comment
+              props={comment}
+              memeOwnerId={ownerId}
+              onDelete={() => removeComment(comment.id)}
+              key={comment.id}
+            />
+          );
         })}
     </>
   );

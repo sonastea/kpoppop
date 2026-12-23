@@ -4,8 +4,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { DAY } from 'Global.d';
 import { useAuth } from 'contexts/AuthContext';
 import useRemoveMemeStore from 'hooks/useRemoveMeme';
-import { debounce } from 'lodash';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { throttle } from 'lodash';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import 'react-lazy-load-image-component/src/effects/blur.css';
 import { toast } from 'react-toastify/unstyled';
 import { fetchMemes } from './MemeAPI';
@@ -18,6 +18,10 @@ const LoginModal = lazy(() => import('../user/LoginModal'));
 const MemeMenu = lazy(() => import('./MemeMenu'));
 const ReportMemeModal = lazy(() => import('./ReportMemeModal'));
 const UploadMeme = lazy(() => import('./UploadMeme'));
+
+// Start loading slightly early. Scroll positions are fractional on some screens, so waiting for the
+// exact bottom could mean never getting there.
+const SCROLL_MARGIN = 200;
 
 type Meme = {
   author: { username: string };
@@ -35,10 +39,10 @@ type Meme = {
 };
 
 const Memes = () => {
-  const [cursor, setCursor] = useState(0);
   const { user } = useAuth();
   const [posts, setPosts] = useState([] as any);
   const [loading, setLoading] = useState(true);
+  const hasPosts = posts.length > 0;
 
   const [postsRef] = useAutoAnimate<HTMLUListElement>();
 
@@ -72,63 +76,54 @@ const Memes = () => {
       );
     };
 
-    if (posts.length > 0) {
+    if (hasPosts) {
       preloadFirstMemes().catch(() => {
         toast.error('Unable to fetch memes. Please try again later.');
       });
     }
-  }, [posts]);
-
-  const loadMorePosts = async () => {
-    setLoading(false);
-    await fetchMemes(cursor)
-      .then((memes) => {
-        if (memes.length !== 0) {
-          setPosts((prev: Meme[]) => [...prev, ...memes]);
-          setCursor(memes[memes.length - 1].id);
-        } else {
-          window.removeEventListener('scroll', handleScroll.current);
-        }
-      })
-      .catch((_error) => {});
-  };
-
-  const fetchData = debounce(loadMorePosts, 1000);
+  }, [hasPosts]);
 
   useEffect(() => {
-    const loadData = async () => {
-      await fetchMemes(cursor)
-        .then((memes) => {
-          if (memes.length !== 0) {
-            setPosts(memes);
-            setCursor(memes[memes.length - 1].id);
-          }
-        })
-        .catch((error) => {
-          if (error.message === 'Failed to fetch') {
-            toast.error('Unable to fetch memes. Please try again later.');
-          }
-        })
-        .finally(() => setLoading(false));
+    let cursor = 0;
+    let isFetching = false;
+    let reachedEnd = false;
+
+    const loadPosts = async () => {
+      if (isFetching || reachedEnd) return;
+      isFetching = true;
+      setLoading(true);
+
+      try {
+        const memes: Meme[] = await fetchMemes(cursor);
+        if (memes.length === 0) {
+          reachedEnd = true;
+        } else {
+          const isFirstPage = cursor === 0;
+          cursor = memes[memes.length - 1].id;
+          setPosts((prev: Meme[]) => (isFirstPage ? memes : [...prev, ...memes]));
+        }
+      } catch (error) {
+        if (cursor === 0 && error instanceof Error && error.message === 'Failed to fetch') {
+          toast.error('Unable to fetch memes. Please try again later.');
+        }
+      } finally {
+        isFetching = false;
+        setLoading(false);
+      }
     };
 
-    loadData().catch((error) => console.error(error));
+    const handleScroll = throttle(() => {
+      const bottom = window.innerHeight + window.scrollY;
+      if (bottom >= document.body.scrollHeight - SCROLL_MARGIN) loadPosts();
+    }, 250);
 
-    const handleScrollRef: any = handleScroll.current;
-    window.addEventListener('scroll', handleScrollRef);
+    loadPosts();
+    window.addEventListener('scroll', handleScroll);
     return () => {
-      window.removeEventListener('scroll', handleScrollRef);
+      window.removeEventListener('scroll', handleScroll);
+      handleScroll.cancel();
     };
   }, []);
-
-  const handleScroll = useRef((e: Event) => {
-    const { innerHeight, scrollY } = e.currentTarget as Window;
-
-    if (!loading && innerHeight + scrollY >= document.body.scrollHeight) {
-      setLoading(true);
-      fetchData();
-    }
-  });
 
   const removeMemeFromList = (memeId: number) => {
     setPosts((posts: Meme[]) => posts.filter((m: Meme) => m.id !== memeId));
@@ -150,7 +145,7 @@ const Memes = () => {
       </Suspense>
       <UploadMeme />
       <ul className="meme-container flex flex-col items-center overflow-hidden" ref={postsRef}>
-        {loading && <MemesSkeletonLoader />}
+        {loading && !hasPosts && <MemesSkeletonLoader />}
         {posts &&
           posts.map((meme: Meme, index: number) => {
             const title = meme.title.replace(/ /g, '_');
@@ -207,11 +202,7 @@ const Memes = () => {
           })}
       </ul>
 
-      <div
-        onScroll={() => handleScroll.current}
-        id="scroll-load-div"
-        className="page-number flex justify-center p-5"
-      >
+      <div id="scroll-load-div" className="page-number flex justify-center p-5">
         {loading && <FontAwesomeIcon className="-z-1" icon={faSpinner} spin />}
       </div>
     </>

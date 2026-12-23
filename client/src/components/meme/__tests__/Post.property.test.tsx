@@ -1,0 +1,103 @@
+import { reportUser } from 'components/user/UserAPI';
+import * as fc from 'fast-check';
+import useReportUserStore from 'hooks/useReportUser';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { comment, meme } from 'utils/fixtures';
+import { fireEvent, render, screen, waitFor, within } from 'utils/test-utils';
+import { expect, test, vi } from 'vitest';
+import { fetchMeme } from '../MemeAPI';
+import Post from '../Post';
+
+vi.mock('../MemeAPI');
+vi.mock('components/user/UserAPI');
+
+const renderPost = (response: unknown) => {
+  vi.mocked(fetchMeme).mockResolvedValue(response);
+  render(
+    <MemoryRouter initialEntries={['/meme/80085/title']}>
+      <Routes>
+        <Route path="/meme/:memeid/:title" element={<Post />} />
+      </Routes>
+    </MemoryRouter>
+  );
+};
+
+test("Any response that isn't a post says that it doesn't exist", async () => {
+  const notAPost = fc.oneof(
+    fc.constant({}), // What the API sends for a missing or removed post
+    fc.constant(null),
+    fc.record(
+      { statusCode: fc.integer({ min: 400, max: 599 }), message: fc.string(), error: fc.string() },
+      { requiredKeys: ['statusCode'] }
+    )
+  );
+
+  await fc.assert(
+    fc.asyncProperty(notAPost, async (response) => {
+      renderPost(response);
+      expect(await screen.findByText('Post does not exist')).toBeInTheDocument();
+    })
+  );
+});
+
+test('A report is always about the commenter it was opened from', async () => {
+  const person = fc.record({
+    id: fc.integer({ min: 1 }),
+    username: fc.stringMatching(/^[a-z0-9_]{3,12}$/),
+  });
+  // The first person is the author of the post, and may comment on it too
+  const people = fc.uniqueArray(person, {
+    minLength: 2,
+    maxLength: 5,
+    selector: ({ username }) => username,
+  });
+  const report = fc.record({ commenter: fc.nat(), send: fc.boolean() });
+
+  await fc.assert(
+    fc.asyncProperty(
+      people,
+      fc.boolean(),
+      fc.array(report, { minLength: 1, maxLength: 4 }),
+      async (people, authorComments, reports) => {
+        vi.mocked(reportUser).mockResolvedValue({ message: 'Reported.' });
+        const commenters = authorComments ? people : people.slice(1);
+        renderPost({
+          ...meme,
+          author: people[0],
+          comments: commenters.map((person, id) => ({
+            ...comment,
+            id,
+            user: { ...comment.user, ...person },
+          })),
+        });
+        const menus = await screen.findAllByLabelText('User menu');
+
+        for (const { commenter, send } of reports) {
+          const index = commenter % commenters.length;
+          const { id, username } = commenters[index];
+          vi.mocked(reportUser).mockClear();
+
+          if (!screen.queryByText(`Report @${username}`)) fireEvent.click(menus[index]);
+          fireEvent.click(screen.getByText(`Report @${username}`));
+          const description = await screen.findByPlaceholderText('Description of the report');
+          if (send) {
+            fireEvent.change(description, { target: { value: 'spam' } });
+            fireEvent.click(screen.getByText('Report'));
+            await screen.findByText('Reported.');
+            expect(vi.mocked(reportUser).mock.calls).toEqual([[{ id, username }, 'spam']]);
+            fireEvent.click(within(screen.getByRole('dialog')).getByRole('button'));
+          } else {
+            fireEvent.click(screen.getByText('Cancel'));
+            expect(reportUser).not.toHaveBeenCalled();
+          }
+          await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        }
+      }
+    ),
+    {
+      plugins: [
+        fc.afterEach(() => useReportUserStore.setState(useReportUserStore.getInitialState())),
+      ],
+    }
+  );
+});

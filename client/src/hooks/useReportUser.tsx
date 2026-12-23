@@ -1,13 +1,19 @@
 import { create } from 'zustand';
 
+export type ReportedUser = {
+  id: number;
+  username: string;
+};
+
 interface ReportUserStore {
-  reporting: boolean;
-  reportingUser: () => void;
+  user: ReportedUser | null;
+  reportingUser: (user: ReportedUser | null) => void;
 }
 
+/** The user being reported, or null when the report modal is closed. */
 const useReportUserStore = create<ReportUserStore>((set) => ({
-  reporting: false,
-  reportingUser: () => set((state: { reporting: boolean }) => ({ reporting: !state.reporting })),
+  user: null,
+  reportingUser: (user) => set({ user }),
 }));
 
 export default useReportUserStore;

@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
+import * as fc from 'fast-check';
 import { afterEach, vi } from 'vitest';
+
+// Property tests render components on each run, so do fewer than the default 100 and unmount after
+// each one. New inputs are tried every time.
+fc.configureGlobal({ numRuns: 25 });
+fc.installGlobalPlugin(fc.afterEach(cleanup));
 
 afterEach(() => {
   cleanup();

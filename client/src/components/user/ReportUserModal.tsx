@@ -2,25 +2,20 @@ import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Description, Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import useReportUserStore from 'hooks/useReportUser';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
 import { reportUser } from './UserAPI';
 
-export type ReportUserInfoData = {
-  id: number;
-  username: string;
-};
-
 type ReportUserData = {
-  user: ReportUserInfoData;
   description: string;
 };
 
-const ReportUserModal = (props: { user: ReportUserInfoData }) => {
+const ReportUserModal = () => {
   const [responseMsg, setResponseMsg] = useState<string>('');
   const [reported, setReported] = useState<boolean>(false);
-  const { reporting, reportingUser } = useReportUserStore();
+  const { user, reportingUser } = useReportUserStore();
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const {
     reset,
     register,
@@ -29,34 +24,42 @@ const ReportUserModal = (props: { user: ReportUserInfoData }) => {
   } = useForm<ReportUserData>();
 
   const handleReportUser: SubmitHandler<ReportUserData> = async (data) => {
+    if (!user) return;
     setReported(true);
 
-    await reportUser({ id: props.user.id, username: props.user.username }, data.description)
+    // The modal can be closed, or opened for someone else, while the report is being sent
+    const isStillOpen = () => useReportUserStore.getState().user === user;
+
+    await reportUser(user, data.description)
       .then((data) => {
+        if (!isStillOpen()) return;
         if (data.statusCode === 403) {
           toast.error('You must be logged in to do that!');
-          reportingUser();
-          resetForm();
+          closeModal();
         } else {
           setResponseMsg(data.message);
         }
       })
-      .finally(() => setTimeout(() => resetForm(), 10000));
+      .finally(() => {
+        if (isStillOpen()) closeTimer.current = setTimeout(closeModal, 10000);
+      });
   };
 
-  const resetForm = () => {
-    reportingUser();
+  const closeModal = () => {
+    clearTimeout(closeTimer.current);
+    reportingUser(null);
     setReported(false);
+    setResponseMsg('');
     reset({ description: '' });
   };
 
   return (
-    <Dialog open={reporting} onClose={reportingUser} className="relative z-100">
+    <Dialog open={user !== null} onClose={closeModal} className="relative z-100">
       <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
 
       <div className="fixed inset-0 flex items-center justify-center">
         <DialogPanel className="w-full rounded-md bg-gray-200 p-6 md:w-3/4">
-          <button onClick={reportingUser} type="button" className="fixed right-6 md:right-[15%]">
+          <button onClick={closeModal} type="button" className="fixed right-6 md:right-[15%]">
             <FontAwesomeIcon icon={faXmark} />
           </button>
           <DialogTitle className="text-2xl">Report user</DialogTitle>
@@ -90,7 +93,7 @@ const ReportUserModal = (props: { user: ReportUserInfoData }) => {
                   className="mr-1 w-full rounded-md border border-once bg-white p-1 text-once
                     hover:text-thrice"
                   type="button"
-                  onClick={reportingUser}
+                  onClick={closeModal}
                 >
                   Cancel
                 </button>

@@ -268,11 +268,14 @@ const EditProfile = () => {
                 <button
                   className="w-auto rounded-md bg-slate-200 p-1 text-sm font-semibold text-slate-600
                     shadow-xs shadow-slate-400 hover:bg-slate-300 hover:text-slate-800 md:text-xl"
-                  type="reset"
+                  type="button"
                   onClick={() => {
-                    setValue('displayname', `${data?.displayname}`, { shouldValidate: false });
+                    setValue('displayname', data?.displayname ?? '');
+                    setValue('banner', '');
+                    setValue('photo', '');
                     setCroppedUrl(null);
                     setPhoto(null);
+                    setBanner(null);
                   }}
                 >
                   Cancel

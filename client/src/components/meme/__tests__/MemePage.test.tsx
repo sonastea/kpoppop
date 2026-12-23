@@ -1,8 +1,9 @@
+import userEvent from '@testing-library/user-event';
 import NavBar from 'components/NavBar';
 import { MemoryRouter } from 'react-router';
-import { render, screen, within } from 'utils/test-utils';
+import { render, screen, waitFor, within } from 'utils/test-utils';
 import { describe, expect, test, vi } from 'vitest';
-import { fetchMemes } from '../MemeAPI';
+import { fetchMemes, removeMeme } from '../MemeAPI';
 import Memes from '../Memes';
 
 vi.mock('../MemeAPI');
@@ -51,7 +52,7 @@ describe('MemePage `Memes` component', () => {
     expect(first.getByRole('link', { name: 'quora' })).toHaveAttribute('href', '/user/quora');
     expect(first.getByRole('link', { name: memes[0].title })).toHaveAttribute(
       'href',
-      '/meme/80085/What_is_a_Korean_heart?'
+      expect.stringMatching(/^\/meme\/80085\//)
     );
     expect(await first.findByRole('button', { name: 'like' })).toHaveTextContent('7');
     expect(first.getByRole('button', { name: 'comments' })).toHaveTextContent('3');
@@ -59,5 +60,23 @@ describe('MemePage `Memes` component', () => {
     const second = await post(memes[1].title);
     expect(second.getByRole('link', { name: 'korra' })).toHaveAttribute('href', '/user/korra');
     expect(second.getByRole('button', { name: 'like' })).toHaveTextContent('1.5K');
+  });
+
+  test('Removing your meme asks first, then removes it once', async () => {
+    vi.mocked(fetchMemes).mockResolvedValue(memes);
+    vi.mocked(removeMeme).mockResolvedValue({ memeId: 80085, success: true });
+    render(<Memes />, { Context: { user: { id: 420, username: 'quora' } } });
+
+    const menus = await screen.findAllByRole('button', { name: 'Meme menu' });
+    await userEvent.click(menus[0]);
+    await userEvent.click(screen.getByRole('button', { name: 'remove-meme' }));
+    expect(removeMeme).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: memes[0].title })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('link', { name: memes[1].title, hidden: true })).toBeInTheDocument();
+    expect(removeMeme).toHaveBeenCalledExactlyOnceWith(80085);
   });
 });

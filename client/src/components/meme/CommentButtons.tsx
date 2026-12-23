@@ -6,12 +6,13 @@ import { deleteComment } from './MemeAPI';
 const CommentButtons = (props: {
   commentId: number;
   containerRef: RefObject<HTMLDivElement | null>;
+  onDelete: () => void;
 }) => {
   const { containerRef } = props;
 
   const handleDeleteComment = async () => {
     await deleteComment(props.commentId).then((data) => {
-      if (data.id) containerRef.current?.remove();
+      if (data.id) props.onDelete();
     });
   };
 

@@ -52,14 +52,15 @@ const Post = () => {
       </div>
     );
 
-  if (!meme) {
+  // The API responds with an empty object when the post doesn't exist
+  if (!meme?.id) {
     return <PostNonexistent message={'Post does not exist'} />;
   }
 
   return (
     <>
       <ReportCommentModal />
-      <ReportUserModal user={{ id: meme.author.id, username: meme.author.username }} />
+      <ReportUserModal />
       <div className="shadow-xs mb-2 md:mx-auto md:w-3/5">
         <div className="flex flex-col overflow-auto border-x md:flex-row md:flex-wrap">
           <div className="m-2 w-64 max-w-3xl self-center md:w-80 2xl:w-96">

@@ -14,6 +14,10 @@ const useUserMenuButtons = ({ comment }: UserMenuProps) => {
   const { reportingComment } = useReportCommentStore();
   const { reportingUser } = useReportUserStore();
 
+  const reportUserHandler = () => {
+    reportingUser({ id: comment.user.id, username: comment.user.username });
+  };
+
   const button_bg =
     'grid grid-flow-col auto-cols-max gap-x-2 p-2 py-1 hover:bg-gray-200/75 \
     focus-visible:outline-offset-[-1.5px] outline-slate-800';
@@ -72,9 +76,9 @@ const useUserMenuButtons = ({ comment }: UserMenuProps) => {
           className={button_bg}
           role="button"
           aria-label="report-user"
-          onClick={reportingUser}
+          onClick={reportUserHandler}
           onKeyDown={(e) => {
-            if (e.code === 'Space') reportingUser();
+            if (e.code === 'Space') reportUserHandler();
           }}
           tabIndex={0}
         >
