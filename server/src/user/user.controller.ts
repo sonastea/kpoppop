@@ -29,6 +29,7 @@ import { LoginSessionGuard } from 'src/auth/guards/login-session.guard';
 import { RecaptchaGuard } from 'src/auth/guards/recaptcha.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { SessionGuard } from 'src/auth/guards/session.guard';
+import { whereSessionUser } from 'src/auth/session-user';
 import { PrismaService } from 'src/database/prisma.service';
 /* import { MailService } from 'src/mail/mail.service'; */
 import * as cookieParser from 'cookie-parser';
@@ -36,9 +37,9 @@ import { UserService } from './user.service';
 import * as path from 'path';
 
 type UpdateProfileData = {
-  displayname: string;
-  banner: string;
-  photo: string;
+  displayname?: string;
+  banner?: string;
+  photo?: string;
 };
 
 type SocialMediaLinkData = {
@@ -71,8 +72,9 @@ export class UserController {
     @Res() res: Response,
     @Body() data: { username: string; password: string; email: string; recaptcha: string }
   ): Promise<User | RegisterUserData | object> {
-    const { recaptcha, ...newData } = data;
-    const user = await this.userService.createUser(newData);
+    // Only pick these, the body could contain a role
+    const { username, password, email } = data;
+    const user = await this.userService.createUser({ username, password, email });
     // Check if user is valid
     if (user['errors']) {
       return res.status(200).json(user);
@@ -141,7 +143,7 @@ export class UserController {
     @UploadedFiles() files: { banner?: Express.Multer.File[]; photo?: Express.Multer.File[] }
   ): Promise<any> {
     const { id, discordId } = req.session.passport.user;
-    const data: UpdateProfileData = { ...req.body };
+    const data: UpdateProfileData = { displayname: req.body.displayname };
 
     const baseUrl =
       process.env.NODE_ENV === 'production'
@@ -166,14 +168,7 @@ export class UserController {
         });
     }
 
-    for (const key in data) {
-      if (data[key] === 'undefined' && key !== 'displayname') {
-        delete data[key];
-      }
-      if (data[key] === '' && key === 'displayname') {
-        data[key] = null;
-      }
-    }
+    if (data.displayname === '') data.displayname = null;
 
     let user: User;
     if (id) user = await this.userService.updateProfile({ id }, data);
@@ -230,7 +225,7 @@ export class UserController {
     @UploadedFile() _file: Express.Multer.File
   ): Promise<any> {
     const { id, discordId } = req.session.passport.user;
-    const data: SocialMediaLinkData = { ...req.body };
+    const data: SocialMediaLinkData = { title: req.body.title, url: req.body.url };
     if (id) {
       return await this.userService.addSocialMediaLink({
         ...data,
@@ -252,13 +247,9 @@ export class UserController {
   @Delete('delete_social')
   async deleteSocialMediaLink(@Req() req: Request, @Res() res: Response): Promise<any> {
     const { uuid } = req.body;
-    const result = await this.userService.deleteSocialMediaLink({ uuid });
-
-    if (result.uuid === uuid) {
-      return res.json({ success: true });
-    } else {
-      return res.json({ success: false });
-    }
+    const user = whereSessionUser(req.session.passport.user);
+    const success = await this.userService.deleteSocialMediaLink({ uuid, user });
+    return res.json({ success });
   }
 
   @UseGuards(SessionGuard)

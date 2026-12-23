@@ -119,7 +119,7 @@ export class MemeService {
         return { UnlikeMeme: false };
       }
     } catch {
-      return { Unlikememe: { error: 'There was an error unliking this.' } };
+      return { UnlikeMeme: { error: 'There was an error unliking this.' } };
     }
   }
 
@@ -147,7 +147,7 @@ export class MemeService {
       where,
       include: {
         _count: {
-          select: { comments: true },
+          select: { comments: { where: { active: true } } },
         },
       },
     });
@@ -212,12 +212,11 @@ export class MemeService {
     return comment['comments'][0];
   }
 
-  async removeMeme(memeId: number, user: { id?: number; discordId?: string }): Promise<any> {
-    const { id, discordId } = user;
+  async removeMeme(memeId: number, author: Prisma.UserWhereInput): Promise<any> {
     const meme = await this.prisma.meme.update({
       where: {
         id: memeId,
-        OR: [{ authorId: id }, { author: { discord: { discordId: discordId } } }],
+        author,
       },
       data: {
         id: memeId,

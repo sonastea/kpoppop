@@ -49,18 +49,19 @@ export class DiscordController {
   @HttpCode(200)
   @Put('link')
   async link(@Req() req: Request, @Res() res: Response) {
+    const { discordId } = req.session.passport.user;
+    const account = await this.discordService.findOneWithCredentials({ discordId });
+    if (!account) return res.json({ linked: false });
+
+    // Only the owner of the account's email may link to it
+    const discordUser = await this.discordService.getCurrentUser(account.accessToken as string);
+    if (!discordUser.email || !discordUser.verified) return res.json({ linked: false });
+
     const user = await this.discordService.linkUserToDiscord({
-      where: { username: req.body.username },
-      data: {
-        discord: {
-          connect: {
-            discordId: req.session.passport.user.discordId,
-          },
-        },
-      },
+      where: { username: req.body.username, email: discordUser.email },
+      data: { discord: { connect: { discordId } } },
     });
-    if (user.discord.discordId === req.session.passport.user.discordId) res.json({ linked: true });
-    else res.json({ linked: false });
+    res.json({ linked: user?.discord?.discordId === discordId });
   }
 
   @Post('register')
@@ -70,11 +71,16 @@ export class DiscordController {
     @Body() data: { email: string; username: string }
   ): Promise<any> {
     const { discordId } = req.session.passport.user;
-    const exist = await this.discordService.findOneExisting(data);
+    // Only pick these, the body could contain a role
+    const { username, email } = data;
+    const exist = await this.discordService.findOneExisting({ username, email });
     if (exist.errors) {
       res.status(200).json(exist);
     } else {
-      const user = await this.discordService.createLocalUserAndConnect(data, { discordId });
+      const user = await this.discordService.createLocalUserAndConnect(
+        { username, email },
+        { discordId }
+      );
       res.status(201).json(user);
     }
   }

@@ -28,6 +28,8 @@ const ReportUserData: Prisma.ReportUserSelect = {
   description: true,
 };
 
+const visibleMemes: Prisma.MemeWhereInput = { active: true, flagged: false };
+
 type UserIdentifier = {
   id?: number;
   discordId?: string;
@@ -117,9 +119,7 @@ export class UserService {
               title: true,
               url: true,
             },
-            where: {
-              flagged: false,
-            },
+            where: visibleMemes,
           },
 
           socialMedias: {
@@ -132,7 +132,7 @@ export class UserService {
 
           _count: {
             select: {
-              memes: true,
+              memes: { where: visibleMemes },
               likedMemes: true,
             },
           },
@@ -236,11 +236,15 @@ export class UserService {
     return socialLink;
   }
 
-  async deleteSocialMediaLink(where: Prisma.SocialMediaWhereUniqueInput): Promise<any> {
-    const status = await this.prisma.socialMedia.delete({
-      where,
-    });
-    return status;
+  async deleteSocialMediaLink(where: Prisma.SocialMediaWhereUniqueInput): Promise<boolean> {
+    try {
+      await this.prisma.socialMedia.delete({ where });
+      return true;
+    } catch (err) {
+      // Doesn't exist or belongs to someone else
+      if (err.code === 'P2025') return false;
+      throw err;
+    }
   }
 
   async reportComment(data: Prisma.ReportCommentCreateInput): Promise<any> {

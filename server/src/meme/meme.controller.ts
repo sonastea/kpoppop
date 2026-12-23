@@ -20,6 +20,7 @@ import { MemeService } from './meme.service';
 import { Comment, Meme, MemeResource, Prisma } from '@prisma/client';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { SessionGuard } from 'src/auth/guards/session.guard';
+import { whereSessionUser } from 'src/auth/session-user';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { PrismaService } from 'src/database/prisma.service';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
@@ -27,7 +28,6 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 import { UserProfileData } from 'src/user/user.service';
 import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
 import { FileSizeExtValidator } from './pipes/file-size-ext';
-import { DefaultArgs } from '@prisma/client/runtime/library';
 
 const photoBaseUrl = 'https://ik.imagekit.io/qxhlbjhesx/';
 
@@ -50,9 +50,11 @@ export class MemeController {
     @Session() session: Record<string, any>,
     @Res() res: Response
   ): Promise<any> {
+    // Only pick these, the body could contain any other field of a meme
+    const { title, url, flagged } = body;
     let data: any;
     if (session.passport.user.id) {
-      data = { ...body, authorId: session.passport.user.id };
+      data = { title, url, flagged, authorId: session.passport.user.id };
     } else {
       const user = await this.prisma.user.findFirst({
         where: {
@@ -64,7 +66,7 @@ export class MemeController {
           id: true,
         },
       });
-      data = { ...body, authorId: user.id };
+      data = { title, url, flagged, authorId: user.id };
     }
     data.resource = MemeResource.URL;
 
@@ -122,15 +124,8 @@ export class MemeController {
   @Throttle({ default: { limit: 15, ttl: seconds(60) } })
   @Put('remove/:id')
   async removeMeme(@Param('id') memeId: string, @Session() session: Record<string, any>) {
-    if (session.passport.user.id) {
-      return await this.memeService.removeMeme(parseInt(memeId), { id: session.passport.user.id });
-    }
-
-    if (session.passport.user.discordId) {
-      return await this.memeService.removeMeme(parseInt(memeId), {
-        discordId: session.passport.user.discordId,
-      });
-    }
+    const author = whereSessionUser(session.passport.user);
+    return await this.memeService.removeMeme(parseInt(memeId), author);
   }
 
   @Post('posts')
@@ -139,22 +134,6 @@ export class MemeController {
     @Body() body: { cursor: number },
     @Session() session?: Record<string, any>
   ): Promise<any> {
-    let likes: Prisma.Meme$likesArgs<DefaultArgs> = { where: { userId: -1 } };
-
-    if (session.passport?.user) {
-      likes = {
-        where: {
-          OR: [
-            { user: { discord: { discordId: session.passport?.user?.discordId } } },
-            { userId: session.passport?.user?.id },
-          ],
-        },
-        select: {
-          userId: true,
-        },
-      };
-    }
-
     const queryOptions: Prisma.MemeFindManyArgs = {
       orderBy: {
         id: 'desc',
@@ -169,10 +148,13 @@ export class MemeController {
         title: true,
         url: true,
         createdAt: true,
-        likes,
+        likes: {
+          where: { user: whereSessionUser(session.passport?.user) },
+          select: { userId: true },
+        },
         _count: {
           select: {
-            comments: true,
+            comments: { where: { active: true } },
             likes: true,
           },
         },
@@ -219,19 +201,12 @@ export class MemeController {
         url: true,
         createdAt: true,
         likes: {
-          where: {
-            user: {
-              OR: [
-                { discord: { discordId: session.passport?.user?.discordId } },
-                { id: session.passport?.user?.id },
-              ],
-            },
-          },
+          where: { user: whereSessionUser(session.passport?.user) },
           select: { id: true },
         },
         _count: {
           select: {
-            comments: true,
+            comments: { where: { active: true } },
             likes: true,
           },
         },
