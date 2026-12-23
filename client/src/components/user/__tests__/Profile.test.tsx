@@ -75,4 +75,14 @@ describe('Render profile page according to authentication status', () => {
 
     expect(await screen.findByRole('heading', { name: 'User not found.' })).toBeInTheDocument();
   });
+
+  test.each([
+    ['is unreachable', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['fails', () => Promise.resolve({ statusCode: 500, message: 'Internal server error' })],
+  ])('Show an error when the API %s', async (_name, response) => {
+    vi.mocked(fetchUser).mockImplementation(response);
+    renderProfile();
+
+    expect(await screen.findByRole('heading', { name: /^Unable to load/ })).toBeInTheDocument();
+  });
 });

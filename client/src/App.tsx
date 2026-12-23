@@ -1,4 +1,5 @@
 import ErrorPage from 'components/ErrorPage';
+import { prefetchUser } from 'components/user/UserAPI';
 import { AuthProvider } from 'contexts/AuthContext';
 import { ComponentType } from 'react';
 import { Outlet, createBrowserRouter } from 'react-router';
@@ -54,7 +55,15 @@ const router = createBrowserRouter([
       { path: 'register', ...page(() => import('components/user/Register')) },
       { path: 'register/redirect', ...page(() => import('components/user/RegisterRedirect')) },
       { path: 'email/verify', ...page(() => import('components/user/VerifyEmail')) },
-      { path: 'user/:username', ...page(() => import('components/user/Profile')) },
+      {
+        path: 'user/:username',
+        // Runs while the page downloads, instead of waiting for it like the page itself would
+        loader: ({ params }) => {
+          prefetchUser(params.username!);
+          return null;
+        },
+        ...page(() => import('components/user/Profile')),
+      },
       { path: 'messages', ...page(() => import('components/user/Messages')) },
       { path: 'profile/settings', ...page(() => import('components/user/EditProfile')) },
       {

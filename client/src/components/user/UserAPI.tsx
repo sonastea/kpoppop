@@ -1,7 +1,23 @@
 import { anonymous, request } from 'utils/api';
 
-export const fetchUser = (username: string) =>
-  request('GET', `/user/${username}`, undefined, anonymous);
+const requestUser = (username: string) => request('GET', `/user/${username}`, undefined, anonymous);
+
+let prefetched: { username: string; response: ReturnType<typeof requestUser> } | undefined;
+
+/** Requests a profile that is about to be shown. The next `fetchUser` gets its response. */
+export const prefetchUser = (username: string) => {
+  const response = requestUser(username);
+  // Whoever fetches it handles the error, this is for when nobody does
+  response.catch(() => {});
+  prefetched = { username, response };
+};
+
+export const fetchUser = (username: string) => {
+  const response = prefetched?.username === username ? prefetched.response : requestUser(username);
+  prefetched = undefined;
+  return response;
+};
+
 export const fetchUserSettings = () => request('GET', '/user/profile/settings');
 export const updateProfile = (data: FormData) => request('POST', '/user/update_profile', data);
 
