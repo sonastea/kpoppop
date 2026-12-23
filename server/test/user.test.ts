@@ -1,0 +1,160 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { createApp, type TestApp } from './app';
+
+let app: TestApp;
+
+beforeAll(async () => {
+  app = await createApp();
+});
+beforeEach(() => app.reset());
+afterAll(() => app.close());
+
+describe('Profiles', () => {
+  test('Show public details only', async () => {
+    await app.createUser('korra', { password: 'hash' });
+    const { body } = await app.send('get', '/user/korra');
+
+    expect(body).toMatchObject({ username: 'korra', _count: { memes: 0, likedMemes: 0 } });
+    expect(body).not.toHaveProperty('email');
+    expect(body).not.toHaveProperty('password');
+  });
+
+  test('Only list posts that everyone can see', async () => {
+    const korra = await app.createUser('korra');
+    const visible = await app.createMeme(korra.id);
+    await app.createMeme(korra.id, { flagged: true });
+    await app.createMeme(korra.id, { active: false });
+    const { body } = await app.send('get', '/user/korra');
+
+    expect(body.memes.map(({ id }) => id)).toEqual([visible.id]);
+  });
+
+  test("Say when the user doesn't exist", async () => {
+    const { body } = await app.send('get', '/user/nobody');
+
+    expect(body.errors.User).toBe('User does not exist.');
+  });
+
+  test('Update the display name, and clear it when empty', async () => {
+    const korra = await app.createUser('korra');
+    const update = (displayname: string) =>
+      app.send('post', '/user/update_profile', { as: korra, body: { displayname } });
+
+    expect((await update('Korra')).body.displayname).toBe('Korra');
+    expect((await update('')).body.displayname).toBeNull();
+  });
+
+  test('Only update what a profile consists of', async () => {
+    const korra = await app.createUser('korra', { password: 'hash' });
+    const body = { displayname: 'K', role: 'ADMIN', password: 'x', email: 'x@example.com' };
+    await app.send('post', '/user/update_profile', { as: korra, body });
+
+    const user = await app.prisma.user.findUnique({ where: { id: korra.id } });
+    expect(user).toMatchObject({ role: 'USER', password: 'hash', email: korra.email });
+  });
+
+  test("Can't be updated when logged out", async () => {
+    const body = { displayname: 'K' };
+    expect((await app.send('post', '/user/update_profile', { body })).status).toBe(403);
+  });
+});
+
+describe('Social links', () => {
+  const link = { title: 'X', url: 'https://x.com/korra' };
+
+  test('Can be added and deleted', async () => {
+    const korra = await app.createUser('korra');
+    const { body: added } = await app.send('put', '/user/add_social', { as: korra, body: link });
+    expect(added).toMatchObject(link);
+
+    const body = { uuid: added.uuid };
+    const deleted = await app.send('delete', '/user/delete_social', { as: korra, body });
+    expect(deleted.body).toEqual({ success: true });
+    expect(await app.prisma.socialMedia.count()).toBe(0);
+  });
+
+  test("Can't be deleted by someone else", async () => {
+    const korra = await app.createUser('korra');
+    const other = await app.createUser('other');
+    const { uuid } = await app.prisma.socialMedia.create({ data: { ...link, userId: korra.id } });
+    const { body } = await app.send('delete', '/user/delete_social', { as: other, body: { uuid } });
+
+    expect(body).toEqual({ success: false });
+    expect(await app.prisma.socialMedia.count()).toBe(1);
+  });
+});
+
+test('A user can be reported', async () => {
+  const korra = await app.createUser('korra');
+  const other = await app.createUser('other');
+  const body = { user: { id: korra.id, username: 'korra' }, description: 'spam' };
+  const response = await app.send('post', '/user/report', { as: other, body });
+
+  expect(response.body.message).toBe('You successfully reported korra.');
+  expect(await app.prisma.reportUser.findFirst()).toMatchObject({
+    userId: korra.id,
+    reporterId: other.id,
+  });
+});
+
+describe('Moderating users', () => {
+  const statusOf = async (id: number) =>
+    (await app.prisma.user.findUnique({ where: { id } })).status;
+
+  test.each(['username', 'userId'])('Ban and unban by %s', async (by) => {
+    const mod = await app.createUser('mod', { role: 'MODERATOR' });
+    const korra = await app.createUser('korra', { displayname: 'Twin' });
+    const twin = await app.createUser('twin', { displayname: 'Twin' });
+    const body = by === 'username' ? { username: 'korra' } : { userId: korra.id };
+
+    await app.send('put', '/user/ban_user', { as: mod, body });
+    expect(await statusOf(korra.id)).toBe('BANNED');
+    expect(await statusOf(twin.id)).toBe('ACTIVE');
+
+    await app.send('put', '/user/unban_user', { as: mod, body });
+    expect(await statusOf(korra.id)).toBe('ACTIVE');
+  });
+
+  test("Say when the user to ban doesn't exist", async () => {
+    const mod = await app.createUser('mod', { role: 'MODERATOR' });
+    const body = { username: 'nobody' };
+    const response = await app.send('put', '/user/ban_user', { as: mod, body });
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('User not found.');
+  });
+
+  test("Admins can't be banned", async () => {
+    const mod = await app.createUser('mod', { role: 'MODERATOR' });
+    const admin = await app.createUser('admin', { role: 'ADMIN' });
+    const body = { username: 'admin' };
+
+    expect((await app.send('put', '/user/ban_user', { as: mod, body })).status).toBe(403);
+    expect(await statusOf(admin.id)).toBe('ACTIVE');
+  });
+
+  test('Admins can make someone a moderator and undo it', async () => {
+    const admin = await app.createUser('admin', { role: 'ADMIN' });
+    const korra = await app.createUser('korra');
+    const role = async () => (await app.prisma.user.findUnique({ where: { id: korra.id } })).role;
+
+    await app.send('put', '/user/mod_user', { as: admin, body: { username: 'korra' } });
+    expect(await role()).toBe('MODERATOR');
+    await app.send('put', '/user/unmod_user', { as: admin, body: { userId: korra.id } });
+    expect(await role()).toBe('USER');
+  });
+
+  test.each([
+    ['ban_user', 'USER'],
+    ['unban_user', 'USER'],
+    ['mod_user', 'MODERATOR'],
+    ['unmod_user', 'MODERATOR'],
+  ] as const)('%s is not allowed for a %s', async (action, role) => {
+    const viewer = await app.createUser('viewer', { role });
+    await app.createUser('korra');
+    const body = { username: 'korra' };
+
+    expect((await app.send('put', `/user/${action}`, { as: viewer, body })).status).toBe(403);
+    expect((await app.send('put', `/user/${action}`, { body })).status).toBe(403);
+  });
+});

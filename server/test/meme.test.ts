@@ -1,0 +1,180 @@
+import { User } from '@prisma/client';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { createApp, type TestApp } from './app';
+
+let app: TestApp;
+
+beforeAll(async () => {
+  app = await createApp();
+});
+beforeEach(() => app.reset());
+afterAll(() => app.close());
+
+let korra: User;
+let other: User;
+
+beforeEach(async () => {
+  korra = await app.createUser('korra');
+  other = await app.createUser('other');
+});
+
+describe('Loading posts', () => {
+  const load = async (cursor: number) =>
+    (await app.send('post', '/meme/posts', { body: { cursor } })).body.map(({ id }) => id);
+
+  test('Goes from new to old without gaps or repeats', async () => {
+    const ids: number[] = [];
+    for (let i = 0; i < 20; i++) ids.unshift((await app.createMeme(korra.id)).id);
+
+    const first = await load(0);
+    const second = await load(first[first.length - 1]);
+    expect([...first, ...second]).toEqual(ids);
+    expect(await load(ids[ids.length - 1])).toEqual([]);
+  });
+
+  test('Skips hidden and flagged posts', async () => {
+    const visible = await app.createMeme(korra.id);
+    const hidden = await app.createMeme(korra.id, { active: false });
+    const flagged = await app.createMeme(korra.id, { flagged: true });
+
+    expect(await load(0)).toEqual([visible.id]);
+    for (const { id } of [hidden, flagged])
+      expect((await app.send('get', `/meme/${id}`)).body).toEqual({});
+  });
+});
+
+describe('Likes', () => {
+  test('Can be added once and removed', async () => {
+    const { id } = await app.createMeme(korra.id);
+    const total = async () => Number((await app.send('get', `/meme/likes/${id}`)).text);
+
+    const like = () => app.send('put', `/meme/like/${id}`, { as: other });
+    expect((await like()).body).toEqual({ LikeMeme: true });
+    await like();
+    expect(await total()).toBe(1);
+
+    const unlike = () => app.send('delete', `/meme/like/${id}`, { as: other });
+    expect((await unlike()).body).toEqual({ UnlikeMeme: true });
+    expect(await total()).toBe(0);
+    expect((await unlike()).body.UnlikeMeme.error).toBeTruthy();
+  });
+
+  test('Are only shown as yours when they are', async () => {
+    const { id } = await app.createMeme(korra.id);
+    // The one who likes it also uses Discord
+    await app.prisma.discordUser.create({ data: { discordId: '80085', userId: other.id } });
+    await app.send('put', `/meme/like/${id}`, { as: other });
+
+    for (const [as, liked] of [
+      [undefined, 0],
+      [korra, 0],
+      [other, 1],
+      [{ discordId: '80085' }, 1],
+    ] as const) {
+      const { body: post } = await app.send('get', `/meme/${id}`, { as });
+      expect(post.likes).toHaveLength(liked);
+      const { body: posts } = await app.send('post', '/meme/posts', { as, body: { cursor: 0 } });
+      expect(posts[0].likes).toHaveLength(liked);
+      expect(posts[0]._count.likes).toBe(1);
+    }
+  });
+});
+
+describe('Removing a post', () => {
+  const isActive = async (id: number) =>
+    (await app.prisma.meme.findUnique({ where: { id } })).active;
+
+  test('Hides your own post', async () => {
+    const { id } = await app.createMeme(korra.id);
+    const { body } = await app.send('put', `/meme/remove/${id}`, { as: korra });
+
+    expect(body).toEqual({ memeId: id, success: true });
+    expect(await isActive(id)).toBe(false);
+  });
+
+  test("Doesn't work on someone else's post, however either of you logs in", async () => {
+    await app.prisma.discordUser.create({ data: { discordId: '1', userId: korra.id } });
+    await app.prisma.discordUser.create({ data: { discordId: '2', userId: other.id } });
+    const { id } = await app.createMeme(korra.id);
+
+    for (const as of [other, { discordId: '2' }]) {
+      await app.send('put', `/meme/remove/${id}`, { as });
+      expect(await isActive(id)).toBe(true);
+    }
+  });
+});
+
+describe('Comments', () => {
+  const add = async (as: User, memeId: number, comment = 'Nice') =>
+    (await app.send('post', `/meme/comment/${memeId}`, { as, body: { comment } })).body;
+
+  test('Are listed on the post, newest first', async () => {
+    const { id } = await app.createMeme(korra.id);
+    await add(other, id, 'first');
+    await add(korra, id, 'second');
+    const { body } = await app.send('get', `/meme/${id}`);
+
+    expect(body.comments.map(({ text }) => text)).toEqual(['second', 'first']);
+    expect(body.comments[1].user).toMatchObject({ username: 'other' });
+    expect(body._count.comments).toBe(2);
+  });
+
+  test('Can only be edited and deleted by their author', async () => {
+    const { id: memeId } = await app.createMeme(korra.id);
+    const { id } = await add(korra, memeId);
+    const edit = { comment: 'Edited' };
+
+    await app.send('put', `/meme/edit/${id}`, { as: other, body: edit });
+    await app.send('delete', `/meme/delete/${id}`, { as: other });
+    expect(await app.prisma.comment.findUnique({ where: { id } })).toMatchObject({ text: 'Nice' });
+
+    const { body } = await app.send('put', `/meme/edit/${id}`, { as: korra, body: edit });
+    expect(body).toMatchObject({ id, text: 'Edited', edited: true });
+    expect((await app.send('delete', `/meme/delete/${id}`, { as: korra })).body.id).toBeTruthy();
+    expect(await app.prisma.comment.count()).toBe(0);
+  });
+
+  test("Aren't counted once a moderator removed them", async () => {
+    const mod = await app.createUser('mod', { role: 'MODERATOR' });
+    const { id: memeId } = await app.createMeme(korra.id);
+    const { id } = await add(korra, memeId);
+    const { body: removed } = await app.send('put', `/meme/delete/${id}`, { as: mod });
+    expect(removed).toEqual({ id, active: false });
+
+    const { body } = await app.send('get', `/meme/${memeId}`);
+    expect(body.comments).toEqual([]);
+    expect(body._count.comments).toBe(0);
+  });
+});
+
+test('A post can be reported', async () => {
+  const meme = await app.createMeme(korra.id);
+  const body = { id: meme.id, description: 'spam' };
+  const response = await app.send('post', '/meme/report', { as: other, body });
+
+  expect(response.body.message).toBe('You successfully reported the meme.');
+});
+
+test.each([
+  ['put', 'like/1'],
+  ['delete', 'like/1'],
+  ['post', 'comment/1'],
+  ['put', 'edit/1'],
+  ['delete', 'delete/1'],
+  ['put', 'remove/1'],
+  ['post', 'report'],
+  ['put', 'toggle/1'],
+  ['put', 'hide_meme'],
+  ['put', 'show_meme'],
+] as const)('%s /meme/%s needs you to be logged in', async (method, path) => {
+  expect((await app.send(method, `/meme/${path}`, { body: {} })).status).toBe(403);
+});
+
+test('Only moderators can hide and show posts', async () => {
+  const mod = await app.createUser('mod', { role: 'MODERATOR' });
+  const { id } = await app.createMeme(korra.id);
+  const hide = (as: User) => app.send('put', '/meme/hide_meme', { as, body: { memeId: `${id}` } });
+
+  expect((await hide(other)).status).toBe(403);
+  expect((await hide(mod)).body).toMatchObject({ id, active: false, flagged: true });
+});

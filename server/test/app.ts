@@ -1,0 +1,108 @@
+import { PGlite } from '@electric-sql/pglite';
+import { INestApplication } from '@nestjs/common';
+import { PassportModule } from '@nestjs/passport';
+import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { execFileSync } from 'child_process';
+import { NextFunction, Request, Response } from 'express';
+import { PrismaPGlite } from 'pglite-prisma-adapter';
+import { AuthController } from 'src/auth/auth.controller';
+import { AuthService } from 'src/auth/auth.service';
+import { DiscordController } from 'src/auth/discord.controller';
+import { DiscordAuthService } from 'src/auth/discord.service';
+import { RecaptchaGuard } from 'src/auth/guards/recaptcha.guard';
+import { LocalSerializer } from 'src/auth/serializers/local.serializer';
+import { LocalStrategy } from 'src/auth/strategies/local.strategy';
+import { PrismaService } from 'src/database/prisma.service';
+import { MemeController } from 'src/meme/meme.controller';
+import { MemeService } from 'src/meme/meme.service';
+import { UserController } from 'src/user/user.controller';
+import { UserService } from 'src/user/user.service';
+import request from 'supertest';
+
+type SessionUser = { id?: number; discordId?: string };
+
+/** The real controllers, guards and queries on an in-memory Postgres. */
+export const createApp = async () => {
+  const database = new PGlite();
+  const schema = [
+    'migrate',
+    'diff',
+    '--from-empty',
+    '--to-schema-datamodel',
+    'prisma/schema.prisma',
+  ];
+  await database.exec(execFileSync('npx', ['prisma', ...schema, '--script'], { encoding: 'utf8' }));
+  const prisma = new PrismaClient({ adapter: new PrismaPGlite(database) });
+
+  const module = await Test.createTestingModule({
+    imports: [
+      PassportModule.register({ session: true }),
+      ThrottlerModule.forRoot([{ ttl: 1000, limit: 10000 }]),
+    ],
+    controllers: [AuthController, DiscordController, MemeController, UserController],
+    providers: [
+      AuthService,
+      DiscordAuthService,
+      LocalSerializer,
+      LocalStrategy,
+      MemeService,
+      UserService,
+      { provide: PrismaService, useValue: prisma },
+    ],
+  })
+    .overrideGuard(RecaptchaGuard)
+    .useValue({ canActivate: () => true })
+    .compile();
+
+  const app: INestApplication = module.createNestApplication({ logger: false });
+  // Stands in for express-session: the `session` header says who is logged in
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    const user = req.get('session');
+    const callback = (done?: () => void) => done?.();
+    Object.assign(req, {
+      session: {
+        regenerate: callback,
+        save: callback,
+        ...(user && { passport: { user: JSON.parse(user) } }),
+      },
+    });
+    next();
+  });
+  await app.init();
+
+  return {
+    prisma,
+    close: () => app.close(),
+    reset: () => prisma.$executeRaw`TRUNCATE "User" RESTART IDENTITY CASCADE`,
+
+    /** Send a request, logged in as `user` when there is one. */
+    send: (
+      method: 'get' | 'post' | 'put' | 'delete',
+      url: string,
+      { as, body }: { as?: SessionUser; body?: object } = {}
+    ) => {
+      const session = as && JSON.stringify(as.id ? { id: as.id } : { discordId: as.discordId });
+      const req = request(app.getHttpServer())[method](url);
+      if (session) req.set('session', session);
+      return body ? req.send(body) : req;
+    },
+
+    createUser: (username: string, data: Partial<Prisma.UserCreateInput> = {}) =>
+      prisma.user.create({ data: { username, email: `${username}@example.com`, ...data } }),
+
+    createMeme: (authorId: number, data: Partial<Prisma.MemeUncheckedCreateInput> = {}) =>
+      prisma.meme.create({
+        data: {
+          title: 'Meme',
+          url: 'https://example.com/a.png',
+          resource: 'URL',
+          authorId,
+          ...data,
+        },
+      }),
+  };
+};
+
+export type TestApp = Awaited<ReturnType<typeof createApp>>;

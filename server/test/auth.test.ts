@@ -1,0 +1,124 @@
+import * as bcrypt from 'bcrypt';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createApp, type TestApp } from './app';
+
+let app: TestApp;
+
+beforeAll(async () => {
+  app = await createApp();
+});
+beforeEach(() => app.reset());
+afterAll(() => app.close());
+
+describe('Registering', () => {
+  const account = { username: 'korra', email: 'korra@example.com', password: 'password' };
+
+  test('Creates a user without sending back their password', async () => {
+    const { status, body } = await app.send('post', '/user/register', { body: account });
+
+    expect(status).toBe(201);
+    expect(body).toMatchObject({ username: 'korra', role: 'USER' });
+    expect(body).not.toHaveProperty('password');
+    const { password } = await app.prisma.user.findUnique({ where: { username: 'korra' } });
+    expect(bcrypt.compareSync('password', password)).toBe(true);
+  });
+
+  test('Says when the username is taken', async () => {
+    await app.createUser('korra');
+    const body = { ...account, email: 'other@example.com' };
+    const response = await app.send('post', '/user/register', { body });
+
+    expect(response.body.errors.User).toBe('The username or email is already taken.');
+  });
+
+  test("Doesn't let you choose your role", async () => {
+    const body = { ...account, role: 'ADMIN' };
+    await app.send('post', '/user/register', { body });
+
+    const user = await app.prisma.user.findUnique({ where: { username: 'korra' } });
+    expect(user?.role ?? 'USER').toBe('USER');
+  });
+});
+
+describe('Logging in', () => {
+  beforeEach(async () => {
+    await app.createUser('korra', { password: bcrypt.hashSync('password', 4) });
+  });
+
+  test('Works with the right password', async () => {
+    const body = { username: 'korra', password: 'password' };
+    const response = await app.send('post', '/user/login', { body });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ username: 'korra' });
+    expect(response.body).not.toHaveProperty('password');
+  });
+
+  test.each([
+    ['a wrong password', { username: 'korra', password: 'wrong' }],
+    ['an unknown username', { username: 'nobody', password: 'password' }],
+  ])('Fails with %s', async (_reason, body) => {
+    expect((await app.send('post', '/user/login', { body })).status).toBe(401);
+  });
+});
+
+describe('The session', () => {
+  test('Is the logged in user', async () => {
+    const korra = await app.createUser('korra');
+    const { body } = await app.send('get', '/auth/session', { as: korra });
+
+    expect(body).toMatchObject({ id: korra.id, username: 'korra' });
+  });
+
+  test('Is invalid when logged out', async () => {
+    const { status, body } = await app.send('get', '/auth/session');
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ message: 'Invalid session.' });
+  });
+});
+
+describe('Discord', () => {
+  const discord = { discordId: '80085' };
+
+  /** What Discord says about the person who logged in. */
+  const mockDiscordUser = (user: { email: string; verified: boolean }) =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(user));
+
+  beforeEach(async () => {
+    await app.prisma.discordUser.create({ data: { ...discord, accessToken: 'token' } });
+  });
+
+  test('Registering creates a linked account, without choosing your role', async () => {
+    const body = { username: 'korra', email: 'korra@example.com', role: 'ADMIN' };
+    await app.send('post', '/auth/discord/register', { as: discord, body });
+
+    const user = await app.prisma.user.findUnique({
+      where: { username: 'korra' },
+      include: { discord: true },
+    });
+    expect(user).toMatchObject({ role: 'USER', discord });
+  });
+
+  test('Links to your account with the same email', async () => {
+    await app.createUser('korra');
+    mockDiscordUser({ email: 'korra@example.com', verified: true });
+    const body = { username: 'korra' };
+    const response = await app.send('put', '/auth/discord/link', { as: discord, body });
+
+    expect(response.body).toEqual({ linked: true });
+  });
+
+  test.each([
+    ['of someone else', { email: 'thief@example.com', verified: true }],
+    ['when Discord has not verified your email', { email: 'korra@example.com', verified: false }],
+  ])("Doesn't link to an account %s", async (_reason, discordUser) => {
+    const korra = await app.createUser('korra');
+    mockDiscordUser(discordUser);
+    const body = { username: 'korra' };
+    const response = await app.send('put', '/auth/discord/link', { as: discord, body });
+
+    expect(response.body).toEqual({ linked: false });
+    expect(await app.prisma.discordUser.findFirst({ where: { userId: korra.id } })).toBeNull();
+  });
+});
