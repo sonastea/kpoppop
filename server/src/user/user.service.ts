@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../database/prisma.service';
+import { withCounts } from '../meme/with-counts';
 import { RegisterUserData } from './user.controller';
 
 export const UserProfileData: Prisma.UserSelect = {
@@ -142,8 +143,11 @@ export class UserService {
       }
 
       // Selecting `_count` instead would count the posts and likes of every user first
-      const likedMemes = await this.prisma.userMemeLike.count({ where: { userId: user.id } });
-      return { ...user, _count: { memes: user.memes.length, likedMemes } };
+      const [likedMemes, memes] = await Promise.all([
+        this.prisma.userMemeLike.count({ where: { userId: user.id } }),
+        withCounts(this.prisma, user.memes),
+      ]);
+      return { ...user, memes, _count: { memes: user.memes.length, likedMemes } };
     } catch (e) {
       console.log(e.code);
     }

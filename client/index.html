@@ -9,6 +9,14 @@
     <meta name="Home / kpoppop" content="kpoppop" />
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
+    <!-- Animates opening another page. Not in index.css, because that can load too late for it. -->
+    <style>
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
     <script>
       // Pages that were prerendered only count as a visit once they're opened
       (() => {
@@ -25,6 +33,15 @@
           track();
         }
       })();
+
+      // Only animate between pages that show their posts already, and not while one is loading
+      for (const event of ['pageswap', 'pagereveal']) {
+        addEventListener(event, ({ viewTransition }) => {
+          if (!viewTransition || document.querySelector('[data-can-transition]')) return;
+          viewTransition.ready.catch(() => {});
+          viewTransition.skipTransition();
+        });
+      }
     </script>
     <!-- Renders posts and profiles while hovering their link, in browsers that support it. The nav
          already opens its links without loading a new page. -->

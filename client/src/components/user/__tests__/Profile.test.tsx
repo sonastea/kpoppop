@@ -101,4 +101,43 @@ describe('Render profile page according to authentication status', () => {
       'meme 3',
     ]);
   });
+
+  test('Show the likes and comments of each post', async () => {
+    const memes = [{ ...profile.memes![0], _count: { likes: 1500, comments: 3 } }];
+    vi.mocked(fetchUser).mockResolvedValue({ ...profile, memes });
+    renderProfile();
+
+    const link = await screen.findByRole('link', { name: 'What is a Korean heart?' });
+    expect(link).toHaveTextContent(/^1\.5K\s*3/);
+    expect(link).toHaveAccessibleDescription('1500 likes, 3 comments');
+  });
+
+  test('Only the thumbnail of the post that is opened takes part in the transition', async () => {
+    const memes = [1, 2].map((id) => ({ id, title: `meme ${id}`, url: `/${id}.png` }));
+    vi.mocked(fetchUser).mockResolvedValue({ ...profile, memes });
+    renderProfile();
+
+    await screen.findByRole('link', { name: 'meme 1' });
+    const image = (id: number) =>
+      screen.getByRole('link', { name: `meme ${id}` }).querySelector('img')!;
+    const open = (id: number) =>
+      window.dispatchEvent(
+        Object.assign(new Event('pageswap'), {
+          viewTransition: {},
+          activation: { entry: { url: `https://kpoppop.com/meme/${id}/meme_${id}` } },
+        })
+      );
+    const named = () =>
+      [1, 2].filter((id) => image(id).style.getPropertyValue('view-transition-name'));
+    for (const id of [1, 2])
+      image(id).getBoundingClientRect = () => ({ top: 10, bottom: 100 }) as DOMRect;
+
+    open(1);
+    expect(named()).toEqual([1]);
+    // Coming back leaves the page as it was, and then another one is opened
+    open(2);
+    expect(named()).toEqual([2]);
+    open(3);
+    expect(named()).toEqual([]);
+  });
 });

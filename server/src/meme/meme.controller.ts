@@ -28,6 +28,7 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 import { UserProfileData } from 'src/user/user.service';
 import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
 import { FileSizeExtValidator } from './pipes/file-size-ext';
+import { withCounts } from './with-counts';
 
 const photoBaseUrl = 'https://ik.imagekit.io/qxhlbjhesx/';
 
@@ -162,7 +163,7 @@ export class MemeController {
     const page =
       body.cursor === 0 ? { take: 15 } : { cursor: { id: body.cursor }, skip: 1, take: 7 };
     const memes = await this.memeService.posts({ ...page, ...queryOptions });
-    return await this.memeService.withCounts(memes);
+    return await withCounts(this.prisma, memes);
   }
 
   @Get(':id')

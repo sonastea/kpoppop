@@ -36,26 +36,6 @@ export class MemeService {
     });
   }
 
-  /** Counts for these posts only. `_count` would count every comment and like on the site first. */
-  async withCounts<T extends { id: number }>(memes: T[]) {
-    const where = { memeId: { in: memes.map(({ id }) => id) } };
-    const [comments, likes] = await Promise.all([
-      this.prisma.comment.groupBy({
-        by: ['memeId'],
-        where: { ...where, active: true },
-        _count: true,
-      }),
-      this.prisma.userMemeLike.groupBy({ by: ['memeId'], where, _count: true }),
-    ]);
-    const countOf = (counts: { memeId: number; _count: number }[], id: number) =>
-      counts.find(({ memeId }) => memeId === id)?._count ?? 0;
-
-    return memes.map((meme) => ({
-      ...meme,
-      _count: { comments: countOf(comments, meme.id), likes: countOf(likes, meme.id) },
-    }));
-  }
-
   async totalLikes(params: { where: Prisma.MemeWhereUniqueInput }) {
     const { id } = params.where;
     const likes = await this.prisma.userMemeLike.count({

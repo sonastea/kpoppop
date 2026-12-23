@@ -41,6 +41,9 @@ describe('Profiles', () => {
     const counts = async (name: string) => (await app.send('get', `/user/${name}`)).body._count;
     expect(await counts('korra')).toEqual({ memes: 2, likedMemes: 1 });
     expect(await counts('other')).toEqual({ memes: 1, likedMemes: 3 });
+
+    const { memes } = (await app.send('get', '/user/other')).body;
+    expect(memes[0]._count).toEqual({ comments: 0, likes: 2 });
   });
 
   test.each(['exists', 'id'])('Look up who to message with %s', async (by) => {

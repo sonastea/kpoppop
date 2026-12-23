@@ -1,10 +1,13 @@
-import { faGear } from '@fortawesome/free-solid-svg-icons';
+import { faComment, faGear, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
 import Notice from 'components/Notice';
 import { useAuth } from 'contexts/AuthContext';
+import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
+import { shortForm } from 'utils/format';
+import { gradientFor } from 'utils/gradient';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import SocialMedias, { SocialMediaLink } from './SocialMedias';
 import { fetchUser } from './UserAPI';
@@ -26,9 +29,8 @@ export type Post = {
   id: number;
   title: string;
   url: string;
+  _count?: { comments: number; likes: number };
 };
-
-const DEFAULT_BANNER = '/images/default_banner_white_1920x320.png';
 
 const THUMBNAIL_WIDTHS = [160, 320, 480, 640];
 // Has to match the columns of the posts. Without it, browsers pick an image as wide as the screen.
@@ -42,20 +44,16 @@ const Count = ({ count, label }: { count?: number; label: string }) => (
   </div>
 );
 
-const Banner = ({ banner }: { banner?: string }) => (
-  <a className="block h-full" href={banner || DEFAULT_BANNER}>
+const Banner = ({ banner }: { banner: string }) => (
+  <a className="block h-full" href={banner}>
     <picture>
-      {banner && (
-        <>
-          <source media="(max-width: 639px)" srcSet={resized(banner, 448)} />
-          {/* Cropped to what is visible on the narrowest of these screens */}
-          <source srcSet={`${resized(banner, 1536, 480)} 1x, ${resized(banner, 1920, 600)} 2x`} />
-        </>
-      )}
+      <source media="(max-width: 639px)" srcSet={resized(banner, 448)} />
+      {/* Cropped to what is visible on the narrowest of these screens */}
+      <source srcSet={`${resized(banner, 1536, 480)} 1x, ${resized(banner, 1920, 600)} 2x`} />
       <img
         fetchPriority="high"
         className="h-full w-full object-cover"
-        src={banner || DEFAULT_BANNER}
+        src={banner}
         alt="profile-banner"
       />
     </picture>
@@ -81,11 +79,31 @@ const Thumbnail = ({ url }: { url: string }) => {
       sizes={THUMBNAIL_SIZES}
       srcSet={THUMBNAIL_WIDTHS.map((w) => `${resized(url, w)} ${w}w`).join(', ')}
       src={resized(url, 320)}
-      className={className}
+      className={`${className} transition-transform duration-200 ease-[ease]
+        motion-safe:group-hover:scale-105`}
       alt=""
     />
   );
 };
+
+/** On top, because the controls of a video are at the bottom. */
+const Counts = ({ likes, comments }: { likes: number; comments: number }) => (
+  <div
+    aria-hidden
+    className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-4 bg-linear-to-b
+      from-black/70 to-transparent pt-2 pb-8 text-sm text-white opacity-0 transition-opacity
+      duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+  >
+    <span>
+      <FontAwesomeIcon icon={faHeart} className="mr-1 text-once" />
+      {shortForm(likes)}
+    </span>
+    <span>
+      <FontAwesomeIcon icon={faComment} className="mr-1" />
+      {shortForm(comments)}
+    </span>
+  </div>
+);
 
 const wideScreen = window.matchMedia('(min-width: 768px)');
 const onScreenChange = (callback: () => void) => {
@@ -106,13 +124,18 @@ const Posts = ({ posts }: { posts: Post[] }) => {
         <div key={column} className="flex min-w-0 flex-1 flex-col gap-6">
           {posts
             .filter((_, index) => index % columns === column)
-            .map(({ id, title, url }) => (
+            .map(({ id, title, url, _count }) => (
               <a
                 key={id}
-                className="mx-auto w-full wrap-break-word xl:w-2/3"
+                className="group mx-auto w-full wrap-break-word transition-transform duration-200
+                  ease-[ease] motion-safe:hover:-translate-y-1 xl:w-2/3"
                 href={memePath(id, title)}
+                aria-description={_count && `${_count.likes} likes, ${_count.comments} comments`}
               >
-                <Thumbnail url={url} />
+                <div className="relative overflow-hidden rounded-lg">
+                  <Thumbnail url={url} />
+                  {_count && <Counts {..._count} />}
+                </div>
                 {title}
               </a>
             ))}
@@ -128,6 +151,7 @@ const Profile = () => {
   const [showDisplayName, setShowDisplayName] = useState(false);
   const { username } = useParams();
   const { user } = useAuth();
+  useMemeThumbnails();
 
   useEffect(() => {
     let isCurrent = true;
@@ -156,10 +180,15 @@ const Profile = () => {
   if (data?.errors?.User) return <Notice message={data.errors.User} />;
 
   return (
-    <div className="mt-nav-mobile md:mt-nav-larger" aria-busy={!data}>
+    <div aria-busy={!data} data-can-transition={data && ''}>
       <div className="mx-auto h-auto w-full max-w-(--breakpoint-2xl)">
         <div className="h-[192px] w-full bg-gray-100">
-          {data && <Banner banner={data.banner} />}
+          {data &&
+            (data.banner ? (
+              <Banner banner={data.banner} />
+            ) : (
+              <div className="h-full" style={{ backgroundImage: gradientFor(data.username) }} />
+            ))}
         </div>
 
         <div className="mb-6 flex h-full w-full min-w-0 flex-col items-stretch">

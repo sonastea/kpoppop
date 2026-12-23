@@ -67,7 +67,7 @@ const NavBar = () => {
   );
 
   return (
-    <nav className="fixed z-10 w-full bg-white shadow-md">
+    <nav className="site-nav fixed z-10 w-full bg-white shadow-md">
       <div className="mx-auto md:max-w-(--breakpoint-2xl)">
         <div className="flex flex-wrap justify-between overflow-hidden md:overflow-visible">
           <div className="flex shrink-0 space-x-2">

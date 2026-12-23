@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth } from 'contexts/AuthContext';
 import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
+import { shortForm } from 'utils/format';
 import { memePath } from 'utils/meme';
 import { likeMeme, unlikeMeme } from './MemeAPI';
 
@@ -16,11 +17,6 @@ type InteractiveButtonProps = {
 };
 
 const LOGGED_OUT_MESSAGE = 'You must be logged in to like this meme.';
-
-const { format: shortForm } = Intl.NumberFormat('en-US', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
 
 const InteractiveButtons = (props: InteractiveButtonProps) => {
   const { user } = useAuth();

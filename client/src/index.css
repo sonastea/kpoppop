@@ -39,6 +39,37 @@
   }
 }
 
+/* Opening a post from its thumbnail, see useMemeThumbnails. It's turned on in index.html. */
+.post-media :is(img, video) {
+  view-transition-name: meme;
+}
+
+.site-nav {
+  view-transition-name: nav;
+}
+
+::view-transition-group(meme) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* The thumbnail and the post can have a different shape, so both fill the one in between */
+::view-transition-image-pair(meme) {
+  border-radius: 0.5rem;
+  overflow: clip;
+}
+
+::view-transition-old(meme),
+::view-transition-new(meme) {
+  height: 100%;
+  object-fit: cover;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
 #root {
   display: flex;
   flex-direction: column;
