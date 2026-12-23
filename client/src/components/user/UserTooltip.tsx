@@ -14,7 +14,7 @@ import {
 } from '@floating-ui/react';
 import { faFlag } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { CommentProps, IUserProps } from 'components/meme/InteractiveComments';
+import { CommentProps } from 'components/meme/InteractiveComments';
 import { useAuth } from 'contexts/AuthContext';
 import useReportCommentStore from 'hooks/useReportComment';
 import { useEffect, useRef, useState } from 'react';
@@ -27,13 +27,12 @@ export interface UserTooltipProps {
 }
 
 const UserTooltip = ({ comment }: UserTooltipProps) => {
-  const [commentUser, setCommentUser] = useState<IUserProps>(comment.user);
   const [isAuthorized, setAuthorized] = useState<boolean>(false);
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const { isBanned, ModerationButtons } = useTooltipModerationButtons(comment);
+  const { isBanned, status, ModerationButtons } = useTooltipModerationButtons(comment);
   const { reportingComment } = useReportCommentStore();
   const arrowRef = useRef(null);
 
@@ -76,20 +75,6 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
   const { getReferenceProps, getFloatingProps } = useInteractions([dismiss, hover]);
 
   useEffect(() => {
-    if (isBanned) {
-      setCommentUser((prev) => ({
-        ...prev,
-        status: 'BANNED',
-      }));
-    } else {
-      setCommentUser((prev) => ({
-        ...prev,
-        status: 'ACTIVE',
-      }));
-    }
-  }, [isBanned]);
-
-  useEffect(() => {
     if (user?.role === 'MODERATOR' || user?.role === 'ADMIN') setAuthorized(true);
   }, [user?.role]);
 
@@ -101,10 +86,7 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
     <div>
       <button
         className={`px-1 hover:cursor-pointer hover:underline hover:decoration-black
-          hover:decoration-solid${
-          isBanned
-              ? 'line-through decoration-ponce-500'
-              : '' }`}
+          hover:decoration-solid ${isBanned ? 'line-through decoration-ponce-500' : ''}`}
         onClick={() => navigate(`/user/${comment.user.username}`)}
         ref={refs.setReference}
         role="button"
@@ -136,7 +118,7 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
                   </picture>
                 </a>
                 <div className="grid grow content-between">
-                  <Badges user={commentUser} />
+                  <Badges user={{ ...comment.user, status }} />
                   <div className="flex flex-wrap justify-between text-xs">
                     <a
                       className="text-once-900 hover:underline"

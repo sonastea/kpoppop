@@ -1,19 +1,14 @@
 import { create } from 'zustand';
 
 interface ReportCommentStore {
-  reporting: boolean;
-  commentId: number;
-  reportingComment: (commentId?: number) => void;
+  commentId: number | null;
+  reportingComment: (commentId: number | null) => void;
 }
 
+/** The comment being reported, or null when the report modal is closed. */
 const useReportCommentStore = create<ReportCommentStore>((set) => ({
-  reporting: false,
-  commentId: 0,
-  reportingComment: (id?: number) =>
-    set((state: { reporting: boolean; commentId: number }) => ({
-      reporting: !state.reporting,
-      commentId: id,
-    })),
+  commentId: null,
+  reportingComment: (commentId) => set({ commentId }),
 }));
 
 export default useReportCommentStore;

@@ -1,19 +1,14 @@
 import { create } from 'zustand';
 
 interface ReportMemeStore {
-  reporting: boolean;
-  memeId: number;
-  reportingMeme: (memeId?: number) => void;
+  memeId: number | null;
+  reportingMeme: (memeId: number | null) => void;
 }
 
+/** The meme being reported, or null when the report modal is closed. */
 const useReportMemeStore = create<ReportMemeStore>((set) => ({
-  reporting: false,
-  memeId: 0,
-  reportingMeme: (id?: number) =>
-    set((state) => ({
-      reporting: !state.reporting,
-      memeId: id,
-    })),
+  memeId: null,
+  reportingMeme: (memeId) => set({ memeId }),
 }));
 
 export default useReportMemeStore;

@@ -1,34 +1,10 @@
 import { MessageProps } from 'components/user/Messages';
-import { BaseSyntheticEvent, useEffect, useReducer } from 'react';
+import { BaseSyntheticEvent } from 'react';
 import MessagesSocket from './socket';
 import { Conversation, EventMessage, EventType } from 'proto/ipc/ts/messages';
 
 export interface UserCardProps extends Conversation {
   messages: MessageProps[];
-}
-
-type UserCardState = {
-  user: UserCardProps;
-  latestDate: string | undefined;
-  unread: number;
-};
-
-type UserCardAction = {
-  type: string;
-  user: UserCardProps;
-};
-
-function UserCardReducer(state: UserCardState, action: UserCardAction) {
-  if (action.type === 'update') {
-    if (state?.user) {
-      return {
-        ...state,
-        user: action.user,
-      };
-    }
-    return state;
-  }
-  return state;
 }
 
 const UserCard = ({
@@ -40,19 +16,8 @@ const UserCard = ({
   user: UserCardProps;
   setRecipient: (u: UserCardProps | null) => void;
 }) => {
-  const [state, dispatch] = useReducer(UserCardReducer, {
-    user: user,
-    latestDate: new Date(user?.messages?.at(-1)?.createdAt ?? NaN).toLocaleDateString(),
-    unread: user.unread,
-  });
+  const latestDate = new Date(user.messages?.slice(-1)[0]?.createdAt ?? NaN).toLocaleDateString();
   const ws = MessagesSocket((socket) => socket.ws);
-
-  useEffect(() => {
-    dispatch({
-      type: 'update',
-      user: user,
-    });
-  }, [user]);
 
   const updateReadStatus = () => {
     if (user) {
@@ -82,16 +47,16 @@ const UserCard = ({
             <source
               media="(max-width: 639px)"
               srcSet={
-                state.user.photo
-                  ? `${state.user.photo}?tr=w-72,h-72`
+                user.photo
+                  ? `${user.photo}?tr=w-72,h-72`
                   : '/images/default_photo_white_200x200.png'
               }
             />
             <img
               className="mx-auto h-12 w-12 rounded-full"
               src={
-                state.user.photo
-                  ? `${state.user.photo}?tr=w-150,h-150`
+                user.photo
+                  ? `${user.photo}?tr=w-150,h-150`
                   : '/images/default_photo_white_200x200.png'
               }
               alt="profile"
@@ -109,10 +74,10 @@ const UserCard = ({
       <div className="flex w-full min-w-0 flex-col">
         <div className="mx-2 flex w-full">
           <div className="flex-auto truncate">
-            <span className="text-gray-800">{state.user?.displayname || state.user?.username}</span>
+            <span className="text-gray-800">{user.displayname || user.username}</span>
           </div>
           <small className="flex h-6 text-gray-600">
-            {state.latestDate === 'Invalid Date' ? '' : state.latestDate}
+            {latestDate === 'Invalid Date' ? '' : latestDate}
           </small>
         </div>
         <div className="mx-2 flex w-full min-w-0">

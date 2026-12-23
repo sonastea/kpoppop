@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth } from 'contexts/AuthContext';
 import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
+import { memePath } from 'utils/meme';
 import { likeMeme, unlikeMeme } from './MemeAPI';
 
 type InteractiveButtonProps = {
@@ -14,12 +15,18 @@ type InteractiveButtonProps = {
   likes: number;
 };
 
+const LOGGED_OUT_MESSAGE = 'You must be logged in to like this meme.';
+
 const InteractiveButtons = (props: InteractiveButtonProps) => {
   const { user } = useAuth();
   const { memeId, memeTitle, liked, comments, likes } = props;
   const [likedState, setLiked] = useState<boolean>(liked);
   const [totalLikes, setTotalLikes] = useState<number>(likes);
-  const [totalComments] = useState<number>(comments);
+
+  const showError = (res: { statusCode?: number }, error?: string) => {
+    if (res.statusCode === 403) toast.warning(LOGGED_OUT_MESSAGE);
+    else toast.error(error ?? 'Unable to update your like.');
+  };
 
   const handleLiked = async () => {
     if (user?.id) {
@@ -28,20 +35,22 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
           if (res.LikeMeme === true) {
             setTotalLikes((prev) => ++prev);
             setLiked(true);
+          } else {
+            showError(res, res.LikeMeme?.error);
           }
-          if (res.LikeMeme.error) toast.error(res.LikeMeme.error);
         });
       } else if (likedState) {
         await unlikeMeme(memeId).then((res) => {
           if (res.UnlikeMeme === true) {
             setTotalLikes((prev) => --prev);
             setLiked(false);
+          } else {
+            showError(res, res.UnlikeMeme?.error);
           }
-          if (res.UnlikeMeme.error) toast.error(res.UnlikeMeme.error);
         });
       }
     } else {
-      toast.warning('You must be logged in to like this meme.');
+      toast.warning(LOGGED_OUT_MESSAGE);
     }
   };
 
@@ -86,14 +95,14 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
           role="button"
           aria-label="comments"
           className="comments group p-0.5 focus-visible:bg-cyan-500/40"
-          href={`/meme/${memeId}/${memeTitle}`}
+          href={memePath(memeId, memeTitle)}
         >
           <FontAwesomeIcon
             className="comments group-hover:text-cyan-500 md:text-lg"
             icon={faComment}
           />
           <span className="ml-1 overflow-hidden text-gray-700 group-hover:text-cyan-500">
-            {totalComments ? `${shortForm(totalComments)}` : `0`}
+            {shortForm(comments)}
           </span>
         </a>
       </div>

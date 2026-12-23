@@ -1,12 +1,15 @@
 import { faBan, faGavel } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { IUserProps } from 'components/meme/InteractiveComments';
+import { useAuth } from 'contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { banUser, modUser, unbanUser, unmodUser } from '../UserAPI';
 
 const useTooltipModerationButtons = (props: { user: IUserProps }) => {
-  const [isBanned, setBanned] = useState<boolean>(props.user.status === 'BANNED' && true);
+  const [status, setStatus] = useState<string>(props.user.status);
+  const isBanned = status === 'BANNED';
+  const { user } = useAuth();
   const [isModded, setModded] = useState<boolean>(false);
 
   const button_bg = 'flex flex-wrap space-x-1 mx-2';
@@ -17,14 +20,14 @@ const useTooltipModerationButtons = (props: { user: IUserProps }) => {
 
   const handleBanUser = async () => {
     await banUser(undefined, props.user.id).then((data) => {
-      if (data.id) setBanned(true);
+      if (data.id) setStatus('BANNED');
       else toast.error('An error occurred.');
     });
   };
 
   const handleUnbanUser = async () => {
     await unbanUser(undefined, props.user.id).then((data) => {
-      if (data.id) setBanned(false);
+      if (data.id) setStatus('ACTIVE');
       else toast.error('An error occurred.');
     });
   };
@@ -45,6 +48,7 @@ const useTooltipModerationButtons = (props: { user: IUserProps }) => {
 
   return {
     isBanned,
+    status,
     ModerationButtons: (
       <>
         {isBanned ? (
@@ -67,7 +71,8 @@ const useTooltipModerationButtons = (props: { user: IUserProps }) => {
             <span className="whitespace-nowrap hover:text-red-500">Ban</span>
           </div>
         )}
-        {isModded ? (
+        {/* The API only lets admins do this */}
+        {user?.role !== 'ADMIN' ? null : isModded ? (
           <div
             className={button_bg}
             role="button"

@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth } from 'contexts/AuthContext';
 import { BaseSyntheticEvent, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
+import { isVideo, memePath } from 'utils/meme';
 import NoProfile from './NoProfile';
 import SocialMedias, { SocialMediaLink } from './SocialMedias';
 import { fetchUser } from './UserAPI';
@@ -39,11 +40,18 @@ const Profile = () => {
   const { user } = useAuth();
 
   useEffect(() => {
+    let isCurrent = true;
+    setLoading(true);
     fetchUser(username as string).then((d) => {
+      if (!isCurrent) return;
       setData(d);
-      if (d.displayname) setShowDisplayName(true);
+      setShowDisplayName(!!d.displayname);
       setLoading(false);
     });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [username]);
 
   const toggleDisplayName = () => {
@@ -160,11 +168,10 @@ const Profile = () => {
               md:text-lg"
           >
             {data?.memes?.map((meme: Post) => {
-              const title = meme.title.replace(/ /g, '_');
               return (
                 <div key={meme.id} className="inline-flex text-center font-semibold">
-                  <a className="w-full xl:w-2/3" href={`/meme/${meme.id}/${title}`}>
-                    {meme.url.split('.')[3] === 'mp4' ? (
+                  <a className="w-full xl:w-2/3" href={memePath(meme.id, meme.title)}>
+                    {isVideo(meme.url) ? (
                       <video key={meme.title} className="w-full rounded-lg" controls muted>
                         <source src={meme.url} type="video/mp4" />
                       </video>

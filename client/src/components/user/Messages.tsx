@@ -105,6 +105,9 @@ const Messages = () => {
     conversations: [] as UserCardProps[],
   });
 
+  const latest = useRef(m);
+  latest.current = m;
+
   const ws = MessagesSocket((socket) => socket.ws);
   const [draft, setDrafting] = useState<boolean>(false);
   const [message, setMessage] = useState<string>('');
@@ -215,6 +218,16 @@ const Messages = () => {
               message: msg,
             });
             scrollToBottomSmooth(true);
+
+            const { recipient, conversations } = latest.current;
+            const conversation = conversations.find((conv) => conv.convid === msg.convid);
+            if (!msg.fromSelf && recipient && conversation?.id === recipient.id) {
+              sendEventMessage(ws, EventType.MARK_AS_READ, {
+                convid: conversation.convid,
+                to: parseInt(localStorage.getItem('userID')!),
+                from: conversation.id,
+              });
+            }
 
             return;
           } catch (e) {
@@ -408,7 +421,6 @@ type ConversationsActionType = {
   conversations?: UserCardProps[];
   message?: MessageProps;
   recipient?: UserCardProps | null;
-  ws?: WebSocket;
 };
 
 type MessagesProps = {
@@ -500,15 +512,6 @@ function handleConversations(
 
       const conversation = m.conversations[existingConvIndex];
       const matchRecipient = conversation.id === (action.message?.from && m.recipient?.id);
-
-      if (conversation.id === (action.message?.from && m.recipient?.id) && action.ws) {
-        const messagePayload: ContentMarkAsRead = {
-          convid: conversation.convid,
-          to: conversation.id,
-          from: conversation.id,
-        };
-        sendEventMessage(action.ws, EventType.MARK_AS_READ, messagePayload);
-      }
 
       conversation.messages.push({
         ...action.message,

@@ -83,36 +83,41 @@ const AdminPanel = () => {
   if (isAuthorized) {
     return (
       <div className="flex flex-col space-y-2 p-2">
-        <div className="row">
-          <span>Moderator username </span>{' '}
-          <input
-            onChange={(e) => setModUser(e.target.value)}
-            className="rounded-md border border-black px-1"
-          ></input>{' '}
-          <button
-            className="rounded-md border-2 border-black/50 bg-once-500 px-1"
-            onClick={(e) => {
-              modUserHandler(e);
-            }}
-          >
-            Mod user
-          </button>
-        </div>
-        <div className="row">
-          <span>Unmod username </span>{' '}
-          <input
-            onChange={(e) => setUnmodUser(e.target.value)}
-            className="rounded-md border border-black px-1"
-          ></input>{' '}
-          <button
-            className="rounded-md border-2 border-black/50 bg-once-500 px-1"
-            onClick={(e) => {
-              unmodUserHandler(e);
-            }}
-          >
-            Unmod user
-          </button>
-        </div>
+        {/* The API only lets admins do this */}
+        {user?.role === 'ADMIN' && (
+          <>
+            <div className="row">
+              <span>Moderator username </span>{' '}
+              <input
+                onChange={(e) => setModUser(e.target.value)}
+                className="rounded-md border border-black px-1"
+              ></input>{' '}
+              <button
+                className="rounded-md border-2 border-black/50 bg-once-500 px-1"
+                onClick={(e) => {
+                  modUserHandler(e);
+                }}
+              >
+                Mod user
+              </button>
+            </div>
+            <div className="row">
+              <span>Unmod username </span>{' '}
+              <input
+                onChange={(e) => setUnmodUser(e.target.value)}
+                className="rounded-md border border-black px-1"
+              ></input>{' '}
+              <button
+                className="rounded-md border-2 border-black/50 bg-once-500 px-1"
+                onClick={(e) => {
+                  unmodUserHandler(e);
+                }}
+              >
+                Unmod user
+              </button>
+            </div>
+          </>
+        )}
         <div className="row">
           <span>Ban username </span>{' '}
           <input

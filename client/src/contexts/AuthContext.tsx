@@ -35,6 +35,7 @@ export interface IAuthContext {
 enum ActionType {
   LOGOUT = 'LOGOUT',
   UPDATE_USER = 'UPDATE_USER',
+  SESSION_EXPIRED = 'SESSION_EXPIRED',
 }
 
 type AuthAction = {
@@ -54,6 +55,13 @@ const authReducer = (state: User | undefined, action: AuthAction) => {
     case ActionType.UPDATE_USER:
       sessionStorage.setItem('current-user', JSON.stringify(action.payload));
       return { ...state, ...action.payload };
+
+    case ActionType.SESSION_EXPIRED:
+      if (!state) return state;
+      localStorage.removeItem('userID');
+      localStorage.removeItem('notifiedUserToLogin');
+      sessionStorage.removeItem('current-user');
+      return undefined;
 
     default:
       return state;
@@ -125,6 +133,9 @@ const AuthProviderComponent = ({
           if (data.id || data.discordId) {
             updateUser(data);
             localStorage.setItem('userID', data.id);
+          } else {
+            // The API still responds with a 200 when there's no session
+            dispatch({ type: ActionType.SESSION_EXPIRED, payload: {} });
           }
         } else {
           throw new Error('Failed to fetch');

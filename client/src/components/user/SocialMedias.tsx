@@ -1,5 +1,4 @@
 import { SocialIcon } from 'react-social-icons';
-import { useState } from 'react';
 
 type SocialMediasProps = {
   socialMedias: Array<SocialMediaLink> | undefined;
@@ -16,9 +15,7 @@ export type EditSocialLinkFormData = {
   url: string;
 };
 
-const SocialMedias = ({ socialMedias }: SocialMediasProps) => {
-  const [socials] = useState(socialMedias);
-
+const SocialMedias = ({ socialMedias: socials }: SocialMediasProps) => {
   if (!socials) return null;
   return (
     <>

@@ -1,6 +1,7 @@
 import MediaLightbox from 'components/MediaLightbox';
 import { useState } from 'react';
 import { LazyLoadImage } from 'react-lazy-load-image-component';
+import { isVideo } from 'utils/meme';
 
 type MemeLazyImageProps = {
   id: number;
@@ -21,7 +22,6 @@ const PlaceHolder = () => {
 
 const MemeLazyImage: React.FC<MemeLazyImageProps> = ({ id, src, title, alt, visibleByDefault }) => {
   const [openLightbox, setOpenLightbox] = useState(false);
-  const isVideo = src.split('.')[3] === 'mp4';
 
   const src336 = `${src}?tr=w-336`;
   const src640 = `${src}?tr=w-640`;
@@ -30,7 +30,7 @@ const MemeLazyImage: React.FC<MemeLazyImageProps> = ({ id, src, title, alt, visi
     setOpenLightbox((state) => !state);
   };
 
-  if (isVideo) {
+  if (isVideo(src)) {
     return (
       <button className="mx-4 w-full" onClick={() => toggleMediaLightBox()} aria-label={alt}>
         <MediaLightbox

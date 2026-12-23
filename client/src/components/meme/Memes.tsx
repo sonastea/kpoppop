@@ -8,6 +8,7 @@ import { throttle } from 'lodash';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import 'react-lazy-load-image-component/src/effects/blur.css';
 import { toast } from 'react-toastify/unstyled';
+import { memePath } from 'utils/meme';
 import { fetchMemes } from './MemeAPI';
 import MemeLazyImage from './MemeLazyImage';
 import MemesSkeletonLoader from './MemesSkeletonLoader';
@@ -148,7 +149,6 @@ const Memes = () => {
         {loading && !hasPosts && <MemesSkeletonLoader />}
         {posts &&
           posts.map((meme: Meme, index: number) => {
-            const title = meme.title.replace(/ /g, '_');
             return (
               <li
                 className="shadow-xs my-2 w-full border bg-white sm:max-w-2xl sm:rounded-md"
@@ -175,7 +175,7 @@ const Memes = () => {
                   <a
                     className="my-2 text-sm text-slate-900 outline-offset-4 hover:underline
                       md:text-lg"
-                    href={`/meme/${meme.id}/${title}`}
+                    href={memePath(meme.id, meme.title)}
                   >
                     {meme.title}
                   </a>
@@ -192,7 +192,7 @@ const Memes = () => {
                 </div>
                 <InteractiveButtons
                   memeId={meme.id}
-                  memeTitle={title}
+                  memeTitle={meme.title}
                   liked={meme.likes.length > 0}
                   comments={meme._count.comments}
                   likes={meme._count.likes}

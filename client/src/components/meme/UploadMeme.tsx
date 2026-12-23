@@ -19,6 +19,8 @@ export type MemeFormData = {
   file?: FileList | undefined;
 };
 
+const MAX_TITLE_CHAR_LENGTH = 320;
+
 const moderate = ({ className, probability }: PredictionType) => ({
   postable: className !== 'Porn' || probability <= 0.5,
   flagged: ['Porn', 'Hentai', 'Sexy'].includes(className) && probability > 0.25,
@@ -93,7 +95,11 @@ const UploadMeme = () => {
             });
           }
           if (response.status >= 401 && response.status < 600) {
-            toast.error('You must be logged in to submit a meme.');
+            toast.error(
+              response.status === 401 || response.status === 403
+                ? 'You must be logged in to submit a meme.'
+                : 'Upload failed.'
+            );
             setTimeout(() => {
               setUploadFinished(false);
               setUploading(false);
@@ -163,6 +169,7 @@ const UploadMeme = () => {
           setPostable(true);
         } else {
           fileInput.style.display = 'block';
+          setPreviewURL(null);
           setPostable(false);
         }
         break;
@@ -229,12 +236,17 @@ const UploadMeme = () => {
                   {...register('title', {
                     required: true,
                     minLength: 3,
-                    maxLength: 320,
+                    maxLength: MAX_TITLE_CHAR_LENGTH,
                     validate: profanityFilter,
                   })}
                 />
                 {errors.title?.type === 'minLength' && (
                   <span className="text-error">{'Title must be a minimum 3 characters.'}</span>
+                )}
+                {errors.title?.type === 'maxLength' && (
+                  <span className="text-error">
+                    {`Title must be a maximum of ${MAX_TITLE_CHAR_LENGTH} characters.`}
+                  </span>
                 )}
                 {errors.title?.type === 'validate' && (
                   <span className="text-error">{'Title contains a swear word.'}</span>
@@ -250,8 +262,7 @@ const UploadMeme = () => {
                   className="focus:outline-hidden w-full border border-gray-300 px-1
                     focus-within:border-once"
                   type="url"
-                  {...register('url')}
-                  onChange={handleChangeEvent}
+                  {...register('url', { onChange: handleChangeEvent })}
                 />
               </div>
 

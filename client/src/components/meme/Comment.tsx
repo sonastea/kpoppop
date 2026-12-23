@@ -1,21 +1,17 @@
 import UserMenu from 'components/user/UserMenu';
 import UserTooltip from 'components/user/UserTooltip';
 import { useAuth } from 'contexts/AuthContext';
-import { BaseSyntheticEvent, useRef, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import CommentButtons from './CommentButtons';
 import CommentModerationButtons from './CommentModerationButtons';
-import { CommentProps } from './InteractiveComments';
+import { commentError, CommentProps, MAX_COMMENT_CHAR_LENGTH } from './InteractiveComments';
 import { editComment } from './MemeAPI';
-
-const MAX_COMMENT_CHAR_LENGTH: number = 640;
 
 const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: () => void }) => {
   const [comment, setComment] = useState<CommentProps>(props.props);
   const [newComment, setNewComment] = useState<string>(props.props.text);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const newTextRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
+  const [isEditing, setEditing] = useState<boolean>(false);
   const { user } = useAuth();
   const isAuthor = comment.user.id === user?.id;
 
@@ -29,39 +25,30 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
     )
     .join(' ');
 
-  const handleEditComment = async (_e: BaseSyntheticEvent) => {
-    if (newComment?.length > MAX_COMMENT_CHAR_LENGTH) {
-      toast.error(`Comment exceeds maximum limit of ${MAX_COMMENT_CHAR_LENGTH} characters.`);
+  const handleEditComment = async () => {
+    const error = commentError(newComment);
+    if (error) {
+      toast.error(error);
       return;
     }
 
     await editComment(newComment, comment.id).then(
       (data: { id: number; text: string; updatedAt: string; edited: boolean }) => {
         if (data.id) {
-          newTextRef?.current?.classList.add('hidden');
-          textRef?.current?.parentElement?.classList.remove('hidden');
+          setEditing(false);
           setComment((prev) => ({
             ...prev,
             text: data.text,
             updatedAt: data.updatedAt,
             edited: data.edited,
-            user: {
-              ...prev.user,
-            },
           }));
-        }
-
-        // there is surely a nicer way to do this
-        if (containerRef.current) {
-          containerRef.current.children[3].children[1].children[1].classList.remove('text-red-500');
-          containerRef.current.children[3].children[1].children[1].textContent = 'Edit';
         }
       }
     );
   };
 
   return (
-    <div className="comment-container p-2" ref={containerRef}>
+    <div className="comment-container p-2">
       <div className="mb-1 flex flex-wrap gap-x-2 font-bold">
         <picture>
           <source
@@ -89,10 +76,8 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
           <UserMenu comment={comment} />
         </span>
       </div>
-      <div className="break-words text-sm text-slate-800 sm:text-lg">
-        <p className="whitespace-pre-wrap" ref={textRef}>
-          {comment.text}
-        </p>
+      <div className={`${isEditing ? 'hidden' : ''} break-words text-sm text-slate-800 sm:text-lg`}>
+        <p className="whitespace-pre-wrap">{comment.text}</p>
         {comment.edited && (
           <p className="text-right text-xs text-gray-400/90">
             Edited{' '}
@@ -104,9 +89,8 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
       </div>
       <div
         aria-label="edit-comment-input"
-        className="hidden h-60 break-words rounded-md bg-gray-200/60 text-xs text-slate-800
-          sm:text-lg"
-        ref={newTextRef}
+        className={`${isEditing ? '' : 'hidden'} h-60 break-words rounded-md bg-gray-200/60 text-xs
+          text-slate-800 sm:text-lg`}
       >
         <div className="flex h-full rounded-md text-center">
           <textarea
@@ -116,13 +100,15 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
             onChange={(e) => setNewComment(e.target.value)}
           />
           <div className="flex flex-col place-content-between">
-            <p className={`${newComment && newComment.length > 640 && 'text-red-500'} m-1`}>
-              {newComment?.length}
+            <p
+              className={`${newComment.length > MAX_COMMENT_CHAR_LENGTH ? 'text-red-500' : ''} m-1`}
+            >
+              {newComment.length}
             </p>
             <button
               type="button"
               className="m-1 h-min self-end rounded-md bg-once p-1"
-              onClick={(e: BaseSyntheticEvent) => handleEditComment(e)}
+              onClick={handleEditComment}
             >
               Save
             </button>
@@ -132,7 +118,8 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
       {isAuthor && (
         <CommentButtons
           commentId={comment.id}
-          containerRef={containerRef}
+          isEditing={isEditing}
+          onToggleEdit={() => setEditing((editing) => !editing)}
           onDelete={props.onDelete}
         />
       )}

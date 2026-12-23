@@ -1,10 +1,12 @@
 import * as fc from 'fast-check';
 import { MemoryRouter } from 'react-router';
-import { comment } from 'utils/fixtures';
-import { act, fireEvent, render, screen, user } from 'utils/test-utils';
+import { toast } from 'react-toastify/unstyled';
+import { comment, meme } from 'utils/fixtures';
+import { act, fireEvent, render, screen, user, within } from 'utils/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import InteractiveComments from '../InteractiveComments';
-import { deleteComment } from '../MemeAPI';
+import type { CommentProps } from '../InteractiveComments';
+import { deleteComment, editComment, fetchMeme } from '../MemeAPI';
+import Post from '../Post';
 
 vi.mock('../MemeAPI');
 
@@ -31,7 +33,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test('The list matches the comments left after any mix of adding and deleting', async () => {
+const settle = () => act(() => new Promise((resolve) => setImmediate(resolve)));
+
+const renderPost = async (comments: CommentProps[]) => {
+  const _count = { comments: comments.length, likes: 0 };
+  vi.mocked(fetchMeme).mockResolvedValue({ ...meme, comments, _count });
+  render(<Post />, { wrapper: MemoryRouter });
+  await vi.waitFor(async () => {
+    await settle();
+    screen.getByPlaceholderText('Add comment');
+  });
+};
+
+test('The list and the count match any mix of adding and deleting', async () => {
   const action = fc.oneof(
     fc.record({ type: fc.constant('add' as const) }),
     fc.record({ type: fc.constant('delete' as const), which: fc.nat() })
@@ -44,9 +58,7 @@ test('The list matches the comments left after any mix of adding and deleting', 
       async (ownership, actions) => {
         let expected = ownership.map((own, id) => makeComment(id, own));
         let nextId = expected.length;
-        render(<InteractiveComments memeId={80085} ownerId={420} comments={expected} />, {
-          wrapper: MemoryRouter,
-        });
+        await renderPost(expected);
 
         for (const action of actions) {
           if (action.type === 'add') {
@@ -67,11 +79,89 @@ test('The list matches the comments left after any mix of adding and deleting', 
             expect(deleteComment).toHaveBeenLastCalledWith(own[index].id);
             expected = expected.filter((comment) => comment !== own[index]);
           }
-          await act(() => new Promise((resolve) => setImmediate(resolve)));
+          await settle();
           await act(() => vi.advanceTimersByTimeAsync(COMMENT_COOLDOWN));
           expect(shownComments()).toEqual(expected.map(({ text }) => text));
+          expect(screen.getByRole('button', { name: 'comments' })).toHaveTextContent(
+            new RegExp(`^${expected.length}$`)
+          );
         }
       }
     )
+  );
+});
+
+test('Text is only sent when it is not blank and at most 640 characters', async () => {
+  const text = fc.oneof(
+    fc.string({ minLength: 1 }).map((text) => text.replace(/\r/g, '')),
+    fc.string({ unit: fc.constantFrom(' ', '\n', '\t'), minLength: 1 }),
+    fc.integer({ min: 600, max: 680 }).map((length) => 'a'.repeat(length))
+  );
+  const error = vi.spyOn(toast, 'error');
+
+  await fc.assert(
+    fc.asyncProperty(text, fc.boolean(), async (text, isEdit) => {
+      error.mockClear();
+      const own = makeComment(1, true);
+      const sent = vi.fn();
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, options) => {
+        sent(JSON.parse(options!.body as string).comment);
+        return Response.json({ ...makeComment(2, true), text });
+      });
+      vi.mocked(editComment).mockImplementation(async (comment) => {
+        sent(comment);
+        return { ...own, text, edited: true };
+      });
+      await renderPost([own]);
+
+      const editor = screen.getByLabelText('edit-comment-input');
+      const addForm = screen.getByPlaceholderText('Add comment').closest('form')!;
+      const form = within(isEdit ? editor : addForm);
+      if (isEdit) fireEvent.click(screen.getByLabelText('edit-comment'));
+      const box = form.getByRole('textbox');
+      const counter = () => form.getByText(/^\d+$/, { ignore: 'textarea' });
+      fireEvent.change(box, { target: { value: text } });
+      expect(counter()).toHaveTextContent(`${text.length}`);
+      fireEvent.click(form.getByText(isEdit ? 'Save' : 'Comment'));
+      await settle();
+
+      const valid = text.trim() !== '' && text.length <= 640;
+      expect(sent.mock.calls).toEqual(valid ? [[text]] : []);
+      expect(error).toHaveBeenCalledTimes(valid ? 0 : 1);
+      if (isEdit) {
+        expect(editor.classList.contains('hidden')).toBe(valid);
+        expect(shownComments()).toEqual([valid ? text : own.text]);
+      } else {
+        expect(box).toHaveValue(valid ? '' : text);
+        expect(counter()).toHaveTextContent(valid ? '0' : `${text.length}`);
+      }
+    }),
+    {
+      examples: [
+        ['a'.repeat(640), false],
+        ['a'.repeat(641), false],
+        ['   ', false],
+      ],
+    }
+  );
+});
+
+test('Any part of the edit button opens and closes the editor', async () => {
+  const target = fc.constantFrom(':scope', 'svg', 'path', 'div');
+
+  await fc.assert(
+    fc.asyncProperty(fc.array(target, { minLength: 1, maxLength: 5 }), async (targets) => {
+      await renderPost([makeComment(0, true)]);
+      const button = screen.getByLabelText('edit-comment');
+
+      for (const [index, target] of targets.entries()) {
+        fireEvent.click(target === ':scope' ? button : button.querySelector(target)!);
+        const isOpen = index % 2 === 0;
+        const editor = screen.getByLabelText('edit-comment-input');
+        expect(editor.classList.contains('hidden')).toBe(!isOpen);
+        expect(button).toHaveTextContent(isOpen ? /^Cancel$/ : /^Edit$/);
+        expect(button.querySelector('svg path')).toBeInTheDocument();
+      }
+    })
   );
 });

@@ -1,13 +1,23 @@
 import { useAuth } from 'contexts/AuthContext';
 import { API_URL } from 'Global.d';
-import { ChangeEvent, useRef, useState } from 'react';
+import { ChangeEvent, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import Comment from './Comment';
+
+export const MAX_COMMENT_CHAR_LENGTH = 640;
+
+/** Why the comment can't be sent, or undefined when it can. */
+export const commentError = (text: string) => {
+  if (text.trim() === '') return 'Comment cannot be blank.';
+  if (text.length > MAX_COMMENT_CHAR_LENGTH)
+    return `Comment exceeds maximum limit of ${MAX_COMMENT_CHAR_LENGTH} characters.`;
+};
 
 type InteractiveCommentsProps = {
   memeId: number;
   ownerId: number;
   comments: CommentProps[];
+  onCountChange?: (change: number) => void;
 };
 
 export interface IUserProps {
@@ -30,14 +40,24 @@ export type CommentProps = {
   user: IUserProps;
 };
 
-const InteractiveComments = ({ memeId, ownerId, comments: c }: InteractiveCommentsProps) => {
+const InteractiveComments = ({
+  memeId,
+  ownerId,
+  comments: c,
+  onCountChange,
+}: InteractiveCommentsProps) => {
   const [comments, setComments] = useState<CommentProps[]>(c);
   const [isCommenting, setIsCommenting] = useState<boolean>();
-  const textAreaRef = useRef<HTMLTextAreaElement>(null);
-  const [comment, setComment] = useState<string>();
+  const [comment, setComment] = useState<string>('');
   const { user } = useAuth();
 
   const addComment = async (id: number) => {
+    const error = commentError(comment);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+
     setIsCommenting(true);
     await fetch(`${API_URL}/meme/comment/${id}`, {
       method: 'POST',
@@ -50,6 +70,7 @@ const InteractiveComments = ({ memeId, ownerId, comments: c }: InteractiveCommen
         if (data.createdAt) {
           setComment('');
           setComments((prev: CommentProps[]) => [data, ...prev]);
+          onCountChange?.(1);
         } else {
           toast.error('There was an error uploading your comment.');
         }
@@ -59,6 +80,7 @@ const InteractiveComments = ({ memeId, ownerId, comments: c }: InteractiveCommen
 
   const removeComment = (id: number) => {
     setComments((prev) => prev.filter((comment) => comment.id !== id));
+    onCountChange?.(-1);
   };
 
   const addCommentEventHandler = async (e: ChangeEvent<HTMLTextAreaElement>) => {
@@ -91,15 +113,15 @@ const InteractiveComments = ({ memeId, ownerId, comments: c }: InteractiveCommen
           name="comment"
           placeholder="Add comment"
           value={comment}
-          ref={textAreaRef}
           onChange={(e) => addCommentEventHandler(e)}
         />
         <div className="w-6 shrink text-sm">
           <span
-            className={`${ textAreaRef.current && textAreaRef.current.value.length > 640 &&
-              'font-bold text-error' }`}
+            className={
+              comment.length > MAX_COMMENT_CHAR_LENGTH ? 'font-bold text-error' : undefined
+            }
           >
-            {textAreaRef.current?.value.length ?? 0}
+            {comment.length}
           </span>
         </div>
         <button

@@ -1,6 +1,7 @@
 import { faFlag, faFrown } from '@fortawesome/free-regular-svg-icons';
 import { faBan, faGavel } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { useAuth } from 'contexts/AuthContext';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
 import { useEffect, useState } from 'react';
@@ -9,8 +10,9 @@ import { banUser, modUser, unbanUser, unmodUser } from '../UserAPI';
 import { UserTooltipProps as UserMenuProps } from '../UserTooltip';
 
 const useUserMenuButtons = ({ comment }: UserMenuProps) => {
-  const [isBanned, setBanned] = useState<boolean>(comment.user.role === 'BANNED' && true);
+  const [isBanned, setBanned] = useState<boolean>(comment.user.status === 'BANNED');
   const [isModded, setModded] = useState<boolean>(false);
+  const { user } = useAuth();
   const { reportingComment } = useReportCommentStore();
   const { reportingUser } = useReportUserStore();
 
@@ -126,7 +128,8 @@ const useUserMenuButtons = ({ comment }: UserMenuProps) => {
             <span className="whitespace-nowrap">Ban</span>
           </div>
         )}
-        {isModded ? (
+        {/* The API only lets admins do this */}
+        {user?.role !== 'ADMIN' ? null : isModded ? (
           <div
             className={button_bg}
             role="button"

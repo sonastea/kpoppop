@@ -15,28 +15,31 @@ const ReportMemeModal = () => {
   const [responseMsg, setResponseMsg] = useState<string>('');
   const [reported, setReported] = useState<boolean>(false);
   const [processing, setProcessing] = useState<boolean>(false);
-  const { memeId, reporting, reportingMeme } = useReportMemeStore();
+  const { memeId, reportingMeme } = useReportMemeStore();
   const reportingRef = useRef(null);
   const {
     reset,
     register,
     handleSubmit,
-    watch,
     formState: { errors },
   } = useForm<ReportMemePayload>();
-  const watchDescription = watch('description');
 
   const handleReportMeme: SubmitHandler<ReportMemePayload> = async (data) => {
+    if (memeId === null) return;
     setReported(true);
     setProcessing(true);
 
+    // The modal can be closed, or opened for another meme, while the report is being sent
+    const isStillOpen = () => useReportMemeStore.getState().memeId === memeId;
+
     await reportMeme(memeId, data.description).then((data) => {
+      if (!isStillOpen()) return;
       if (data.statusCode === 403) {
         toast.error('You must be logged in to do that!');
-        reportingMeme();
-        resetForm();
+        closeModal();
       } else {
         setTimeout(() => {
+          if (!isStillOpen()) return;
           setProcessing(false);
           setResponseMsg(data.message);
         }, 200);
@@ -44,35 +47,28 @@ const ReportMemeModal = () => {
     });
   };
 
-  const resetForm = () => {
-    if (reported || watchDescription !== '') {
-      reportingMeme();
-      setReported(false);
-      reset({ description: '' });
-    } else {
-      reportingMeme();
-    }
+  const closeModal = () => {
+    reportingMeme(null);
+    setReported(false);
+    setProcessing(false);
+    setResponseMsg('');
+    reset({ description: '' });
   };
 
   return (
     <Dialog
-      open={reporting}
-      onClose={() => reset({ description: '' })}
+      open={memeId !== null}
+      onClose={closeModal}
       className="relative z-100"
       initialFocus={reportingRef}
     >
       <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
 
-      <div
-        className="fixed inset-0 flex items-center justify-center"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) resetForm();
-        }}
-      >
+      <div className="fixed inset-0 flex items-center justify-center">
         <DialogPanel className="w-full rounded-md bg-gray-200 p-6 md:w-3/4" ref={reportingRef}>
           <button
             aria-label="Report meme"
-            onClick={() => resetForm()}
+            onClick={closeModal}
             type="button"
             className="fixed right-6 md:right-[15%]"
           >
@@ -119,7 +115,7 @@ const ReportMemeModal = () => {
                   className="mr-1 w-full rounded-md border border-once bg-white p-1 text-once
                     hover:text-thrice"
                   type="button"
-                  onClick={() => resetForm()}
+                  onClick={closeModal}
                 >
                   Cancel
                 </button>

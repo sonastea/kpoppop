@@ -32,6 +32,7 @@ type PostProps = {
 const Post = () => {
   const { memeid } = useParams();
   const [meme, setMeme] = useState<PostProps>({} as PostProps);
+  const [commentsAdded, setCommentsAdded] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -39,6 +40,7 @@ const Post = () => {
       setLoading(true);
       await fetchMeme(id).then((data: PostProps) => {
         setMeme(data);
+        setCommentsAdded(0);
       });
       setLoading(false);
     };
@@ -88,7 +90,7 @@ const Post = () => {
             memeId={parseInt(memeid!, 10)}
             memeTitle={meme.title}
             liked={meme.likes.length !== 0}
-            comments={meme._count.comments}
+            comments={meme._count.comments + commentsAdded}
             likes={meme._count.likes}
           />
         </div>
@@ -97,6 +99,7 @@ const Post = () => {
             memeId={parseInt(memeid!, 10)}
             ownerId={meme.author.id}
             comments={meme.comments}
+            onCountChange={(change) => setCommentsAdded((added) => added + change)}
           />
         </div>
       </div>
