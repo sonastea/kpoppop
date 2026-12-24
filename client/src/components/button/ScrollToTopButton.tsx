@@ -1,39 +1,39 @@
-import { faCircleArrowUp } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+import { smoothly } from 'utils/motion';
+
+const SHOW_AFTER = 56;
+
+const subscribe = (onScroll: () => void) => {
+  document.addEventListener('scroll', onScroll, { passive: true });
+  return () => document.removeEventListener('scroll', onScroll);
+};
+
+const isScrolled = () => window.scrollY >= SHOW_AFTER;
 
 const scrollToTop = () => {
   window.scrollTo({
     top: 0,
-    behavior: 'smooth',
+    behavior: smoothly(),
   });
 };
 
 const ScrollToTopButton = () => {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => {
-      setVisible(document.documentElement.scrollTop >= 56);
-    };
-    onScroll();
-    document.addEventListener('scroll', onScroll);
-    return () => document.removeEventListener('scroll', onScroll);
-  }, []);
+  const visible = useSyncExternalStore(subscribe, isScrolled);
 
   if (!visible) return null;
 
   return (
     <button
+      type="button"
       aria-label="Scroll to top"
-      className="group fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-5 rounded-full text-4xl
-        md:right-8 md:bottom-8"
+      className="fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-5 grid size-9
+        place-items-center rounded-full bg-primary text-xl text-on-primary transition-[scale]
+        duration-150 hover:bg-primary-hover motion-safe:active:scale-95 md:right-8 md:bottom-8"
       onClick={scrollToTop}
     >
-      <FontAwesomeIcon
-        icon={faCircleArrowUp}
-        className="rounded-full bg-on-primary text-primary group-hover:text-primary-hover"
-      />
+      <FontAwesomeIcon icon={faArrowUp} />
     </button>
   );
 };

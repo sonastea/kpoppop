@@ -51,10 +51,7 @@ export default {
     function ({ addUtilities }) {
       const newUtilities = {
         '.h-screen-mobile': {
-          height: 'calc(100dvh - 56px - var(--bottom-nav))',
-        },
-        '.h-screen-larger': {
-          height: 'calc(100dvh - 64px - var(--bottom-nav))',
+          height: 'calc(100dvh - var(--top-nav) - var(--bottom-nav))',
         },
       };
 

@@ -2,7 +2,7 @@ import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
 import { cardClassName, inputClassName, primaryClassName } from 'components/styles';
-import { ComponentProps, ReactNode } from 'react';
+import { ComponentProps, ReactNode, useId } from 'react';
 
 /** A page that is only a form. */
 export const FormPage = ({ children }: { children: ReactNode }) => (
@@ -14,18 +14,50 @@ export const FormPage = ({ children }: { children: ReactNode }) => (
   </>
 );
 
-type FieldProps = ComponentProps<'input'> & { label: string; error?: string };
+type FieldProps = ComponentProps<'input'> & {
+  label: string;
+  /** What to know before filling it in. */
+  hint?: string;
+  error?: string;
+};
 
-export const Field = ({ label, error, children, ...props }: FieldProps) => (
-  <div className="relative">
-    <label>
-      <span className="mb-1 block font-semibold">{label}</span>
-      <input required className={inputClassName} {...props} />
-    </label>
-    {/* On top of the end of the input */}
-    {children && <div className="absolute top-7 right-1">{children}</div>}
-    {error && <div className="mt-1 text-sm text-error">{error}</div>}
-  </div>
+export const Field = ({ label, hint, error, children, ...props }: FieldProps) => {
+  const id = useId();
+
+  return (
+    <div className="relative">
+      <label>
+        <span className="mb-1 block font-semibold">{label}</span>
+        <input
+          required
+          className={inputClassName}
+          aria-invalid={!!error}
+          aria-describedby={`${id}-hint ${id}-error`}
+          {...props}
+        />
+      </label>
+      {/* On top of the end of the input */}
+      {children && <div className="absolute top-7 right-1">{children}</div>}
+      {hint && !error && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      <p id={`${id}-error`} role="alert" className="text-sm text-error not-empty:mt-1">
+        {error}
+      </p>
+    </div>
+  );
+};
+
+/** Between two ways of doing the same. */
+export const Or = () => (
+  <p
+    className="flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line
+      after:h-px after:flex-1 after:bg-line"
+  >
+    or
+  </p>
 );
 
 export const Button = ({ className, ...props }: ComponentProps<'button'>) => (
@@ -33,7 +65,7 @@ export const Button = ({ className, ...props }: ComponentProps<'button'>) => (
 );
 
 export const Redirecting = ({ done, to = '' }: { done: string; to?: string }) => (
-  <div className="text-center">
+  <div role="status" className="text-center">
     {done}
     <br />
     <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />

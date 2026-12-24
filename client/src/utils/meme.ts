@@ -21,6 +21,27 @@ export const resized = (url: string, width: number, height?: number) => {
   return `${url.replace(STORAGE, IMAGEKIT)}?tr=w-${width}${crop}`;
 };
 
+/** Small enough to be there almost at once. */
+export const PREVIEW_WIDTH = 64;
+
+/**
+ * How wide an image or a video is compared to its height, so that it can have its space before it
+ * has downloaded. Undefined when finding out takes longer than `patience`.
+ */
+export const mediaRatio = (url: string, patience = 250) =>
+  new Promise<number | undefined>((resolve) => {
+    const preview = isVideo(url) ? videoPoster(url, PREVIEW_WIDTH) : resized(url, PREVIEW_WIDTH);
+    if (!preview) {
+      resolve(undefined);
+      return;
+    }
+    const image = new Image();
+    image.onload = () => resolve(image.naturalWidth / image.naturalHeight || undefined);
+    image.onerror = () => resolve(undefined);
+    setTimeout(() => resolve(undefined), patience);
+    image.src = preview;
+  });
+
 /** The first frame of a video, if it isn't hosted elsewhere. */
-export const videoPoster = (url: string) =>
-  url.startsWith(IMAGEKIT) ? resized(`${url}/ik-thumbnail.jpg`, 640) : undefined;
+export const videoPoster = (url: string, width = 640) =>
+  url.startsWith(IMAGEKIT) ? resized(`${url}/ik-thumbnail.jpg`, width) : undefined;

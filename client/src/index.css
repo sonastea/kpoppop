@@ -8,16 +8,21 @@
 /* Set on <html> by the script in index.html */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/* Use these instead of fixed colors, so that both themes work without `dark:` everywhere */
-/* How much of the screen the nav at the bottom of phones covers */
+/* How much of the screen the navs cover. The one at the bottom is only on phones. */
 :root {
-  --bottom-nav: 3.5rem;
+  --top-nav: calc(56px + env(safe-area-inset-top));
+  --bottom-nav: calc(3.5rem + env(safe-area-inset-bottom));
+
+  @media (width >= 40rem) {
+    --top-nav: calc(64px + env(safe-area-inset-top));
+  }
 
   @media (width >= 48rem) {
     --bottom-nav: 0px;
   }
 }
 
+/* Use these instead of fixed colors, so that both themes work without `dark:` everywhere */
 :root {
   color-scheme: light;
   --page: #f8f6f7;
@@ -32,10 +37,10 @@
   /* Pink that is dark or light enough to read */
   --accent: #c20055;
   --tint: #ffebf3;
-  /* The pink of the logo. White is hard to read on it, so keep that text bold. */
+  /* The pink of the logo. White is too hard to read on it, so its text is dark in both themes. */
   --primary: #ff5fa2;
   --primary-hover: #f5438d;
-  --on-primary: #ffffff;
+  --on-primary: #400e25;
   --error: #b11212;
 }
 
@@ -92,13 +97,21 @@
 @layer base {
   html {
     height: 100%;
-    overflow: visible !important;
-    padding-right: 0px !important;
+    /* Links and the keyboard don't scroll to what is behind the navs */
+    scroll-padding: calc(var(--top-nav) + 1rem) 0 calc(var(--bottom-nav) + 1rem);
+    /* Always the same width, so that nothing moves between short and long pages, or when a dialog
+       hides the scrollbar by setting `overflow` */
+    overflow-y: scroll;
+
+    /* As dark as the rest of the page behind the dialog, in the space of the scrollbar */
+    &[style*='hidden'] {
+      scrollbar-gutter: stable;
+      background-color: color-mix(in srgb, var(--page) 50%, black);
+    }
   }
 
-  html,
   body {
-    height: 100%;
+    min-height: 100%;
   }
 
   body {
@@ -159,6 +172,8 @@
 #root {
   display: flex;
   flex-direction: column;
+  /* Next to the notch of a phone on its side */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 .messages-scroll-bar,
@@ -189,6 +204,28 @@
 
 .Toastify__toast {
   @apply rounded-xl border border-line bg-card font-sans font-semibold text-ink;
+}
+
+/* Below the nav on phones, instead of on top of it */
+@media (width <= 480px) {
+  .Toastify__toast-container--top-right {
+    top: calc(var(--spacing) * 16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* They're removed when it ends, so there has to be one */
+  .Toastify--animate {
+    animation-duration: 1ms;
+  }
+
+  .animate-pulse {
+    animation: none;
+  }
+
+  .photocard::after {
+    display: none;
+  }
 }
 
 .Toastify__close-button {

@@ -17,6 +17,13 @@ export const send = (method: string, path: string, body?: unknown, init?: Reques
 /** Like `send`, but resolves to the parsed response. */
 export const request = async (...args: Parameters<typeof send>) => (await send(...args)).json();
 
+/** Like `request`, for endpoints that only tell with their status that something went wrong. */
+export const requestStatus = async (...args: Parameters<typeof send>) => {
+  const response = await send(...args);
+  const body = await response.json();
+  return response.ok ? body : { ...body, statusCode: response.status };
+};
+
 /** A request that can start before the page that needs it has downloaded. */
 export const prefetchable = <Arg, T>(request: (arg: Arg) => Promise<T>) => {
   let early: { arg: Arg; response: Promise<T> } | undefined;

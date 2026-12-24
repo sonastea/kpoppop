@@ -1,18 +1,31 @@
+// The transparent border is what shows the edge of a button in forced colors (high contrast)
 const buttonClassName =
-  'inline-block rounded-full px-5 py-2 text-center text-sm font-bold ' +
+  'inline-block rounded-full border border-transparent text-center font-bold ' +
   'transition-[background-color,scale] duration-150 ease-out outline-offset-2 ' +
   'focus-visible:outline-2 has-focus-visible:outline-2 motion-safe:active:scale-[0.97] ' +
-  'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100';
+  'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100';
 
-export const primaryClassName =
-  buttonClassName + ' bg-primary text-on-primary hover:bg-primary-hover';
-export const secondaryClassName = `${buttonClassName} bg-raised text-ink hover:bg-line`;
+const mediumClassName = `${buttonClassName} px-5 py-[0.4375rem] text-sm`;
+const primaryColors = 'bg-primary text-on-primary hover:bg-primary-hover';
+
+export const primaryClassName = `${mediumClassName} ${primaryColors}`;
+/** For a page that is only about this button. */
+export const largePrimaryClassName = `${buttonClassName} px-7 py-3 text-lg ${primaryColors}`;
+export const secondaryClassName = `${mediumClassName} bg-raised text-ink hover:bg-line`;
+/** For what can't be undone, or what others notice. */
+export const dangerClassName = `${mediumClassName} bg-error text-card hover:bg-error/85`;
+
+/** A round button with only an icon, which needs an `aria-label`. */
+export const iconButtonClassName =
+  'grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-150 ' +
+  'hover:bg-raised active:bg-line';
 
 export const cardClassName = 'rounded-2xl border border-line bg-card';
 
 export const inputClassName =
-  'block w-full rounded-lg border border-edge bg-card px-3 py-2 outline-hidden ' +
-  'placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-primary/30 ' +
+  'block w-full rounded-lg border border-edge bg-card px-3 py-2 -outline-offset-1 ' +
+  'outline-accent placeholder:text-muted focus:outline-2 ' +
   'disabled:cursor-not-allowed disabled:bg-raised aria-invalid:border-error';
 
 export const headingClassName = 'font-display text-2xl text-balance';

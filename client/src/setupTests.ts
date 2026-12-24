@@ -24,8 +24,22 @@ class ObserverStub {
   }
 }
 
+// jsdom doesn't download images, so say so instead of never responding
+vi.stubGlobal(
+  'Image',
+  class {
+    onerror?: () => void;
+    set src(_: string) {
+      queueMicrotask(() => this.onerror?.());
+    }
+  }
+);
+
 vi.stubGlobal('IntersectionObserver', ObserverStub);
 vi.stubGlobal('ResizeObserver', ObserverStub);
+
+// There are none to wait for
+Element.prototype.getAnimations = () => [];
 
 // Reduced motion also turns off auto-animate, which needs the Web Animations API
 window.matchMedia = (query: string) =>

@@ -1,5 +1,5 @@
 import Crowd from './Crowd';
-import { primaryClassName } from './styles';
+import { largePrimaryClassName } from './styles';
 
 const ErrorPage = () => (
   <>
@@ -10,7 +10,7 @@ const ErrorPage = () => (
         The link may be wrong, or something broke on our side.
       </p>
       {/* Loads everything again, in case that is what broke */}
-      <a href="/" className={`${primaryClassName} text-lg`}>
+      <a href="/" className={largePrimaryClassName}>
         Back to kpoppop
       </a>
     </main>
