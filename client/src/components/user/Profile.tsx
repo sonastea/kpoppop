@@ -1,11 +1,14 @@
 import { faComment, faPen, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Lightstick from 'components/Lightstick';
+import useUploadMeme from 'components/meme/hooks/useUploadMeme';
 import Notice from 'components/Notice';
+import { primaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
 import useTitle from 'hooks/useTitle';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { shortForm } from 'utils/format';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import ProfileHeader from './ProfileHeader';
@@ -132,6 +135,9 @@ const Profile = () => {
   const [loaded, setLoaded] = useState<UserProfileData>();
   const { username } = useParams();
   const { user } = useAuth();
+  const isOwn = username === user?.username;
+  const navigate = useNavigate();
+  const setShowUploadMeme = useUploadMeme((state) => state.setShowUploadMeme);
   useTitle(username);
   useMemeThumbnails();
 
@@ -156,6 +162,12 @@ const Profile = () => {
     };
   }, [username]);
 
+  const upload = () => {
+    // The form is a part of the home page
+    navigate('/');
+    setShowUploadMeme(true);
+  };
+
   // Undefined while loading. Everything above the posts keeps its size, so that nothing moves.
   const data = loading ? undefined : loaded;
   if (data?.errors?.User)
@@ -174,7 +186,7 @@ const Profile = () => {
     <div aria-busy={!data} data-can-transition={data && ''}>
       <div className="relative mx-auto w-full max-w-6xl">
         <ProfileHeader profile={data} />
-        {username === user?.username && (
+        {isOwn && (
           <a
             href="/profile/settings"
             className="absolute top-3 right-3 rounded-full bg-card px-4 py-2 text-sm font-semibold
@@ -186,7 +198,17 @@ const Profile = () => {
           </a>
         )}
         {data?._count?.memes === 0 ? (
-          <p className="px-4 py-12 text-center text-muted">{data.username} hasn’t posted yet.</p>
+          <div className="px-4 pt-4 pb-12 text-center">
+            <Lightstick className="mx-auto mb-5 h-36 rotate-6" />
+            <p className="text-muted">
+              {isOwn ? 'You haven’t' : `${data.username} hasn’t`} posted yet.
+            </p>
+            {isOwn && (
+              <button type="button" className={`${primaryClassName} mt-4`} onClick={upload}>
+                Upload a meme
+              </button>
+            )}
+          </div>
         ) : (
           <Posts posts={data?.memes ?? []} />
         )}

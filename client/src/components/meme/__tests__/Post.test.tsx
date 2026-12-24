@@ -115,4 +115,10 @@ describe('`Post` component', () => {
       screen.queryByRole('button', { name: /Hide meme|Remove meme|Report meme/ })
     ).not.toBeInTheDocument();
   });
+
+  test('Guests are asked to log in instead of writing a comment for nothing', async () => {
+    renderPost({ user: undefined });
+    expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByPlaceholderText('Add comment')).not.toBeInTheDocument();
+  });
 });

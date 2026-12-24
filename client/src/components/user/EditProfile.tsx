@@ -171,7 +171,7 @@ const EditProfile = () => {
               <fieldset className="min-w-0 space-y-5" disabled={status !== 'editing'}>
                 <TextField
                   id="displayname"
-                  label="Display Name"
+                  label="Display name"
                   hint={`Shown instead of ${data.username}`}
                   value={displayname}
                   onChange={(e) => setDisplayname(e.target.value)}
@@ -203,7 +203,7 @@ const EditProfile = () => {
           </Card>
 
           <Card
-            title="Social Links"
+            title="Social links"
             description={`Add up to ${MAX_LINKS} links to your profile. These save right away.`}
           >
             {socials.length > 0 && (

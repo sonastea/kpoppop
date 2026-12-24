@@ -61,3 +61,13 @@ describe('Render app according to authentication status', () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 });
+
+test.each([
+  ['USER', 0],
+  ['MODERATOR', 1],
+])('A %s has %i links to the moderation panel', async (role, count) => {
+  renderApp({ Context: { user: { id: 1, username: 'mockUser', role } } });
+  await userEvent.click(await screen.findByRole('button', { name: 'mockUser' }));
+  await screen.findByRole('menuitem', { name: 'Settings' });
+  expect(screen.queryAllByRole('menuitem', { name: 'Moderation' })).toHaveLength(count);
+});

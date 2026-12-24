@@ -1,6 +1,7 @@
 import {
   faAngleDown,
   faArrowRightFromBracket,
+  faGavel,
   faGears,
   faMessage,
   faUser,
@@ -12,12 +13,17 @@ import { Link, useLocation } from 'react-router';
 const itemClassName =
   'flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium data-focus:bg-raised';
 
-const NavBarLoggedIn = ({ username, logout }: { username: string; logout: () => void }) => {
+type NavBarLoggedInProps = { username: string; isModerator: boolean; logout: () => void };
+
+const NavBarLoggedIn = ({ username, isModerator, logout }: NavBarLoggedInProps) => {
   const { pathname } = useLocation();
   const links = [
     { name: 'Profile', to: `/user/${username}`, icon: faUser },
     { name: 'Messages', to: '/messages', icon: faMessage },
     { name: 'Settings', to: '/profile/settings', icon: faGears },
+    ...(isModerator
+      ? [{ name: 'Moderation', to: '/employees-only-do-not-enter', icon: faGavel }]
+      : []),
   ];
 
   return (

@@ -77,7 +77,7 @@ describe('`EditProfile` component', () => {
     expect(screen.getByTestId('gradient')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/^Preview$/);
 
-    await userEvent.type(screen.getByLabelText('Display Name'), 'Mock Name');
+    await userEvent.type(screen.getByLabelText('Display name'), 'Mock Name');
     expect(heading).toHaveTextContent(/^Mock Name$/);
     expect(screen.getByRole('status')).toHaveTextContent('Preview, not saved yet');
 
@@ -125,7 +125,7 @@ describe('`EditProfile` component', () => {
       </>
     );
 
-    const input = await screen.findByLabelText('Display Name');
+    const input = await screen.findByLabelText('Display name');
     await userEvent.type(input, 'Mock Name{Enter}');
     expect(await screen.findByText(/^Unable to save your profile/)).toBeInTheDocument();
     expect(input).toHaveValue('Mock Name');

@@ -3,6 +3,7 @@ import { inputClassName, primaryClassName } from 'components/styles';
 import UserMenu from 'components/user/UserMenu';
 import UserTooltip from 'components/user/UserTooltip';
 import { useAuth } from 'contexts/AuthContext';
+import { DAY } from 'Global.d';
 import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { shortDate } from 'utils/format';
@@ -48,6 +49,13 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
         <span className={`min-w-0 rounded-md ${nameBackground(comment.user, props.memeOwnerId)}`}>
           <UserTooltip comment={comment} />
         </span>
+        <time
+          className="-ml-1 shrink-0 text-sm font-normal text-muted"
+          dateTime={comment.createdAt}
+          title={DAY(comment.createdAt).format('MMM D, YYYY · h:mm A')}
+        >
+          {DAY(comment.createdAt).fromNow()}
+        </time>
         <span className="ml-auto">
           <UserMenu comment={comment} />
         </span>

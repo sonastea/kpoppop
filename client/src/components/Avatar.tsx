@@ -22,7 +22,8 @@ const Avatar = ({
       // An SVG, so that the letter gets as large as the photo would be
       <svg
         viewBox="0 0 100 100"
-        className={className}
+        // Photos keep their size by themselves next to a long name
+        className={`shrink-0 ${className}`}
         {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}
       >
         <text

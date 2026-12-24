@@ -196,6 +196,8 @@
 }
 
 #recaptcha {
+  /* Its frame gets a white background when it doesn't have the same scheme as what is inside */
+  color-scheme: light;
   text-align: -moz-center;
   text-align: -webkit-center;
 }

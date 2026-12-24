@@ -1,5 +1,6 @@
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { render, screen } from 'utils/test-utils';
+import useUploadMeme from 'components/meme/hooks/useUploadMeme';
+import { fireEvent, render, screen } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import Profile, { type UserProfileData } from '../Profile';
 import { fetchUser } from '../UserAPI';
@@ -99,13 +100,21 @@ describe('Render profile page according to authentication status', () => {
     ]);
   });
 
+  test('Your own empty profile leads to uploading', async () => {
+    const empty = { memes: [], _count: { memes: 0, likedMemes: 0 } };
+    vi.mocked(fetchUser).mockResolvedValue({ ...profile, ...empty });
+    renderProfile({ Context: { user: { id: 1, username: 'mockUser' } } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload a meme' }));
+    expect(useUploadMeme.getState().showUploadMeme).toBe(true);
+  });
+
   test('Say so when there are no posts', async () => {
     vi.mocked(fetchUser).mockResolvedValue({
       ...profile,
       memes: [],
       _count: { memes: 0, likedMemes: 0 },
     });
-    renderProfile();
+    renderProfile({ Context: { user: undefined } });
     expect(await screen.findByText('mockUser hasn’t posted yet.')).toBeInTheDocument();
   });
 

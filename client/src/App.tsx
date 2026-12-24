@@ -17,7 +17,7 @@ const Layout = () => {
   return (
     <>
       <ToastContainer
-        autoClose={1000}
+        autoClose={4000}
         closeOnClick
         draggable
         hideProgressBar

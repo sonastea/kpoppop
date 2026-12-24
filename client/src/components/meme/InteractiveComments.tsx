@@ -2,6 +2,7 @@ import Avatar from 'components/Avatar';
 import { inputClassName, primaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { ChangeEvent, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { request } from 'utils/api';
 import Comment from './Comment';
@@ -48,10 +49,11 @@ const InteractiveComments = ({
   comments: c,
   onCountChange,
 }: InteractiveCommentsProps) => {
+  const { pathname } = useLocation();
   const [comments, setComments] = useState<CommentProps[]>(c);
   const [isCommenting, setIsCommenting] = useState(false);
   const [comment, setComment] = useState('');
-  const { user } = useAuth();
+  const { user, session } = useAuth();
 
   const submitComment = async () => {
     const error = commentError(comment);
@@ -88,49 +90,64 @@ const InteractiveComments = ({
 
   return (
     <>
-      <form className="flex gap-3 p-4">
-        {user?.username && (
-          <Avatar
-            photo={user.photo}
-            username={user.username}
-            alt=""
-            className="h-10 w-10 shrink-0 rounded-full bg-tint object-cover"
-          />
-        )}
-        <div className="min-w-0 flex-1">
-          <textarea
-            className={`${inputClassName} min-h-11 resize-none overflow-hidden`}
-            name="comment"
-            aria-label="Add comment"
-            placeholder="Add comment"
-            rows={1}
-            value={comment}
-            onChange={handleChange}
-          />
-          <div className="mt-2 flex items-center justify-end gap-3 text-sm">
-            <span
-              className={
-                comment.length > MAX_COMMENT_CHAR_LENGTH ? 'font-bold text-error' : 'text-muted'
-              }
-            >
-              {comment.length}
-            </span>
-            <button
-              type="button"
-              className={primaryClassName}
-              onClick={submitComment}
-              disabled={isCommenting}
-            >
-              Comment
-            </button>
+      {!user?.username && session !== 'checking' ? (
+        <p className="p-4 text-muted">
+          <Link
+            className="font-semibold text-accent hover:underline"
+            to="/login"
+            state={{ returnTo: pathname }}
+          >
+            Log in
+          </Link>{' '}
+          to leave a comment.
+        </p>
+      ) : (
+        <form className="flex gap-3 p-4">
+          {user?.username && (
+            <Avatar
+              photo={user.photo}
+              username={user.username}
+              alt=""
+              className="h-10 w-10 shrink-0 rounded-full bg-tint object-cover"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <textarea
+              className={`${inputClassName} min-h-11 resize-none overflow-hidden`}
+              name="comment"
+              aria-label="Add comment"
+              placeholder="Add comment"
+              rows={1}
+              value={comment}
+              onChange={handleChange}
+            />
+            <div className="mt-2 flex items-center justify-end gap-3 text-sm">
+              <span
+                className={
+                  comment.length > MAX_COMMENT_CHAR_LENGTH
+                    ? 'font-bold text-error'
+                    : `text-muted ${comment === '' ? 'invisible' : ''}`
+                }
+              >
+                {comment.length}
+              </span>
+              <button
+                type="button"
+                className={primaryClassName}
+                onClick={submitComment}
+                disabled={isCommenting}
+              >
+                Comment
+              </button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      )}
 
       {comments?.length === 0 && (
         <p className="px-4 py-12 text-center text-muted">
           <span className="block font-display text-xl text-ink">No comments yet</span>
-          Be the first to say something.
+          {user?.username && 'Be the first to say something.'}
         </p>
       )}
       {comments?.map((comment) => (

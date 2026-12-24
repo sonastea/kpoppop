@@ -1,6 +1,6 @@
 import { faArrowUpFromBracket, faBars, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useAuth } from 'contexts/AuthContext';
+import { isModerator, useAuth } from 'contexts/AuthContext';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
@@ -15,6 +15,7 @@ const NavBarLoggedIn = lazy(() => import('./NavBarLoggedIn'));
 const HOME = { name: 'Home', to: '/' };
 const MESSAGES = { name: 'Messages', to: '/messages' };
 const CONTACT = { name: 'Contact', to: '/contact' };
+const MODERATION = { name: 'Moderation', to: '/employees-only-do-not-enter' };
 const LOGGED_OUT = [
   { name: 'Login', to: '/login' },
   { name: 'Register', to: '/register' },
@@ -51,7 +52,11 @@ const NavBar = () => {
 
   // The rest is in the bottom nav
   const mobileNavItems = username
-    ? [{ name: 'Settings', to: '/profile/settings' }, CONTACT]
+    ? [
+        { name: 'Settings', to: '/profile/settings' },
+        ...(isModerator(user) ? [MODERATION] : []),
+        CONTACT,
+      ]
     : [...LOGGED_OUT, CONTACT];
 
   useEffect(() => {
@@ -102,7 +107,11 @@ const NavBar = () => {
                   <span className="hidden items-center px-4 font-semibold md:flex">{username}</span>
                 }
               >
-                <NavBarLoggedIn username={username} logout={logout} />
+                <NavBarLoggedIn
+                  isModerator={isModerator(user)}
+                  username={username}
+                  logout={logout}
+                />
               </Suspense>
             ) : (
               <div className="hidden items-center gap-1 md:flex">{LOGGED_OUT.map(desktopLink)}</div>

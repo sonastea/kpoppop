@@ -33,7 +33,7 @@ test('Save sends the edits, unless they were cancelled', async () => {
           Context: { user: { ...user, displayname: displayname ?? undefined } },
         });
 
-        const input = await screen.findByLabelText('Display Name');
+        const input = await screen.findByLabelText('Display name');
         fireEvent.change(input, { target: { value: draft } });
         if (pickBanner) {
           const files = [new File(['x'], 'new banner.png', { type: 'image/png' })];
@@ -61,7 +61,7 @@ test('A photo that is missing or fails to load is replaced by the first letter',
       const none = { displayname: null, banner: null, socialMedias: [] };
       vi.mocked(fetchUserSettings).mockResolvedValue({ ...user, ...none, photo });
       render(<EditProfile />);
-      await screen.findByLabelText('Display Name');
+      await screen.findByLabelText('Display name');
       const avatar = () => screen.getByRole('img', { name: 'profile' });
       if (photo) {
         expect(avatar().getAttribute('src')).toContain(photo);
