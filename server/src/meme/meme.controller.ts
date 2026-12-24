@@ -4,7 +4,9 @@ import {
   Delete,
   Get,
   Header,
+  NotFoundException,
   Param,
+  ParseIntPipe,
   Post,
   Put,
   Res,
@@ -29,6 +31,7 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 import { UserProfileData } from 'src/user/user.service';
 import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
 import { FileSizeExtValidator } from './pipes/file-size-ext';
+import { linkPreview } from './link-preview';
 import { withCounts } from './with-counts';
 
 const photoBaseUrl = 'https://ik.imagekit.io/qxhlbjhesx/';
@@ -174,6 +177,19 @@ export class MemeController {
   @Header('Cache-Control', 'no-cache')
   getPopularMemes(): Promise<any> {
     return this.memeService.popular(6);
+  }
+
+  /** For other sites, see nginx/link-previews.conf */
+  @Get(':id/preview')
+  @SkipThrottle()
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  async getLinkPreview(@Param('id', ParseIntPipe) id: number): Promise<string> {
+    const meme = await this.memeService.post({
+      where: { id, active: { equals: true }, flagged: { equals: false } },
+      select: { id: true, title: true, url: true, author: { select: { username: true } } },
+    });
+    if (!meme) throw new NotFoundException('Post not found.');
+    return linkPreview(meme as any);
   }
 
   @Get(':id')

@@ -18,6 +18,38 @@ beforeEach(async () => {
   other = await app.createUser('other');
 });
 
+describe('Link previews', () => {
+  const preview = (id: number | string) => app.send('get', `/meme/${id}/preview`);
+
+  test('Have the title and picture of the post', async () => {
+    const title = '"><script>alert(1)</script> & 🍭';
+    const { id } = await app.createMeme(korra.id, { title });
+    const { status, headers, text } = await preview(id);
+
+    expect(status).toBe(200);
+    expect(headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(text).toContain('<meta property="og:image" content="https://example.com/a.png" />');
+    expect(text).toContain('content="Posted by korra"');
+    expect(text).toContain(
+      'og:title" content="&#34;&#62;&#60;script&#62;alert(1)&#60;/script&#62; &#38; 🍭"'
+    );
+    expect(text).not.toContain('<script');
+  });
+
+  test('Use the picture of the site for videos', async () => {
+    const { id } = await app.createMeme(korra.id, { url: 'https://example.com/a.mp4' });
+    expect((await preview(id)).text).toContain('content="https://kpoppop.com/images/preview.png"');
+  });
+
+  test("Don't show posts that people can't see", async () => {
+    const hidden = await app.createMeme(korra.id, { active: false });
+    const flagged = await app.createMeme(korra.id, { flagged: true });
+    for (const { id } of [hidden, flagged, { id: 404 }])
+      expect((await preview(id)).status).toBe(404);
+    expect((await preview('nope')).status).toBe(400);
+  });
+});
+
 describe('Loading posts', () => {
   const load = async (cursor: number) =>
     (await app.send('post', '/meme/posts', { body: { cursor } })).body.map(({ id }) => id);
