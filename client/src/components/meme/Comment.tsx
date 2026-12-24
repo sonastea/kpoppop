@@ -5,6 +5,7 @@ import UserTooltip from 'components/user/UserTooltip';
 import { useAuth } from 'contexts/AuthContext';
 import { useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
+import { shortDate } from 'utils/format';
 import CommentButtons from './CommentButtons';
 import { commentError, CommentProps, MAX_COMMENT_CHAR_LENGTH } from './InteractiveComments';
 import { editComment } from './MemeAPI';
@@ -35,13 +36,12 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
     }
   };
 
-  const updatedAt = new Date(comment.updatedAt);
-
   return (
     <div className="comment-container p-4">
       <div className="mb-2 flex items-center gap-3 font-bold">
         <Avatar
           photo={comment.user.photo}
+          username={comment.user.username}
           alt={`${comment.user.username} profile`}
           className="h-10 w-10 rounded-full bg-tint object-cover"
         />
@@ -55,9 +55,7 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
       <div className={`${isEditing ? 'hidden' : ''} wrap-anywhere`}>
         <p className="whitespace-pre-wrap">{comment.text}</p>
         {comment.edited && (
-          <p className="mt-1 text-xs text-muted">
-            Edited {updatedAt.toLocaleTimeString()} {updatedAt.toLocaleDateString()}
-          </p>
+          <p className="mt-1 text-xs text-muted">Edited {shortDate(comment.updatedAt)}</p>
         )}
       </div>
       <div aria-label="edit-comment-input" className={isEditing ? '' : 'hidden'}>

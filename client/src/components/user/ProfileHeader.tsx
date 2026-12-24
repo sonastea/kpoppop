@@ -73,6 +73,7 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
           <a className="block rounded-full" href={profile.photo || undefined}>
             <Avatar
               photo={profile.photo}
+              username={profile.username}
               alt="profile"
               className="aspect-square w-full rounded-full border-4 border-page bg-tint
                 object-cover"

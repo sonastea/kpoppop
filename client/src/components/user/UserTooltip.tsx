@@ -81,6 +81,7 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
                 <a href={photo}>
                   <Avatar
                     photo={photo}
+                    username={username}
                     alt={`${username} profile pic`}
                     className="h-16 w-16 rounded-full bg-tint object-cover"
                   />

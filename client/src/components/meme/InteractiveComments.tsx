@@ -89,11 +89,14 @@ const InteractiveComments = ({
   return (
     <>
       <form className="flex gap-3 p-4">
-        <Avatar
-          photo={user?.photo}
-          alt="user by comment box"
-          className="h-10 w-10 shrink-0 rounded-full bg-tint object-cover"
-        />
+        {user?.username && (
+          <Avatar
+            photo={user.photo}
+            username={user.username}
+            alt=""
+            className="h-10 w-10 shrink-0 rounded-full bg-tint object-cover"
+          />
+        )}
         <div className="min-w-0 flex-1">
           <textarea
             className={`${inputClassName} min-h-11 resize-none overflow-hidden`}
@@ -124,6 +127,12 @@ const InteractiveComments = ({
         </div>
       </form>
 
+      {comments?.length === 0 && (
+        <p className="px-4 py-12 text-center text-muted">
+          <span className="block font-display text-xl text-ink">No comments yet</span>
+          Be the first to say something.
+        </p>
+      )}
       {comments?.map((comment) => (
         <Comment
           props={comment}

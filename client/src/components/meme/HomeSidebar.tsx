@@ -39,6 +39,7 @@ const You = ({ user }: { user: User & { username: string } }) => {
         <Link className="group block w-fit max-w-full" to={`/user/${username}`}>
           <Avatar
             photo={photo}
+            username={username}
             alt=""
             className="relative -mt-8 h-16 w-16 rounded-full border-4 border-card bg-tint
               object-cover"

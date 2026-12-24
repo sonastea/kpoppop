@@ -240,6 +240,7 @@ const Inbox = () => {
             <a className="group flex items-center gap-3 border-b px-4 py-3" href={profile}>
               <Avatar
                 photo={recipient.photo}
+                username={recipient.username}
                 alt={`${recipient.username} profile`}
                 className="h-10 w-10 rounded-full bg-tint object-cover"
               />

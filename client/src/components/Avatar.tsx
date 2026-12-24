@@ -1,34 +1,56 @@
-import { SyntheticEvent } from 'react';
+import { useState } from 'react';
 import { isDataUrl, resized } from 'utils/meme';
 
-export const DEFAULT_PHOTO = '/images/default_photo_white_200x200.png';
-
-/** Swaps an image that failed to load for its default. */
-export const showDefault = (e: SyntheticEvent<HTMLImageElement>, defaultSrc: string) => {
-  // Setting it again when the default is what failed would never stop
-  if (e.currentTarget.getAttribute('src') !== defaultSrc) e.currentTarget.src = defaultSrc;
+type AvatarProps = {
+  photo?: string | null;
+  /** The first letter of this is shown when there is no photo, or when it fails to load. */
+  username: string;
+  alt: string;
+  className?: string;
 };
-
-type AvatarProps = { photo?: string | null; alt: string; className?: string };
 
 const Avatar = ({
   photo,
+  username,
   alt,
   className = 'h-12 w-12 rounded-full bg-tint object-cover',
-}: AvatarProps) => (
-  <picture>
-    {photo && !isDataUrl(photo) && (
-      <source media="(max-width: 639px)" srcSet={resized(photo, 72, 72)} />
-    )}
-    <img
-      // `loading` only works when it's set before `src`
-      loading="lazy"
-      className={className}
-      src={photo ? resized(photo, 150, 150) : DEFAULT_PHOTO}
-      alt={alt}
-      onError={(e) => showDefault(e, DEFAULT_PHOTO)}
-    />
-  </picture>
-);
+}: AvatarProps) => {
+  const [failed, setFailed] = useState<string>();
+
+  if (!photo || photo === failed) {
+    return (
+      // An SVG, so that the letter gets as large as the photo would be
+      <svg
+        viewBox="0 0 100 100"
+        className={className}
+        {...(alt ? { role: 'img', 'aria-label': alt } : { 'aria-hidden': true })}
+      >
+        <text
+          x="50"
+          y="50"
+          dy="0.35em"
+          textAnchor="middle"
+          className="fill-accent font-display text-[50px]"
+        >
+          {Array.from(username)[0]?.toUpperCase()}
+        </text>
+      </svg>
+    );
+  }
+
+  return (
+    <picture>
+      {!isDataUrl(photo) && <source media="(max-width: 639px)" srcSet={resized(photo, 72, 72)} />}
+      <img
+        // `loading` only works when it's set before `src`
+        loading="lazy"
+        className={className}
+        src={resized(photo, 150, 150)}
+        alt={alt}
+        onError={() => setFailed(photo)}
+      />
+    </picture>
+  );
+};
 
 export default Avatar;

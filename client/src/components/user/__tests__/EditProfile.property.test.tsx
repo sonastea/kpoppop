@@ -55,26 +55,20 @@ test('Save sends the edits, unless they were cancelled', async () => {
   );
 });
 
-test('A photo that fails to load is replaced by its default, once', async () => {
-  const defaultSrc = '/images/default_photo_white_200x200.png';
+test('A photo that is missing or fails to load is replaced by the first letter', async () => {
   await fc.assert(
-    fc.asyncProperty(
-      fc.option(fc.webUrl()),
-      fc.integer({ min: 1, max: 4 }),
-      async (photo, failures) => {
-        const none = { displayname: null, banner: null, socialMedias: [] };
-        vi.mocked(fetchUserSettings).mockResolvedValue({ ...user, ...none, photo });
-        render(<EditProfile />);
-        await screen.findByLabelText('Display Name');
-        const image = screen.getByRole<HTMLImageElement>('img', { name: 'profile' });
-        expect(image.getAttribute('src')).toContain(photo ?? defaultSrc);
-        const setSrc = vi.spyOn(image, 'src', 'set');
-
-        for (let i = 0; i < failures; i++) fireEvent.error(image);
-        expect(image).toHaveAttribute('src', defaultSrc);
-        expect(setSrc).toHaveBeenCalledTimes(photo ? 1 : 0);
+    fc.asyncProperty(fc.option(fc.webUrl()), async (photo) => {
+      const none = { displayname: null, banner: null, socialMedias: [] };
+      vi.mocked(fetchUserSettings).mockResolvedValue({ ...user, ...none, photo });
+      render(<EditProfile />);
+      await screen.findByLabelText('Display Name');
+      const avatar = () => screen.getByRole('img', { name: 'profile' });
+      if (photo) {
+        expect(avatar().getAttribute('src')).toContain(photo);
+        fireEvent.error(avatar());
       }
-    )
+      expect(avatar()).toHaveTextContent(user.username![0].toUpperCase());
+    })
   );
 });
 

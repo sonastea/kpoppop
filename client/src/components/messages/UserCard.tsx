@@ -2,6 +2,7 @@ import Avatar from 'components/Avatar';
 import { cardClassName } from 'components/styles';
 import { MessageProps } from 'components/user/Messages';
 import { Conversation, EventType } from 'proto/ipc/ts/messages';
+import { shortDate } from 'utils/format';
 import MessagesSocket, { sendEvent } from './socket';
 
 export interface UserCardProps extends Conversation {
@@ -40,7 +41,7 @@ const UserCard = ({
       onClick={openConversation}
     >
       <div className="shrink-0">
-        <Avatar photo={user.photo} alt="profile" />
+        <Avatar photo={user.photo} username={user.username} alt="profile" />
       </div>
       <div className="flex w-full min-w-0 flex-col">
         <div className="flex w-full gap-2 pl-3">
@@ -50,8 +51,8 @@ const UserCard = ({
               <span>{user.displayname || user.username}</span>
             </button>
           </div>
-          <small className="flex h-6 text-muted">
-            {latest && new Date(latest.createdAt).toLocaleDateString()}
+          <small className="flex h-6 shrink-0 text-muted">
+            {latest && shortDate(latest.createdAt)}
           </small>
         </div>
         <div className="flex w-full min-w-0 pl-3">

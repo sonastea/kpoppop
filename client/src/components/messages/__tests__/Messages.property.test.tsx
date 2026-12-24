@@ -1,6 +1,7 @@
 import Messages, { type MessageProps } from 'components/user/Messages';
 import * as fc from 'fast-check';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
+import { shortDate } from 'utils/format';
 import { act, fireEvent, render, screen } from 'utils/test-utils';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { UserCardProps } from '../UserCard';
@@ -89,7 +90,7 @@ test('Cards show the latest message, and only the open chat is marked as read', 
 
           if (fromSelf) unread.set(user, 0);
           else if (user !== openUser) unread.set(user, unread.get(user)! + 1);
-          const date = new Date(latest.createdAt).toLocaleDateString();
+          const date = shortDate(latest.createdAt);
           expect(card(user)).toHaveTextContent(
             `user${user}${date}${latest.content}${unread.get(user) || ''}`
           );
