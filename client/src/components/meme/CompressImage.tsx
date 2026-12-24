@@ -1,7 +1,10 @@
 import imageCompression from 'browser-image-compression';
+import libUrl from 'browser-image-compression/dist/browser-image-compression.js?url';
 import { toast } from 'react-toastify/unstyled';
 
 const options = {
+  // Its worker gets this from jsDelivr otherwise, which the Content-Security-Policy blocks
+  libURL: new URL(libUrl, window.location.origin).href,
   maxSizeMB: 2,
   useWebWorker: true,
 };

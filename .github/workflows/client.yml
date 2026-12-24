@@ -83,7 +83,8 @@ jobs:
       - name: Deploy production client to server
         uses: burnett01/rsync-deployments@v8
         with:
-          switches: -azvrP --delete --exclude models
+          # Pages are replaced at the end, once the files they load are there
+          switches: -azvrP --delete-after --delay-updates --exclude /models
           path: tmp/kpoppop-client/
           remote_path: ${{ secrets.SSH_PATH }}
           remote_host: ${{ secrets.SSH_HOST }}
