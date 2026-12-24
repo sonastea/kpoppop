@@ -1,8 +1,8 @@
 const WIDTH = 1600;
 const ROWS = [
-  { y: 105, scale: 0.6, gap: 40 },
-  { y: 140, scale: 0.8, gap: 54 },
-  { y: 185, scale: 1.1, gap: 74 },
+  { y: 105, scale: 0.6, gap: 72 },
+  { y: 140, scale: 0.8, gap: 100 },
+  { y: 185, scale: 1.1, gap: 145 },
 ];
 
 /** Always the same for a number, so that the crowd doesn't move between renders. */
