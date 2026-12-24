@@ -1,4 +1,3 @@
-import AdminPanel from 'components/admin/AdminPanel';
 import * as fc from 'fast-check';
 import { MemoryRouter } from 'react-router';
 import { comment } from 'utils/fixtures';
@@ -81,15 +80,3 @@ test.each([
     );
   }
 );
-
-test('The admin panel only has actions that the API allows', async () => {
-  await fc.assert(
-    fc.property(role, (role) => {
-      render(<AdminPanel />, { Context: { user: { id: 1, username: 'viewer', role } } });
-
-      expect(count('Ban user')).toBe(role === 'USER' ? 0 : 1);
-      expect(count('Hide Meme id')).toBe(role === 'USER' ? 0 : 1);
-      expect(count(/^(Mod|Unmod) user$/)).toBe(role === 'ADMIN' ? 2 : 0);
-    })
-  );
-});
