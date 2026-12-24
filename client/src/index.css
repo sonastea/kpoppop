@@ -1,22 +1,77 @@
 @import 'tailwindcss';
+/* Hosted with the site, because its Content-Security-Policy blocks fonts from elsewhere */
+@import '@fontsource-variable/figtree';
+@import '@fontsource/bagel-fat-one/latin.css';
 
 @config '../tailwind.config.js';
 
-/*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
+/* Set on <html> by the script in index.html */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
+/* Use these instead of fixed colors, so that both themes work without `dark:` everywhere */
+:root {
+  color-scheme: light;
+  --page: #f8f6f7;
+  --card: #ffffff;
+  /* Inputs, placeholders and whatever is hovered */
+  --raised: #f3eff1;
+  --line: #e9e3e6;
+  /* Borders that are needed to see a control */
+  --edge: #92858c;
+  --ink: #251f23;
+  --muted: #70626a;
+  /* Pink that is dark or light enough to read */
+  --accent: #c20055;
+  --tint: #ffebf3;
+  /* The pink of the logo. White is hard to read on it, so keep that text bold. */
+  --primary: #ff5fa2;
+  --primary-hover: #f5438d;
+  --on-primary: #ffffff;
+  --error: #b11212;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #111112;
+  --card: #1d1d1f;
+  --raised: #2b2b2e;
+  --line: #353538;
+  --edge: #858589;
+  --ink: #f8f7f7;
+  --muted: #b6b4b6;
+  --accent: #ff91bd;
+  --tint: #40232f;
+  --primary: #ff70ab;
+  --primary-hover: #ff91bd;
+  --on-primary: #400e25;
+  --error: #ff9494;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-tint: var(--tint);
+  --color-error: var(--error);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --font-display: 'Bagel Fat One', 'Figtree Variable', system-ui, sans-serif;
+}
+
 @layer base {
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+    border-color: var(--line);
   }
 
   button:not(:disabled),
@@ -27,7 +82,6 @@
 
 @layer base {
   html {
-    font-family: 'Montserrat', system-ui, sans-serif;
     height: 100%;
     overflow: visible !important;
     padding-right: 0px !important;
@@ -37,10 +91,29 @@
   body {
     height: 100%;
   }
+
+  body {
+    @apply bg-page text-ink;
+    caret-color: var(--accent);
+    text-underline-offset: 0.15em;
+  }
+
+  /* Its spaces are too narrow to tell words apart */
+  .font-display {
+    word-spacing: 0.12em;
+  }
+
+  :focus-visible {
+    outline-color: var(--accent);
+  }
+
+  ::selection {
+    @apply bg-primary text-on-primary;
+  }
 }
 
 /* Opening a post from its thumbnail, see useMemeThumbnails. It's turned on in index.html. */
-.post-media :is(img, video) {
+.post-media :is(img:not([aria-hidden]), video) {
   view-transition-name: meme;
 }
 
@@ -55,7 +128,7 @@
 
 /* The thumbnail and the post can have a different shape, so both fill the one in between */
 ::view-transition-image-pair(meme) {
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   overflow: clip;
 }
 
@@ -75,31 +148,6 @@
   flex-direction: column;
 }
 
-input:focus-within ~ label,
-input:not(:placeholder-shown) ~ label,
-input:valid ~ label {
-  @apply -translate-y-6 scale-75 transform;
-}
-
-input:focus-within ~ label {
-  @apply text-once;
-  background-image: linear-gradient(to bottom, #f1f5f9 50%, #fff 60%);
-}
-
-input:not(:focus-within):valid ~ label {
-  @apply scale-100 transform text-slate-700 duration-300;
-  background-image: linear-gradient(to bottom, #f1f5f9 50%, #fff 60%);
-}
-
-.label-outline input:focus-within ~ label,
-.label-outline input:not(:placeholder-shown) ~ label {
-  @apply ml-3 -translate-y-4 scale-75 transform px-1 py-0;
-}
-
-.liked {
-  color: red;
-}
-
 .messages-scroll-bar,
 .conversations-scroll-bar {
   &::-webkit-scrollbar {
@@ -111,14 +159,14 @@ input:not(:focus-within):valid ~ label {
   }
 
   &::-webkit-scrollbar-thumb {
-    background-color: #d2d7df;
+    background-color: var(--edge);
     border-radius: 20px;
     border: 8px solid transparent;
     background-clip: content-box;
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background-color: #bec3cb;
+    background-color: var(--accent);
   }
 }
 
@@ -127,21 +175,65 @@ input:not(:focus-within):valid ~ label {
 }
 
 .Toastify__toast {
-  color: #1f2937;
-  font-family: 'Montserrat', system-ui, sans-serif;
-  font-weight: bold;
+  @apply rounded-xl border border-line bg-card font-sans font-semibold text-ink;
 }
 
-.Toastify__close-button--light {
-  color: #1f2937;
-  opacity: 0.75;
-}
-
-.Toastify__toast-theme--light {
-  border: 1px solid #d1d5db;
+.Toastify__close-button {
+  @apply text-ink opacity-75;
 }
 
 #recaptcha {
   text-align: -moz-center;
   text-align: -webkit-center;
+}
+
+/* A photocard that catches the light. Follows the hover of its link. */
+.photocard {
+  transition:
+    rotate 200ms ease-out,
+    scale 200ms ease-out;
+}
+
+.photocard::after {
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(255 95 162 / 0.55) 42%,
+    rgb(252 200 155 / 0.6) 50%,
+    rgb(150 225 255 / 0.5) 58%,
+    transparent 70%
+  );
+  background-position: 100% 0;
+  background-size: 300% 100%;
+  content: '';
+  inset: 0;
+  mix-blend-mode: hard-light;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transition:
+    background-position 600ms ease-out,
+    opacity 200ms ease-out;
+}
+
+:is(a:hover, a:focus-visible) > .photocard::after {
+  background-position: 0 0;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(a:hover, a:focus-visible) > .photocard {
+    rotate: -2deg;
+    scale: 1.04;
+  }
+
+  .just-liked {
+    animation: like 300ms ease-out;
+  }
+}
+
+@keyframes like {
+  40% {
+    scale: 1.35;
+  }
 }

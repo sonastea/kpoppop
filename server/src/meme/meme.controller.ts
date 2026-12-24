@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Post,
   Put,
@@ -141,7 +142,7 @@ export class MemeController {
       },
       select: {
         author: {
-          select: { username: true },
+          select: { username: true, photo: true },
         },
         active: true,
         authorId: true,
@@ -166,6 +167,15 @@ export class MemeController {
     return await withCounts(this.prisma, memes);
   }
 
+  // Has to come before `:id`
+  @Get('popular')
+  @SkipThrottle()
+  // Revalidate before reusing thumbnails: a post may have just been hidden.
+  @Header('Cache-Control', 'no-cache')
+  getPopularMemes(): Promise<any> {
+    return this.memeService.popular(6);
+  }
+
   @Get(':id')
   @SkipThrottle()
   async getMeme(
@@ -180,7 +190,7 @@ export class MemeController {
       },
       select: {
         author: {
-          select: { id: true, username: true },
+          select: { id: true, username: true, photo: true },
         },
         id: true,
         title: true,

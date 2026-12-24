@@ -1,4 +1,5 @@
 import { hideMeme, showMeme } from 'components/meme/MemeAPI';
+import { inputClassName, primaryClassName } from 'components/styles';
 import { banUser, modUser, unmodUser } from 'components/user/UserAPI';
 import { isModerator, useAuth } from 'contexts/AuthContext';
 import { useState } from 'react';
@@ -16,14 +17,15 @@ const Action = ({ label, button, send, fields }: ActionProps) => {
   const [value, setValue] = useState<string>();
 
   return (
-    <div>
-      <span>{label}</span>{' '}
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="w-48 font-semibold">{label}</span>
       <input
         onChange={(e) => setValue(e.target.value)}
-        className="rounded-md border border-black px-1"
-      />{' '}
+        aria-label={label}
+        className={`${inputClassName} max-w-xs`}
+      />
       <button
-        className="rounded-md border-2 border-black/50 bg-once-500 px-1"
+        className={primaryClassName}
         onClick={async () => toast.info(JSON.stringify(await send(value), fields, 2))}
       >
         {button}
@@ -39,7 +41,7 @@ const AdminPanel = () => {
   if (!isModerator(user)) return null;
 
   return (
-    <div className="flex flex-col space-y-2 p-2">
+    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       {/* The API only lets admins do this */}
       {user?.role === 'ADMIN' && (
         <>

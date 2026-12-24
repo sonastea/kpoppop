@@ -5,10 +5,27 @@
     <meta name="description" content="Post and comment about kpop related memes and such." />
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#F45990" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="Home / kpoppop" content="kpoppop" />
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
+    <!-- Runs before anything shows, so that a dark page never flashes white. See useTheme. -->
+    <script>
+      (() => {
+        const prefersDark = matchMedia('(prefers-color-scheme: dark)');
+        const apply = () => {
+          const theme = localStorage.getItem('theme') ?? (prefersDark.matches ? 'dark' : 'light');
+          document.documentElement.dataset.theme = theme;
+          document.querySelector('meta[name="theme-color"]').content =
+            theme === 'dark' ? '#1d1d1f' : '#ffffff';
+        };
+        apply();
+        prefersDark.addEventListener('change', apply);
+        // Other tabs, and pages that were prerendered or left before the theme changed
+        document.addEventListener('prerenderingchange', apply);
+        for (const event of ['themechange', 'storage', 'pageshow']) addEventListener(event, apply);
+      })();
+    </script>
     <!-- Animates opening another page. Not in index.css, because that can load too late for it. -->
     <style>
       @media (prefers-reduced-motion: no-preference) {

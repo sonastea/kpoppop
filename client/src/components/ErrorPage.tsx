@@ -1,28 +1,20 @@
-import { Link } from 'react-router';
+import Crowd from './Crowd';
+import { primaryClassName } from './styles';
 
-const ErrorPage: React.FC = () => {
-  return (
-    <div
-      className="flex h-screen-mobile w-full items-center justify-center bg-gray-200/60
-        sm:h-screen-larger"
-    >
-      <span
-        className="absolute mx-auto box-content flex w-fit border bg-linear-to-r from-once-600
-          to-ponce-600 bg-clip-text py-2 text-center text-6xl font-extrabold text-transparent
-          blur-xl select-none"
-      >
+const ErrorPage = () => (
+  <>
+    <Crowd />
+    <div className="relative mx-auto max-w-2xl px-4 pt-[20vh] text-center">
+      <h1 className="font-display text-4xl text-balance md:text-6xl">This page won’t open</h1>
+      <p className="mt-4 mb-8 text-lg text-muted">
+        The link may be wrong, or something broke on our side.
+      </p>
+      {/* Loads everything again, in case that is what broke */}
+      <a href="/" className={`${primaryClassName} text-lg`}>
         Back to kpoppop
-      </span>
-      <Link
-        to="/"
-        className="relative top-0 flex h-auto w-fit items-center justify-center bg-linear-to-r
-          from-once-600 to-ponce-600 bg-clip-text py-2 text-center text-6xl font-extrabold
-          text-transparent select-auto hover:text-thrice"
-      >
-        Back to kpoppop
-      </Link>
+      </a>
     </div>
-  );
-};
+  </>
+);
 
 export default ErrorPage;

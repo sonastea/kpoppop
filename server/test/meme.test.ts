@@ -59,6 +59,32 @@ describe('Loading posts', () => {
   });
 });
 
+describe('Popular posts', () => {
+  test('Go from most to least liked, without hidden and flagged posts', async () => {
+    const [one, two, none] = [
+      await app.createMeme(korra.id),
+      await app.createMeme(korra.id),
+      await app.createMeme(korra.id),
+    ];
+    const hidden = await app.createMeme(korra.id, { active: false });
+    const flagged = await app.createMeme(korra.id, { flagged: true });
+    const like = (memeId: number, user: User) => ({ memeId, userId: user.id });
+    await app.prisma.userMemeLike.createMany({
+      data: [
+        like(one.id, korra),
+        ...[two, hidden, flagged].flatMap(({ id }) => [like(id, korra), like(id, other)]),
+      ],
+    });
+
+    const { body } = await app.send('get', '/meme/popular');
+    expect(body.map(({ id, likes }) => [id, likes])).toEqual([
+      [two.id, 2],
+      [one.id, 1],
+    ]);
+    expect(body.map(({ id }) => id)).not.toContain(none.id);
+  });
+});
+
 describe('Likes', () => {
   test('Can be added once and removed', async () => {
     const { id } = await app.createMeme(korra.id);
@@ -186,11 +212,21 @@ test.each([
   expect((await app.send(method, `/meme/${path}`, { body: {} })).status).toBe(403);
 });
 
-test('Only moderators can hide and show posts', async () => {
-  const mod = await app.createUser('mod', { role: 'MODERATOR' });
+test.each(['ADMIN', 'MODERATOR'] as const)('%s can hide and restore posts', async (role) => {
+  const mod = await app.createUser('mod', { role });
   const { id } = await app.createMeme(korra.id);
-  const hide = (as: User) => app.send('put', '/meme/hide_meme', { as, body: { memeId: `${id}` } });
+  const body = { memeId: String(id) };
+  const hide = (as: User) => app.send('put', '/meme/hide_meme', { as, body });
+  const show = (as: User) => app.send('put', '/meme/show_meme', { as, body });
+  await app.send('put', `/meme/like/${id}`, { as: other });
 
   expect((await hide(other)).status).toBe(403);
   expect((await hide(mod)).body).toMatchObject({ id, active: false, flagged: true });
+  expect((await app.send('get', `/meme/${id}`)).body).toEqual({});
+  expect((await app.send('get', '/meme/popular')).body).toEqual([]);
+
+  expect((await show(other)).status).toBe(403);
+  expect((await show(mod)).body).toMatchObject({ id, active: true, flagged: false });
+  expect((await app.send('get', `/meme/${id}`)).body).toMatchObject({ id });
+  expect((await app.send('get', '/meme/popular')).body).toMatchObject([{ id, likes: 1 }]);
 });

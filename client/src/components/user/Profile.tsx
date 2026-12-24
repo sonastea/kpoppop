@@ -38,7 +38,7 @@ const THUMBNAIL_SIZES =
 
 /** Takes up a square until it has loaded, which is when its real size is known. */
 const Thumbnail = ({ url }: { url: string }) => {
-  const className = 'aspect-[auto_1/1] h-auto w-full rounded-lg bg-gray-100';
+  const className = 'aspect-[auto_1/1] h-auto w-full rounded-xl bg-raised';
 
   if (isVideo(url)) {
     return (
@@ -95,7 +95,7 @@ const Posts = ({ posts }: { posts: Post[] }) => {
   const columns = useSyncExternalStore(onScreenChange, () => (wideScreen.matches ? 4 : 3));
 
   return (
-    <div className="flex w-full gap-3 p-3 text-center text-xs font-semibold md:text-lg">
+    <div className="flex w-full gap-3 p-3 text-center text-xs font-semibold md:text-base">
       {Array.from({ length: columns }, (_, column) => (
         <div key={column} className="flex min-w-0 flex-1 flex-col gap-6">
           {posts
@@ -108,11 +108,11 @@ const Posts = ({ posts }: { posts: Post[] }) => {
                 href={memePath(id, title)}
                 aria-description={_count && `${_count.likes} likes, ${_count.comments} comments`}
               >
-                <div className="relative overflow-hidden rounded-lg">
+                <div className="relative overflow-hidden rounded-xl">
                   <Thumbnail url={url} />
                   {_count && <Counts {..._count} />}
                 </div>
-                {title}
+                <span className="mt-2 block">{title}</span>
               </a>
             ))}
         </div>
@@ -160,10 +160,9 @@ const Profile = () => {
         {username === user?.username && (
           <a
             href="/profile/settings"
-            className="absolute top-3 right-3 rounded-full bg-white px-4 py-2 text-sm font-semibold
-              text-slate-700 shadow-sm outline-offset-2 outline-once-600 transition-[color,scale]
-              duration-150 ease-out hover:text-once-700 focus-visible:outline-2
-              motion-safe:active:scale-[0.97]"
+            className="absolute top-3 right-3 rounded-full bg-card px-4 py-2 text-sm font-semibold
+              outline-offset-2 transition-[color,scale] duration-150 ease-out hover:text-accent
+              focus-visible:outline-2 motion-safe:active:scale-[0.97]"
           >
             <FontAwesomeIcon icon={faPen} className="mr-2" />
             Edit profile

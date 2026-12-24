@@ -1,9 +1,11 @@
 import { SITE_KEY } from 'Global.d';
+import { headingClassName } from 'components/styles';
+import { useIsDark } from 'hooks/useTheme';
 import { useState } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { anonymous, send } from 'utils/api';
-import { Button, Field, Redirecting } from './FormParts';
+import { Button, Field, FormPage, Redirecting } from './FormParts';
 
 type FormData = {
   username: string;
@@ -18,6 +20,7 @@ declare const grecaptcha: ReCAPTCHA;
 const Register = () => {
   const [accountCreated, setAccountCreated] = useState(false);
   const [recaptcha, setRecaptcha] = useState<string | null>(null);
+  const isDark = useIsDark();
   const {
     formState: { errors, isSubmitting },
     register,
@@ -52,67 +55,65 @@ const Register = () => {
   };
 
   return (
-    <div className="mt-20 flex justify-center">
-      <div
-        className="m-1 w-[35rem] max-w-[calc(-1.5em+100vw)] rounded-md border border-gray-300
-          bg-slate-100 p-8 shadow-md sm:m-0"
-      >
-        <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
-          <h3 className="py-3 text-center font-semibold">Join kpoppop</h3>
-          <Field
-            label="Username"
-            type="text"
-            autoComplete="username"
-            {...register('username', { required: true })}
-          />
-          <Field
-            label="Email"
-            type="email"
-            autoComplete="email"
-            // The API reports both a taken username and a taken email this way
-            error={errors.username?.message}
-            {...register('email', { required: true })}
-          />
-          <Field
-            label="Password"
-            type="password"
-            autoComplete="new-password"
-            error={errors.password?.message}
-            {...register('password', {
-              required: true,
-              minLength: { value: 8, message: 'Password must have at least 8 characters.' },
-            })}
-          />
-          <Field
-            label="Confirm password"
-            type="password"
-            autoComplete="new-password"
-            error={errors.password2?.message}
-            {...register('password2', {
-              required: true,
-              validate: (value) => value === getValues('password') || 'Passwords do not match',
-            })}
-          />
+    <FormPage>
+      <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
+        <h1 className={`${headingClassName} text-center`}>Join kpoppop</h1>
+        <Field
+          label="Username"
+          type="text"
+          autoComplete="username"
+          {...register('username', { required: true })}
+        />
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          // The API reports both a taken username and a taken email this way
+          error={errors.username?.message}
+          {...register('email', { required: true })}
+        />
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          error={errors.password?.message}
+          {...register('password', {
+            required: true,
+            minLength: { value: 8, message: 'Password must have at least 8 characters.' },
+          })}
+        />
+        <Field
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          error={errors.password2?.message}
+          {...register('password2', {
+            required: true,
+            validate: (value) => value === getValues('password') || 'Passwords do not match',
+          })}
+        />
 
-          <ReCAPTCHA
-            className="overflow-auto pt-3"
-            id="recaptcha"
-            sitekey={SITE_KEY}
-            onChange={onVerify}
-          />
-          {errors.recaptcha?.message && (
-            <span className="text-error">{errors.recaptcha.message}</span>
-          )}
+        <ReCAPTCHA
+          className="overflow-auto pt-3"
+          id="recaptcha"
+          theme={isDark ? 'dark' : 'light'}
+          // It only reads the theme once
+          key={`${isDark}`}
+          sitekey={SITE_KEY}
+          onChange={onVerify}
+        />
+        {errors.recaptcha?.message && (
+          <span className="text-error">{errors.recaptcha.message}</span>
+        )}
 
-          <div className="py-3">
-            <Button type="submit" disabled={isSubmitting || !recaptcha}>
-              Sign Up
-            </Button>
-          </div>
-          {accountCreated && <Redirecting done="Account created successfully." to=" to login" />}
-        </form>
-      </div>
-    </div>
+        <div className="pt-2">
+          <Button type="submit" disabled={isSubmitting || !recaptcha}>
+            Register
+          </Button>
+        </div>
+        {accountCreated && <Redirecting done="Account created successfully." to=" to login" />}
+      </form>
+    </FormPage>
   );
 };
 

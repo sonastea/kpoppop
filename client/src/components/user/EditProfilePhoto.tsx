@@ -1,9 +1,14 @@
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
+import {
+  cardClassName,
+  headingClassName,
+  primaryClassName,
+  secondaryClassName,
+} from 'components/styles';
 import useDataUrl from 'hooks/useDataUrl';
 import { useState } from 'react';
 import Cropper, { Area, Point } from 'react-easy-crop';
 import { toast } from 'react-toastify/unstyled';
-import { primaryClassName, secondaryClassName } from './EditProfileParts';
 import { cropImage } from './Crop';
 
 type EditProfilePhotoProps = {
@@ -29,12 +34,12 @@ const EditProfilePhoto = ({ file, onCancel, onApply }: EditProfilePhotoProps) =>
 
   return (
     <Dialog open onClose={onCancel} className="relative z-100">
-      <div className="fixed inset-0 bg-black/40" aria-hidden="true" />
+      <div className="fixed inset-0 bg-black/50" aria-hidden="true" />
 
       <div className="fixed inset-0 grid place-items-center overflow-y-auto p-4">
-        <DialogPanel className="w-full max-w-sm space-y-4 rounded-xl bg-white p-4 shadow-lg sm:p-6">
-          <DialogTitle className="text-lg font-bold">Position your photo</DialogTitle>
-          <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-gray-200">
+        <DialogPanel className={`${cardClassName} w-full max-w-sm space-y-4 p-4 sm:p-6`}>
+          <DialogTitle className={headingClassName}>Position your photo</DialogTitle>
+          <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-raised">
             {url && (
               <Cropper
                 image={url}

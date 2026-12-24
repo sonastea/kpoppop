@@ -1,19 +1,25 @@
+import { cardClassName } from 'components/styles';
+
 const MemeSkeleton = () => (
-  <li className="my-2 w-full max-w-5xl animate-pulse bg-white shadow-xs sm:max-w-2xl sm:rounded-md">
-    <div className="mx-4 mt-4 mb-2 flex flex-wrap overflow-auto leading-normal md:text-xl">
-      <div className="w-1/3 rounded-full bg-gray-200" />
-      <div className="ml-2 w-1/6 rounded-full bg-gray-200" />
-      <div className="ml-auto">&nbsp;</div>
+  <li
+    className={`${cardClassName} w-full animate-pulse py-4 max-sm:rounded-none max-sm:border-x-0`}
+  >
+    <div className="flex h-10 items-center gap-2 px-4">
+      <div className="size-9 rounded-full bg-raised" />
+      <div className="h-4 w-1/4 rounded-full bg-raised" />
+      <div className="h-4 w-1/6 rounded-full bg-raised" />
     </div>
-    <div className="mx-4 my-2 rounded-full bg-gray-200 text-sm md:text-lg">&nbsp;</div>
-    <div className="mt-2 h-64 rounded bg-gray-200 md:h-96" />
-    <div className="flex flex-wrap justify-center gap-x-4 py-2 md:py-4">
-      <div className="h-4 w-4 rounded-full bg-gray-200 md:h-6 md:w-6" />
-      <div className="h-4 w-4 rounded-full bg-gray-200 md:h-6 md:w-6" />
+    <div className="mx-4 mt-2 mb-3 h-6 w-1/2 rounded-full bg-raised" />
+    <div className="sm:px-4">
+      <div className="h-80 bg-raised sm:h-120 sm:rounded-xl" />
+    </div>
+    <div className="flex gap-2 px-4 pt-3">
+      <div className="h-9 w-16 rounded-full bg-raised" />
+      <div className="h-9 w-16 rounded-full bg-raised" />
     </div>
   </li>
 );
 
-const MemesSkeletonLoader = () => Array.from({ length: 9 }, (_, i) => <MemeSkeleton key={i} />);
+const MemesSkeletonLoader = () => Array.from({ length: 4 }, (_, i) => <MemeSkeleton key={i} />);
 
 export default MemesSkeletonLoader;

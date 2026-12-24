@@ -1,4 +1,5 @@
 import Avatar from 'components/Avatar';
+import { inputClassName, primaryClassName } from 'components/styles';
 import UserMenu from 'components/user/UserMenu';
 import UserTooltip from 'components/user/UserTooltip';
 import { useAuth } from 'contexts/AuthContext';
@@ -9,9 +10,9 @@ import { commentError, CommentProps, MAX_COMMENT_CHAR_LENGTH } from './Interacti
 import { editComment } from './MemeAPI';
 
 const nameBackground = ({ id, role }: CommentProps['user'], memeOwnerId: number) => {
-  if (role === 'ADMIN') return 'bg-once-500';
-  if (id === memeOwnerId) return 'bg-once-900 text-white';
-  return role === 'MODERATOR' ? 'bg-blue-400' : '';
+  if (role === 'ADMIN') return 'bg-primary px-1.5 text-on-primary';
+  if (id === memeOwnerId) return 'bg-tint px-1.5 text-accent';
+  return role === 'MODERATOR' ? 'bg-sky-300 px-1.5 text-sky-950' : '';
 };
 
 const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: () => void }) => {
@@ -37,53 +38,46 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
   const updatedAt = new Date(comment.updatedAt);
 
   return (
-    <div className="comment-container p-2">
-      <div className="mb-1 flex flex-wrap gap-x-2 font-bold">
-        <Avatar photo={comment.user.photo} alt={`${comment.user.username} profile`} />
-        <span
-          className={`ml-2 self-center rounded-md ${nameBackground( comment.user, props.memeOwnerId
-            )}`}
-        >
+    <div className="comment-container p-4">
+      <div className="mb-2 flex items-center gap-3 font-bold">
+        <Avatar
+          photo={comment.user.photo}
+          alt={`${comment.user.username} profile`}
+          className="h-10 w-10 rounded-full bg-tint object-cover"
+        />
+        <span className={`min-w-0 rounded-md ${nameBackground(comment.user, props.memeOwnerId)}`}>
           <UserTooltip comment={comment} />
         </span>
         <span className="ml-auto">
           <UserMenu comment={comment} />
         </span>
       </div>
-      <div className={`${isEditing ? 'hidden' : ''} text-sm break-words text-slate-800 sm:text-lg`}>
+      <div className={`${isEditing ? 'hidden' : ''} wrap-anywhere`}>
         <p className="whitespace-pre-wrap">{comment.text}</p>
         {comment.edited && (
-          <p className="text-right text-xs text-gray-400/90">
+          <p className="mt-1 text-xs text-muted">
             Edited {updatedAt.toLocaleTimeString()} {updatedAt.toLocaleDateString()}
           </p>
         )}
       </div>
-      <div
-        aria-label="edit-comment-input"
-        className={`${isEditing ? '' : 'hidden'} h-60 rounded-md bg-gray-200/60 text-xs break-words
-          text-slate-800 sm:text-lg`}
-      >
-        <div className="flex h-full rounded-md text-center">
-          <textarea
-            className="h-full w-full resize-none rounded-md border bg-gray-200/60 p-2
-              focus:border-once focus:outline-hidden"
-            value={newComment}
-            onChange={(e) => setNewComment(e.target.value)}
-          />
-          <div className="flex flex-col place-content-between">
-            <p
-              className={`${newComment.length > MAX_COMMENT_CHAR_LENGTH ? 'text-red-500' : ''} m-1`}
-            >
-              {newComment.length}
-            </p>
-            <button
-              type="button"
-              className="m-1 h-min self-end rounded-md bg-once p-1"
-              onClick={handleEditComment}
-            >
-              Save
-            </button>
-          </div>
+      <div aria-label="edit-comment-input" className={isEditing ? '' : 'hidden'}>
+        <textarea
+          className={`${inputClassName} h-40 resize-none`}
+          aria-label="Your comment"
+          value={newComment}
+          onChange={(e) => setNewComment(e.target.value)}
+        />
+        <div className="mt-2 flex items-center justify-end gap-3 text-sm">
+          <p
+            className={
+              newComment.length > MAX_COMMENT_CHAR_LENGTH ? 'font-bold text-error' : 'text-muted'
+            }
+          >
+            {newComment.length}
+          </p>
+          <button type="button" className={primaryClassName} onClick={handleEditComment}>
+            Save
+          </button>
         </div>
       </div>
       <CommentButtons

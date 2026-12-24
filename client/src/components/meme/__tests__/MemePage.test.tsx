@@ -69,9 +69,10 @@ describe('MemePage `Memes` component', () => {
 
     const menus = await screen.findAllByRole('button', { name: 'Meme menu' });
     await userEvent.click(menus[0]);
-    await userEvent.click(screen.getByRole('button', { name: 'remove-meme' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove meme' }));
     expect(removeMeme).not.toHaveBeenCalled();
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove meme' }));
 
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: memes[0].title })).not.toBeInTheDocument()

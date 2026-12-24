@@ -1,32 +1,22 @@
 import { faEnvelope } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Crowd from './Crowd';
+import { primaryClassName } from './styles';
 
-const ContactUs = () => {
-  return (
-    <div
-      className="grid grid-rows-2 overflow-hidden shadow-md md:flex md:h-[calc(100vh-80px)]
-        md:w-full md:items-center"
-    >
-      <div className="py-2 text-thrice md:mx-12 md:shrink-0 md:bg-white">
-        <h2 className="text-center text-2xl md:text-7xl md:text-once-400">Contact us</h2>
-      </div>
-      <div
-        className="font-semi-bold h-full w-full items-center md:flex md:bg-linear-to-r
-          md:from-once-400 md:to-ponce-400 md:text-2xl md:font-semibold md:text-gray-800"
-      >
-        <div className="py-2 text-center md:flex-1">
-          <a
-            className="whitespace-pre underline md:px-2 md:align-baseline md:no-underline
-              md:hover:text-thrice"
-            href="mailto: help@kpoppop.com"
-          >
-            <FontAwesomeIcon className="px-2 md:align-middle" icon={faEnvelope} />
-            help@kpoppop.com
-          </a>
-        </div>
-      </div>
+const ContactUs = () => (
+  <>
+    <Crowd />
+    <div className="relative mx-auto max-w-2xl px-4 pt-[14vh] text-center">
+      <h1 className="font-display text-5xl text-balance md:text-7xl">Contact us</h1>
+      <p className="mx-auto mt-4 mb-8 max-w-md text-lg text-muted">
+        Found a bug, lost your account or have an idea? Send us an email.
+      </p>
+      <a className={`${primaryClassName} text-lg`} href="mailto:help@kpoppop.com">
+        <FontAwesomeIcon className="mr-2" icon={faEnvelope} />
+        help@kpoppop.com
+      </a>
     </div>
-  );
-};
+  </>
+);
 
 export default ContactUs;

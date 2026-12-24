@@ -15,14 +15,14 @@ type CommentButtonProps = {
 
 const CommentButton = ({ label, icon, highlighted, onClick, children }: CommentButtonProps) => (
   <div
-    className={`${highlighted ? 'text-red-500' : ''} mx-2 flex space-x-1 hover:text-red-500
-      focus-visible:outline-offset-2`}
+    className={`${highlighted ? 'text-error' : 'text-muted'} flex gap-1.5 text-sm font-medium
+      hover:text-error focus-visible:outline-offset-2`}
     role="button"
     aria-label={label}
     onClick={onClick}
     tabIndex={0}
   >
-    <FontAwesomeIcon className="my-auto text-sm" icon={icon} />
+    <FontAwesomeIcon className="my-auto" icon={icon} />
     <div className="my-auto whitespace-nowrap">{children}</div>
   </div>
 );
@@ -53,7 +53,7 @@ const CommentButtons = (props: CommentButtonsProps) => {
   if (!isAuthor && !isModerator(user)) return null;
 
   return (
-    <div className="flex flex-wrap justify-center overflow-auto p-1">
+    <div className="mt-2 flex flex-wrap gap-4">
       {isAuthor ? (
         <>
           <CommentButton label="delete-comment" icon={faTrashCan} onClick={handleDelete}>

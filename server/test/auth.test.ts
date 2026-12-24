@@ -106,7 +106,7 @@ describe('Being banned', () => {
       const post = () => app.send('get', '/user/profile/settings', { as });
       expect(await post()).toMatchObject({ status: 403, body: { message: banned } });
       const { body } = await app.send('get', '/auth/session', { as });
-      expect(body).toEqual({ message: 'Invalid session.' });
+      expect(body).toEqual({ message: 'Invalid session.', status: 'BANNED' });
       const moderate = { as, body: { username: 'korra' } };
       expect((await app.send('put', '/user/unban_user', moderate)).status).toBe(403);
 

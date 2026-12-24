@@ -4,7 +4,15 @@ import * as fc from 'fast-check';
 import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 
-const CurrentUser = () => <p data-testid="user">{useAuth().user?.username ?? 'logged out'}</p>;
+const CurrentUser = () => {
+  const { user, session } = useAuth();
+  return (
+    <>
+      <p data-testid="user">{user?.username ?? 'logged out'}</p>
+      <p data-testid="session">{session}</p>
+    </>
+  );
+};
 
 const username = fc.stringMatching(/^[a-z0-9]{3,12}$/);
 const user = fc.oneof(
@@ -12,7 +20,10 @@ const user = fc.oneof(
   fc.record({ discordId: fc.stringMatching(/^[1-9][0-9]{16}$/), username })
 );
 // AuthenticatedFilter replies with a 200 and this body when there is no session
-const noSession = fc.constant({ message: 'Invalid session.' });
+const noSession = fc.constantFrom(
+  { message: 'Invalid session.' },
+  { message: 'Invalid session.', status: 'BANNED' }
+);
 
 test('You are logged in exactly when the API says so, whoever was remembered', async () => {
   await fc.assert(
@@ -30,12 +41,16 @@ test('You are logged in exactly when the API says so, whoever was remembered', a
             <CurrentUser />
           </AuthProvider>
         );
+        expect(screen.getByTestId('session')).toHaveTextContent('checking');
         await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
 
         const loggedIn = 'username' in session;
         const stored = JSON.parse(sessionStorage.getItem('current-user')!);
         expect(screen.getByTestId('user')).toHaveTextContent(
           loggedIn ? session.username : 'logged out'
+        );
+        expect(screen.getByTestId('session')).toHaveTextContent(
+          'status' in session ? 'banned' : 'checked'
         );
         expect(stored).toEqual(loggedIn ? session : null);
         if (!loggedIn) expect(localStorage.getItem('userID')).toBeNull();

@@ -30,7 +30,7 @@ export interface UserTooltipProps {
 const TooltipItem = ({ label, icon, onClick, children }: MenuItemProps) => (
   <div className="mx-2 flex flex-wrap space-x-1" role="button" aria-label={label} onClick={onClick}>
     <span>{icon}</span>
-    <span className="whitespace-nowrap text-black hover:text-red-500">{children}</span>
+    <span className="whitespace-nowrap hover:text-error">{children}</span>
   </div>
 );
 
@@ -60,8 +60,7 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
   return (
     <div>
       <button
-        className={`px-1 hover:cursor-pointer hover:underline hover:decoration-black
-          hover:decoration-solid
+        className={`max-w-full truncate hover:underline
           ${moderation.status === 'BANNED' ? 'line-through decoration-ponce-500' : ''}`}
         onClick={() => navigate(`/user/${username}`)}
         ref={refs.setReference}
@@ -74,29 +73,29 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
           <div
             ref={refs.setFloating}
             style={floatingStyles}
-            className="w-fit rounded-md border border-slate-300 bg-gray-200 shadow-md"
+            className="w-fit rounded-xl border bg-card font-normal shadow-lg shadow-black/15"
             {...getFloatingProps()}
           >
-            <div className="w-[75vw] divide-y divide-slate-300 md:w-[35vw]">
-              <div className="flex flex-wrap gap-2 p-2">
+            <div className="w-[75vw] max-w-sm divide-y">
+              <div className="flex flex-wrap gap-2 p-3">
                 <a href={photo}>
                   <Avatar
                     photo={photo}
                     alt={`${username} profile pic`}
-                    className="h-16 w-16 rounded-full"
+                    className="h-16 w-16 rounded-full bg-tint object-cover"
                   />
                 </a>
                 <div className="grid grow content-between">
                   <Badges user={{ ...comment.user, status: moderation.status }} />
                   <div className="flex flex-wrap justify-between text-xs">
-                    <a className="text-once-900 hover:underline" href={`/user/${username}`}>
+                    <a className="text-accent hover:underline" href={`/user/${username}`}>
                       {username}
                     </a>
-                    <span className="text-black">{new Date(createdAt).toLocaleDateString()}</span>
+                    <span className="text-muted">{new Date(createdAt).toLocaleDateString()}</span>
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap justify-evenly p-1">
+              <div className="flex flex-wrap justify-evenly p-2 text-sm">
                 <TooltipItem
                   label="report-user"
                   icon={<FontAwesomeIcon className="text-red-500" icon={faFlag} />}
@@ -108,8 +107,8 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
               </div>
             </div>
             <FloatingArrow
-              className="fill-gray-200 [&>path:first-of-type]:stroke-slate-300
-                [&>path:last-of-type]:stroke-gray-200"
+              className="fill-card [&>path:first-of-type]:stroke-line
+                [&>path:last-of-type]:stroke-card"
               context={context}
               ref={arrowRef}
               strokeWidth={1}

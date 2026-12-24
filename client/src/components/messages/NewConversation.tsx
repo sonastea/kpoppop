@@ -1,5 +1,4 @@
-import { faCircleRight } from '@fortawesome/free-regular-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { inputClassName, primaryClassName } from 'components/styles';
 import { useState } from 'react';
 import { findUserIfExists } from './MessagesAPI';
 import { UserCardProps } from './UserCard';
@@ -30,39 +29,26 @@ const NewConversation = ({
   };
 
   return (
-    <div className="mx-2 flex flex-col p-2 md:mx-0">
-      <div className="flex w-full md:w-1/3">
-        <div className="flex w-full">
-          <div className="relative w-full">
-            <input
-              className="block w-full border border-slate-400 py-1 text-center text-xl font-bold
-                focus-visible:border-once-400 focus-visible:outline-hidden"
-              placeholder="Send to username"
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                setError('');
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') findUser();
-              }}
-            />
-            <button
-              type="button"
-              className="group absolute top-1.5 right-0 h-6 w-6 hover:rounded-full
-                hover:bg-once-500/10"
-              onClick={findUser}
-            >
-              <FontAwesomeIcon
-                className="group-hover:text-once-600"
-                icon={faCircleRight}
-                role="button"
-              />
-            </button>
-          </div>
-        </div>
+    <div className="mb-4 w-full shrink-0 md:w-1/3">
+      <div className="flex gap-2">
+        <input
+          className={inputClassName}
+          aria-label="Send to username"
+          placeholder="Send to username"
+          value={username}
+          onChange={(e) => {
+            setUsername(e.target.value);
+            setError('');
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') findUser();
+          }}
+        />
+        <button type="button" className={primaryClassName} onClick={findUser}>
+          Start
+        </button>
       </div>
-      <div className="mt-1 text-center">{error && <span className="text-error">{error}</span>}</div>
+      {error && <p className="mt-1 text-sm text-error">{error}</p>}
     </div>
   );
 };

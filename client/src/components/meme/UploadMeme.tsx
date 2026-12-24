@@ -1,5 +1,11 @@
 import { faCheck, faHourglass, faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  cardClassName,
+  headingClassName,
+  inputClassName,
+  primaryClassName,
+} from 'components/styles';
 import { useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
@@ -151,35 +157,35 @@ const UploadMeme = () => {
       {showUploadMeme && (
         <div
           onClick={() => setShowUploadMeme()}
-          className="fixed inset-0 z-10 flex min-h-screen w-full justify-center backdrop-blur-sm"
+          className="fixed inset-0 z-10 overflow-y-auto bg-black/50 p-3 backdrop-blur-sm sm:py-16"
         >
           <div
             onClick={(e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation()}
-            className="absolute inset-x-0 top-10 m-0.5 rounded border border-gray-300 bg-white
-              shadow-md shadow-once-400/50 sm:inset-x-auto sm:m-0 sm:w-1/2 md:top-20"
+            className={`${cardClassName} relative mx-auto max-w-xl`}
           >
-            <form onSubmit={handleSubmit(memeHandler)} className="space-y-5 p-8">
+            <form onSubmit={handleSubmit(memeHandler)} className="space-y-5 p-5 sm:p-8">
               <button
                 onClick={() => {
                   setFiles(null);
                   setShowUploadMeme();
                 }}
                 type="button"
-                className="absolute top-0 right-2 p-2"
+                aria-label="Close"
+                className="absolute top-4 right-4 grid h-10 w-10 place-items-center rounded-full
+                  hover:bg-raised"
               >
                 <FontAwesomeIcon icon={faXmark} />
               </button>
-              <h2 className="mb-10 text-xl font-bold text-gray-900">Submit to kpoppop</h2>
+              <h2 className={`${headingClassName} pr-10`}>Upload a meme</h2>
 
               <div>
-                <label className="mb-1 block font-semibold text-gray-800" htmlFor="title-input">
+                <label className="mb-1 block font-semibold capitalize" htmlFor="title-input">
                   title
                 </label>
                 <input
                   id="title-input"
                   required
-                  className="label-outline w-full appearance-none border border-gray-300 px-1
-                    focus-within:border-once focus:outline-hidden"
+                  className={inputClassName}
                   type="text"
                   {...register('title', {
                     required: true,
@@ -202,13 +208,12 @@ const UploadMeme = () => {
               </div>
 
               <div id="url-input-box">
-                <label className="mb-1 block font-semibold text-gray-800" htmlFor="url-input">
+                <label className="mb-1 block font-semibold uppercase" htmlFor="url-input">
                   url
                 </label>
                 <input
                   id="url-input"
-                  className="w-full border border-gray-300 px-1 focus-within:border-once
-                    focus:outline-hidden"
+                  className={inputClassName}
                   type="url"
                   {...register('url', { onChange: handleChangeEvent })}
                 />
@@ -219,7 +224,11 @@ const UploadMeme = () => {
                   multiple
                   type="file"
                   accept="image/gif, image/jpg, image/jpeg, image/png, video/quicktime, video/mp4"
-                  className="w-full"
+                  aria-label="Photo or video"
+                  className="w-full cursor-pointer rounded-xl border-2 border-dashed border-edge p-4
+                    text-sm text-muted file:mr-4 file:cursor-pointer file:rounded-full
+                    file:bg-raised file:px-4 file:py-2 file:font-semibold file:text-ink
+                    hover:border-once"
                   {...register('file')}
                   onClick={preloadModel}
                   onInput={handleChangeEvent}
@@ -244,7 +253,7 @@ const UploadMeme = () => {
                     </video>
                   ) : (
                     <img
-                      className="mx-auto my-1 max-h-96 flex-initial"
+                      className="mx-auto my-1 max-h-96 rounded-xl"
                       src={URL.createObjectURL(files[0])}
                       alt={files[0].name}
                     />
@@ -253,23 +262,17 @@ const UploadMeme = () => {
 
               {previewURL && (
                 <img
-                  className="mx-auto my-1 max-h-96 flex-initial"
+                  className="mx-auto my-1 max-h-96 rounded-xl"
                   src={previewURL}
                   alt="previewURL thumbnail"
                 />
               )}
 
-              <div className="flex justify-center">
-                <button
-                  type="submit"
-                  className="z-10 rounded-md border-once-400 bg-once-400 p-2 font-semibold
-                    text-gray-900 transition duration-400 hover:bg-once"
-                >
+              <div className="flex justify-end">
+                <button type="submit" className={primaryClassName}>
                   Post
                   {isUploading && <FontAwesomeIcon className="ml-2" icon={faSpinner} spin />}
-                  {uploadFinished && (
-                    <FontAwesomeIcon className="ml-2 text-green-600" icon={faCheck} />
-                  )}
+                  {uploadFinished && <FontAwesomeIcon className="ml-2" icon={faCheck} />}
                 </button>
               </div>
             </form>

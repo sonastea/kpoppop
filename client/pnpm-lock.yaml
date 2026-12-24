@@ -17,6 +17,12 @@ importers:
       '@floating-ui/react':
         specifier: ^0.27.20
         version: 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@fontsource-variable/figtree':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/bagel-fat-one':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@formkit/auto-animate':
         specifier: ^0.11.0
         version: 0.11.0
@@ -203,6 +209,12 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource-variable/figtree@5.3.1':
+    resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
+
+  '@fontsource/bagel-fat-one@5.3.1':
+    resolution: {integrity: sha512-J1G6hyF0Ei/pJc4dNCdnA9t8xoZ9BihQ8ObSJG8XhllC0NFxTSOEu8NfNKBDAAmyQMD3QhUayzGmH1aGRLw6Qg==}
 
   '@formkit/auto-animate@0.11.0':
     resolution: {integrity: sha512-UgxBCHi9eh+PvDbuh+E8tLuqIjhewypZ6ueDFSu8cf3BjdGmTUcrt0AGQzKzoZ/TADlX0vS1xQftZpKx084Wpw==}
@@ -1707,6 +1719,10 @@ snapshots:
       tabbable: 6.5.3
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource-variable/figtree@5.3.1': {}
+
+  '@fontsource/bagel-fat-one@5.3.1': {}
 
   '@formkit/auto-animate@0.11.0': {}
 

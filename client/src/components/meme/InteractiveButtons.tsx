@@ -18,11 +18,17 @@ type InteractiveButtonProps = {
 
 const LOGGED_OUT_MESSAGE = 'You must be logged in to like this meme.';
 
+const pillClassName =
+  'inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-raised px-4 text-sm ' +
+  'font-semibold tabular-nums transition-colors duration-150 hover:bg-tint';
+
 const InteractiveButtons = (props: InteractiveButtonProps) => {
   const { user } = useAuth();
   const { memeId, memeTitle, comments } = props;
   const [liked, setLiked] = useState(props.liked);
   const [likes, setLikes] = useState(props.likes);
+  // Hearts that were liked before shouldn't animate when they load
+  const [hasChanged, setChanged] = useState(false);
 
   const handleLiked = async () => {
     if (!user?.id) {
@@ -35,6 +41,7 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
     if (result === true) {
       setLikes((likes) => likes + (liked ? -1 : 1));
       setLiked(!liked);
+      setChanged(true);
     } else if (response.statusCode === 403) {
       toast.warning(LOGGED_OUT_MESSAGE);
     } else {
@@ -43,50 +50,42 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
   };
 
   return (
-    <div className="flex flex-wrap justify-center py-2 md:py-4">
-      <div className="flex w-20 items-center justify-center">
-        <div
-          className="like group p-0.5 focus-visible:bg-red-500/40 focus-visible:outline-1"
-          role="button"
-          aria-label="like"
-          onClick={handleLiked}
-          onKeyDown={(e) => {
-            if (e.code === 'Space' || e.code === 'Enter') {
-              handleLiked();
-            }
-          }}
-          tabIndex={0}
-        >
-          {liked ? (
-            <FontAwesomeIcon
-              className="liked group-hover:text-red-500/80 group-focus-visible:text-red-500/80
-                md:text-lg"
-              icon={fasHeart}
-            />
-          ) : (
-            <FontAwesomeIcon className="group-hover:text-red-500 md:text-lg" icon={faHeart} />
-          )}
-          <span className="ml-1 overflow-hidden text-gray-700 group-hover:text-red-500">
-            {shortForm(likes)}
-          </span>
-        </div>
-      </div>
-      <div className="comments flex w-20 items-center justify-center">
-        <a
-          role="button"
-          aria-label="comments"
-          className="comments group p-0.5 focus-visible:bg-cyan-500/40"
-          href={memePath(memeId, memeTitle)}
-        >
+    <div className="flex gap-2">
+      <div
+        className={`like ${pillClassName} hover:text-accent aria-pressed:bg-tint
+          aria-pressed:text-accent`}
+        role="button"
+        aria-pressed={liked}
+        aria-label="like"
+        onClick={handleLiked}
+        onKeyDown={(e) => {
+          if (e.code === 'Space' || e.code === 'Enter') {
+            // Space would scroll the page too
+            e.preventDefault();
+            handleLiked();
+          }
+        }}
+        tabIndex={0}
+      >
+        {liked ? (
           <FontAwesomeIcon
-            className="comments group-hover:text-cyan-500 md:text-lg"
-            icon={faComment}
+            className={`liked text-lg ${hasChanged ? 'just-liked' : ''}`}
+            icon={fasHeart}
           />
-          <span className="ml-1 overflow-hidden text-gray-700 group-hover:text-cyan-500">
-            {shortForm(comments)}
-          </span>
-        </a>
+        ) : (
+          <FontAwesomeIcon className="text-lg" icon={faHeart} />
+        )}
+        <span>{shortForm(likes)}</span>
       </div>
+      <a
+        role="button"
+        aria-label="comments"
+        className={`comments ${pillClassName} hover:text-accent`}
+        href={memePath(memeId, memeTitle)}
+      >
+        <FontAwesomeIcon className="text-lg" icon={faComment} />
+        <span>{shortForm(comments)}</span>
+      </a>
     </div>
   );
 };

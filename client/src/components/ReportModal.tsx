@@ -4,6 +4,13 @@ import { Description, Dialog, DialogPanel, DialogTitle } from '@headlessui/react
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
+import {
+  cardClassName,
+  headingClassName,
+  inputClassName,
+  primaryClassName,
+  secondaryClassName,
+} from './styles';
 
 type ReportModalProps = {
   /** What is being reported, e.g. "comment". */
@@ -57,27 +64,28 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
 
   return (
     <Dialog open onClose={onClose} className="relative z-100" initialFocus={panelRef}>
-      <div className="fixed inset-0 bg-black/30" aria-hidden="true" />
+      <div className="fixed inset-0 bg-black/50" aria-hidden="true" />
 
-      <div className="fixed inset-0 flex items-center justify-center">
-        <DialogPanel className="w-full rounded-md bg-gray-200 p-6 md:w-3/4" ref={panelRef}>
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+        <DialogPanel className={`${cardClassName} relative w-full max-w-lg p-6`} ref={panelRef}>
           <button
             aria-label={`Report ${subject}`}
             onClick={onClose}
             type="button"
-            className="fixed right-6 md:right-[15%]"
+            className="absolute top-4 right-4 grid h-10 w-10 place-items-center rounded-full
+              hover:bg-raised"
           >
             <FontAwesomeIcon icon={faXmark} />
           </button>
-          <DialogTitle className="text-2xl">Report {subject}</DialogTitle>
-          <div className="p-4" />
+          <DialogTitle className={headingClassName}>Report {subject}</DialogTitle>
+          <div className="p-2" />
 
           {status !== 'writing' ? (
             <>
-              <p className="mb-4 border-b border-once-300 pb-2 text-center text-sm font-bold">
+              <p className="mb-4 border-b pb-3 text-center font-bold">
                 {status === 'sending' ? <FontAwesomeIcon icon={faSpinner} spin /> : message}
               </p>
-              <Description className="text-center">
+              <Description className="text-center text-muted">
                 Thanks for helping and providing fellow kpoppers with a clean, fun, and safe
                 community.
               </Description>
@@ -86,28 +94,18 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
             <form className="grid gap-2" onSubmit={submit}>
               <textarea
                 placeholder="Description of the report"
-                className="rounded-md border border-once-300 p-1 outline-hidden
-                  focus:border-once-500"
+                aria-label="Description of the report"
+                className={`${inputClassName} min-h-28`}
                 {...register('description', { required: true })}
               />
 
-              {errors.description && (
-                <span className="text-center text-error">This field is required</span>
-              )}
+              {errors.description && <span className="text-error">This field is required</span>}
 
-              <div className="flex justify-center gap-2">
-                <button
-                  className="w-full rounded-md border border-once bg-white p-1 text-once
-                    hover:text-thrice"
-                  type="button"
-                  onClick={onClose}
-                >
+              <div className="flex justify-end gap-2">
+                <button className={secondaryClassName} type="button" onClick={onClose}>
                   Cancel
                 </button>
-                <button
-                  className="w-full rounded-md bg-once-700/70 p-1 text-white hover:bg-once-700"
-                  type="submit"
-                >
+                <button className={primaryClassName} type="submit">
                   Report
                 </button>
               </div>

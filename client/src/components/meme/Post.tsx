@@ -1,14 +1,16 @@
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
-import { DAY } from 'Global.d';
+import { cardClassName, headingClassName, secondaryClassName } from 'components/styles';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
+import type { MemeAction } from './ConfirmationDialog';
 import InteractiveButtons from './InteractiveButtons';
 import InteractiveComments, { type CommentProps } from './InteractiveComments';
 import { fetchMeme } from './MemeAPI';
+import MemeHeader from './MemeHeader';
 import MemeLazyImage from './MemeLazyImage';
 
 const ReportCommentModal = lazy(() => import('components/user/ReportCommentModal'));
@@ -18,6 +20,7 @@ type PostProps = {
   author: {
     id: number;
     username: string;
+    photo?: string | null;
   };
   id: number;
   title: string;
@@ -36,6 +39,7 @@ const Post = () => {
   const [meme, setMeme] = useState<PostProps>({} as PostProps);
   const [commentsAdded, setCommentsAdded] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [removed, setRemoved] = useState<{ id: number; action: MemeAction }>();
   const isReportingComment = useReportCommentStore((state) => state.commentId !== null);
   const isReportingUser = useReportUserStore((state) => state.user !== null);
 
@@ -53,7 +57,7 @@ const Post = () => {
 
   if (loading)
     return (
-      <div className="align-center flex h-16 items-center justify-center">
+      <div className="flex h-64 items-center justify-center text-2xl text-muted">
         <FontAwesomeIcon icon={faSpinner} spin />
       </div>
     );
@@ -63,55 +67,74 @@ const Post = () => {
     return <Notice message="Post does not exist" />;
   }
 
+  if (removed?.id === meme.id) {
+    return (
+      <div className="mx-auto mt-16 px-4 text-center">
+        <h1 role="status" className={headingClassName}>
+          {removed.action === 'hide' ? `Meme #${meme.id} hidden` : 'Meme removed'}
+        </h1>
+        <Link className={`${secondaryClassName} mt-4`} to="/">
+          Back to feed
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <>
       <Suspense>
         {isReportingComment && <ReportCommentModal />}
         {isReportingUser && <ReportUserModal />}
       </Suspense>
-      <div className="mb-2 shadow-xs md:mx-auto md:w-3/5">
-        <div className="flex flex-col overflow-auto border-x md:flex-row md:flex-wrap">
-          <div
-            data-can-transition
-            className="post-media m-2 w-64 max-w-3xl self-center md:w-80 2xl:w-96"
-          >
-            <MemeLazyImage
+      <article
+        className={`${cardClassName} mx-auto mb-6 w-full max-w-6xl max-md:rounded-none
+          max-md:border-x-0 max-md:border-t-0 md:my-6 md:grid md:w-[calc(100%-2rem)]
+          md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:gap-2 md:p-4`}
+      >
+        <div data-can-transition className="post-media self-start md:sticky md:top-20">
+          <MemeLazyImage
+            key={meme.id}
+            id={meme.id}
+            src={meme.url}
+            title={meme.title}
+            alt={meme.title}
+            visibleByDefault={true}
+            fitHeight
+          />
+        </div>
+        <div className="min-w-0">
+          <div className="px-4 pt-4 pb-4 md:pt-1">
+            <MemeHeader
               key={meme.id}
-              id={meme.id}
-              src={meme.url}
+              standalone
+              author={meme.author}
+              authorId={meme.author.id}
+              createdAt={meme.createdAt}
+              memeId={meme.id}
               title={meme.title}
-              alt={meme.title}
-              visibleByDefault={true}
+              onRemoved={(id, action) => setRemoved({ id, action })}
+            />
+            <h1 className="mt-3 mb-4 text-xl leading-snug font-semibold wrap-anywhere md:text-2xl">
+              {meme.title}
+            </h1>
+            <InteractiveButtons
+              memeId={parseInt(memeid!, 10)}
+              memeTitle={meme.title}
+              liked={meme.likes.length !== 0}
+              comments={meme._count.comments + commentsAdded}
+              likes={meme._count.likes}
             />
           </div>
-          <div className="m-2 flex-1">
-            <div className="text-md flex flex-col items-end hover:text-once-800 md:text-xl">
-              <a href={`/user/${meme.author.username}`}>{meme.author.username}</a>
-              <span className="text-xs text-slate-500 sm:text-sm">
-                {DAY(meme.createdAt).fromNow(false)}{' '}
-              </span>
-            </div>
-            <div className="grid h-3/4 content-center text-sm md:text-xl">{meme.title}</div>
+          <div className="divide-y border-t">
+            <InteractiveComments
+              memeId={parseInt(memeid!, 10)}
+              ownerId={meme.author.id}
+              comments={meme.comments}
+              onCountChange={(change) => setCommentsAdded((added) => added + change)}
+            />
           </div>
         </div>
-        <div className="border-x border-t border-gray-300">
-          <InteractiveButtons
-            memeId={parseInt(memeid!, 10)}
-            memeTitle={meme.title}
-            liked={meme.likes.length !== 0}
-            comments={meme._count.comments + commentsAdded}
-            likes={meme._count.likes}
-          />
-        </div>
-        <div className="divide-y divide-gray-300 border border-gray-300">
-          <InteractiveComments
-            memeId={parseInt(memeid!, 10)}
-            ownerId={meme.author.id}
-            comments={meme.comments}
-            onCountChange={(change) => setCommentsAdded((added) => added + change)}
-          />
-        </div>
-      </div>
+      </article>
     </>
   );
 };

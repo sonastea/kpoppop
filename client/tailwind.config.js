@@ -33,16 +33,10 @@ export default {
           800: '#E86F07',
           900: '#B15505',
         },
-        error: {
-          DEFAULT: '#B11212',
-        },
-        thrice: {
-          DEFAULT: '#860038',
-        },
       },
-      margin: {
+      spacing: {
         'nav-mobile': '56px',
-        'nav-larger': '80px',
+        'nav-larger': '64px',
       },
       transformOrigin: {
         0: '0%',
@@ -57,10 +51,10 @@ export default {
     function ({ addUtilities }) {
       const newUtilities = {
         '.h-screen-mobile': {
-          height: 'calc(100vh - 56px)',
+          height: 'calc(100dvh - 56px)',
         },
         '.h-screen-larger': {
-          height: 'calc(100vh - 80px)',
+          height: 'calc(100dvh - 64px)',
         },
       };
 

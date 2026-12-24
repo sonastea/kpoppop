@@ -50,7 +50,7 @@ const Badges = ({ user }: { user: IUserProps }) => {
             {role.icon}
             {showName && (
               <span
-                className="absolute top-6 left-0 z-100 rounded bg-zinc-800 p-1 text-sm text-gray-100
+                className="absolute top-6 left-0 z-100 rounded bg-ink px-2 py-1 text-sm text-page
                   shadow-sm"
               >
                 {role.name}

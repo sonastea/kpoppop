@@ -1,6 +1,5 @@
 import {
   faAngleDown,
-  faAnglesDown,
   faArrowRightFromBracket,
   faGears,
   faMessage,
@@ -10,7 +9,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { Link, useLocation } from 'react-router';
 
-const itemClassName = 'flex w-full items-center px-4 py-2 text-sm data-focus:bg-once-200';
+const itemClassName =
+  'flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium data-focus:bg-raised';
 
 const NavBarLoggedIn = ({ username, logout }: { username: string; logout: () => void }) => {
   const { pathname } = useLocation();
@@ -25,26 +25,26 @@ const NavBarLoggedIn = ({ username, logout }: { username: string; logout: () => 
       {({ open }) => (
         <>
           <MenuButton
-            className="inline-flex h-full items-center p-2 font-semibold text-once-900
-              hover:bg-once-200"
+            className="inline-flex items-center rounded-full px-4 py-2 font-semibold
+              transition-colors duration-150 hover:bg-raised"
           >
             {username}
             <FontAwesomeIcon
-              className="ml-2 text-slate-700"
-              icon={open ? faAnglesDown : faAngleDown}
+              className={`ml-2 text-sm text-muted transition-[rotate] duration-150
+              ${open ? 'rotate-180' : ''}`}
+              icon={faAngleDown}
             />
           </MenuButton>
           <MenuItems
             transition
-            className="absolute right-0 z-50 m-2 w-40 overflow-hidden rounded-md border bg-white
-              shadow-md transition duration-100 ease-out focus:outline-hidden data-closed:scale-95
-              data-closed:opacity-0"
+            className="absolute right-0 z-50 mt-2 w-44 origin-top-right rounded-xl border bg-card
+              p-1 shadow-lg shadow-black/15 transition duration-100 ease-out focus:outline-hidden
+              data-closed:scale-95 data-closed:opacity-0"
           >
             {links.map(({ name, to, icon }) => (
               <MenuItem key={to}>
                 <Link
-                  className={`${itemClassName}
-                  ${pathname === to ? 'border-r-2 border-r-once' : 'border-none'}`}
+                  className={`${itemClassName} ${pathname === to ? 'bg-tint text-accent' : ''}`}
                   to={to}
                 >
                   <FontAwesomeIcon viewBox="0 0 512 512" className="mr-3" icon={icon} />
@@ -53,7 +53,7 @@ const NavBarLoggedIn = ({ username, logout }: { username: string; logout: () => 
               </MenuItem>
             ))}
             <MenuItem>
-              <button className={`${itemClassName} border-t`} onClick={logout}>
+              <button className={itemClassName} onClick={logout}>
                 <FontAwesomeIcon
                   viewBox="0 0 512 512"
                   className="mr-3"

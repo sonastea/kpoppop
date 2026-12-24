@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
-import { Button, Field, Redirecting } from './FormParts';
+import { Button, Field, FormPage, Redirecting } from './FormParts';
 
 type FormData = {
   username: string;
@@ -73,7 +73,7 @@ const RegisterRedirect = () => {
 
   if (step === 'linked') {
     return (
-      <div className="mt-20 text-center text-xl font-bold text-once">
+      <div className="mt-20 text-center text-xl font-bold text-accent">
         Found linked account, redirecting...
         <FontAwesomeIcon className="ml-2" icon={faSpinner} spin />
       </div>
@@ -81,11 +81,8 @@ const RegisterRedirect = () => {
   }
 
   return (
-    <div className="mt-20 flex items-center justify-center">
-      <form
-        className="space-y-4 rounded-sm border border-once-200 p-8 shadow-md md:max-w-lg"
-        onSubmit={handleSubmit(createAccount)}
-      >
+    <FormPage>
+      <form className="space-y-4" onSubmit={handleSubmit(createAccount)}>
         {step === 'choose' && (
           <>
             {data?.existing && (
@@ -106,9 +103,7 @@ const RegisterRedirect = () => {
 
         {step === 'link' && (
           <>
-            <h3 className="py-3 text-center font-bold whitespace-nowrap">
-              Link account to {data?.SocialType}?
-            </h3>
+            <h3 className="py-3 text-center font-bold">Link account to {data?.SocialType}?</h3>
             <Field label="Username" type="text" disabled placeholder={data?.existing} />
             <Field label="Email" type="email" disabled placeholder={data?.email} />
             <div className="flex space-x-3 py-3">
@@ -138,7 +133,7 @@ const RegisterRedirect = () => {
           </>
         )}
       </form>
-    </div>
+    </FormPage>
   );
 };
 

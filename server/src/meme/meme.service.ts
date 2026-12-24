@@ -36,6 +36,27 @@ export class MemeService {
     });
   }
 
+  /** The most liked posts, and the newest ones first when they have as many likes. */
+  async popular(take: number) {
+    const liked = await this.prisma.userMemeLike.groupBy({
+      by: ['memeId'],
+      where: { meme: { active: true, flagged: false } },
+      _count: { memeId: true },
+      orderBy: [{ _count: { memeId: 'desc' } }, { memeId: 'desc' }],
+      take,
+    });
+    const memes = await this.prisma.meme.findMany({
+      where: { id: { in: liked.map(({ memeId }) => memeId) }, active: true, flagged: false },
+      select: { id: true, title: true, url: true },
+    });
+    const memeOf = new Map(memes.map((meme) => [meme.id, meme]));
+
+    return liked.flatMap(({ memeId, _count }) => {
+      const meme = memeOf.get(memeId);
+      return meme ? [{ ...meme, likes: _count.memeId }] : [];
+    });
+  }
+
   async totalLikes(params: { where: Prisma.MemeWhereUniqueInput }) {
     const { id } = params.where;
     const likes = await this.prisma.userMemeLike.count({

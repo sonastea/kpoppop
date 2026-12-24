@@ -8,10 +8,10 @@ const DiscordLoginButton = () => {
     <Link to={`${API_URL}/auth/discord/redirect`}>
       <button
         type="button"
-        className="w-full overflow-hidden rounded-md border border-zinc-300 bg-white p-2 pr-8
-          font-semibold whitespace-nowrap text-slate-700 shadow-sm hover:text-[#7289da]"
+        className="w-full rounded-full bg-[#5865f2] px-5 py-2 font-semibold whitespace-nowrap
+          text-white transition-colors duration-150 hover:bg-[#4752c4]"
       >
-        <FontAwesomeIcon className="fa-outline pr-4 text-[#7289da]" icon={faDiscord} />
+        <FontAwesomeIcon className="mr-2" icon={faDiscord} />
         Login with Discord
       </button>
     </Link>

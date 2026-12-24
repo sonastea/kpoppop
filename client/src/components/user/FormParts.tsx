@@ -1,31 +1,35 @@
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { ComponentProps } from 'react';
+import Crowd from 'components/Crowd';
+import { cardClassName, inputClassName, primaryClassName } from 'components/styles';
+import { ComponentProps, ReactNode } from 'react';
+
+/** A page that is only a form. */
+export const FormPage = ({ children }: { children: ReactNode }) => (
+  <>
+    <Crowd />
+    <div className="relative mx-auto w-full max-w-md px-3 py-8 sm:py-14">
+      <div className={`${cardClassName} p-6 sm:p-8`}>{children}</div>
+    </div>
+  </>
+);
 
 type FieldProps = ComponentProps<'input'> & { label: string; error?: string };
 
-export const Field = ({ label, error, className, ...props }: FieldProps) => (
-  <div>
+export const Field = ({ label, error, children, ...props }: FieldProps) => (
+  <div className="relative">
     <label>
-      <span className="mb-2 block font-bold">{label}</span>
-      <input
-        required
-        className={`w-full rounded border border-gray-300 p-1 focus:border-once focus:outline-hidden
-          disabled:cursor-not-allowed ${className ?? ''}`}
-        {...props}
-      />
+      <span className="mb-1 block font-semibold">{label}</span>
+      <input required className={inputClassName} {...props} />
     </label>
-    {error && <div className="mt-1 text-center text-error">{error}</div>}
+    {/* On top of the end of the input */}
+    {children && <div className="absolute top-7 right-1">{children}</div>}
+    {error && <div className="mt-1 text-sm text-error">{error}</div>}
   </div>
 );
 
 export const Button = ({ className, ...props }: ComponentProps<'button'>) => (
-  <button
-    type="button"
-    className={`w-full overflow-hidden rounded-md bg-once-400 px-2 py-2 font-semibold transition
-      duration-400 hover:bg-once ${className ?? ''}`}
-    {...props}
-  />
+  <button type="button" className={`${primaryClassName} w-full ${className ?? ''}`} {...props} />
 );
 
 export const Redirecting = ({ done, to = '' }: { done: string; to?: string }) => (

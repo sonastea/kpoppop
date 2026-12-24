@@ -17,6 +17,7 @@ export type User = {
   role?: string;
   displayname?: string;
   photo?: string;
+  banner?: string;
 };
 
 export type LoginFormData = {
@@ -26,6 +27,8 @@ export type LoginFormData = {
 
 export interface IAuthContext {
   user?: User;
+  /** There is no `user` when banned. Until it's checked, `user` is whoever was remembered. */
+  session: 'checking' | 'checked' | 'banned';
   login: (data: LoginFormData) => Promise<any>;
   logout: () => void;
   updateUser: (user: User) => void;
@@ -42,6 +45,7 @@ const forgetUser = () => {
 };
 
 export const AuthContext = createContext<IAuthContext>({
+  session: 'checking',
   login: () => Promise.resolve(),
   logout: () => {},
   updateUser: () => {},
@@ -51,6 +55,7 @@ type AuthProviderProps = { children: ReactNode; initialUser: User | undefined };
 
 export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
   const [user, setUser] = useState(initialUser);
+  const [session, setSession] = useState<IAuthContext['session']>('checking');
 
   const login = useCallback((data: LoginFormData) => send('POST', '/user/login', data), []);
 
@@ -71,6 +76,7 @@ export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
 
   useEffect(() => {
     const getCurrentUser = async () => {
+      let isBanned = false;
       try {
         const response = await send('GET', '/auth/session');
         if (!response.ok) throw new Error('Failed to fetch');
@@ -79,10 +85,13 @@ export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
         if (data.id || data.discordId) {
           updateUser(data);
           localStorage.setItem('userID', data.id);
-        } else if (initialUser) {
+        } else {
           // The API still responds with a 200 when there's no session
-          forgetUser();
-          setUser(undefined);
+          isBanned = data.status === 'BANNED';
+          if (initialUser) {
+            forgetUser();
+            setUser(undefined);
+          }
         }
       } catch (error: unknown) {
         if (error instanceof Error && error.message === 'Failed to fetch') {
@@ -91,14 +100,16 @@ export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
         if (error instanceof TypeError && error.message === 'Load failed') {
           toast.error('Servers are down. Please try again later.');
         }
+      } finally {
+        setSession(isBanned ? 'banned' : 'checked');
       }
     };
     getCurrentUser();
   }, []);
 
   const value = useMemo(
-    () => ({ user, login, logout, updateUser }),
-    [user, login, logout, updateUser]
+    () => ({ user, session, login, logout, updateUser }),
+    [user, session, login, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

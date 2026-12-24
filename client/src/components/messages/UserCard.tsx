@@ -1,4 +1,5 @@
 import Avatar from 'components/Avatar';
+import { cardClassName } from 'components/styles';
 import { MessageProps } from 'components/user/Messages';
 import { Conversation, EventType } from 'proto/ipc/ts/messages';
 import MessagesSocket, { sendEvent } from './socket';
@@ -10,10 +11,12 @@ export interface UserCardProps extends Conversation {
 const UserCard = ({
   convid,
   user,
+  isOpen,
   setRecipient,
 }: {
   convid: string;
   user: UserCardProps;
+  isOpen: boolean;
   setRecipient: (u: UserCardProps | null) => void;
 }) => {
   const latest = user.messages?.slice(-1)[0];
@@ -32,30 +35,33 @@ const UserCard = ({
 
   return (
     <li
-      className="mx-2 mb-4 flex transform cursor-pointer overflow-x-auto rounded border bg-white p-4
-        shadow-xs transition-transform duration-300 hover:scale-95 md:mx-0"
+      className={`${cardClassName} flex cursor-pointer p-3 transition-colors duration-150
+        ${isOpen ? 'border-once! bg-tint' : 'hover:bg-raised'}`}
       onClick={openConversation}
     >
       <div className="shrink-0">
         <Avatar photo={user.photo} alt="profile" />
       </div>
       <div className="flex w-full min-w-0 flex-col">
-        <div className="mx-2 flex w-full">
+        <div className="flex w-full gap-2 pl-3">
           <div className="flex-auto truncate">
-            <span className="text-gray-800">{user.displayname || user.username}</span>
+            {/* Clicks end up at the card, this is for keyboards */}
+            <button type="button" className="max-w-full truncate font-semibold">
+              <span>{user.displayname || user.username}</span>
+            </button>
           </div>
-          <small className="flex h-6 text-gray-600">
+          <small className="flex h-6 text-muted">
             {latest && new Date(latest.createdAt).toLocaleDateString()}
           </small>
         </div>
-        <div className="mx-2 flex w-full min-w-0">
+        <div className="flex w-full min-w-0 pl-3">
           <div className="flex h-6 min-w-0 flex-auto">
-            <span className="h-6 truncate whitespace-pre text-gray-500">{latest?.content}</span>
+            <span className="h-6 truncate whitespace-pre text-muted">{latest?.content}</span>
           </div>
           {user.unread > 0 && (
             <small
-              className="mx-2 inline-block h-4 w-4 shrink-0 self-center rounded-full bg-once-600
-                text-center text-xs leading-4 text-white"
+              className="ml-2 h-5 min-w-5 shrink-0 self-center rounded-full bg-primary px-1
+                text-center text-xs leading-5 font-bold text-on-primary"
             >
               {user.unread}
             </small>

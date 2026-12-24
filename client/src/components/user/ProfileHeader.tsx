@@ -6,8 +6,8 @@ import SocialMedias, { SocialMediaLink } from './SocialMedias';
 
 const Count = ({ count, label }: { count?: number; label: string }) => (
   <div className="m-3 flex flex-col text-center">
-    <span className="text-xl font-bold tracking-wide">{count ?? <>&nbsp;</>}</span>
-    <span className="text-sm text-gray-600">{label}</span>
+    <span className="text-2xl font-bold tabular-nums">{count ?? <>&nbsp;</>}</span>
+    <span className="text-sm text-muted">{label}</span>
   </div>
 );
 
@@ -51,12 +51,13 @@ const Name = ({ username, displayname }: { username: string; displayname?: strin
   return (
     <h3
       onClick={() => setShowUsername((show) => !show)}
-      className="px-3 text-center text-3xl leading-normal wrap-anywhere lg:m-6 lg:text-4xl"
+      className="px-3 text-center font-display text-3xl leading-normal wrap-anywhere lg:m-4
+        lg:text-5xl"
     >
       {displayname && !showUsername ? (
         <>
           {displayname}
-          <span className="text-thrice"> *</span>
+          <span className="text-accent"> *</span>
         </>
       ) : (
         username
@@ -80,7 +81,7 @@ type ProfileHeaderProps = {
 /** Everything above the posts of a profile. Settings use this as the preview. */
 const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
   <>
-    <div className="h-[192px] w-full bg-gray-100">
+    <div className="h-48 w-full overflow-hidden bg-raised lg:h-64 2xl:rounded-b-3xl">
       {profile && <Banner banner={profile.banner} username={profile.username} />}
     </div>
 
@@ -97,12 +98,12 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
                 <Avatar
                   photo={profile.photo}
                   alt="profile"
-                  className="mt-[-50%] aspect-square w-full rounded-full border border-black
-                    bg-white object-cover"
+                  className="mt-[-50%] aspect-square w-full rounded-full border-4 border-page
+                    bg-tint object-cover"
                 />
               </a>
             ) : (
-              <div className="mt-[-50%] aspect-square rounded-full bg-gray-200" />
+              <div className="mt-[-50%] aspect-square rounded-full bg-raised" />
             )}
           </div>
         </div>
@@ -114,7 +115,7 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
         {profile ? (
           <Name username={profile.username} displayname={profile.displayname} />
         ) : (
-          <div className="w-48 rounded-full bg-gray-200 text-3xl leading-normal lg:m-6 lg:text-4xl">
+          <div className="w-48 rounded-full bg-raised text-3xl leading-normal lg:m-6 lg:text-4xl">
             &nbsp;
           </div>
         )}

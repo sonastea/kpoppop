@@ -1,5 +1,6 @@
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { cardClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import LoginForm from './LoginForm';
@@ -31,17 +32,23 @@ const LoginModal = () => {
   return (
     <div
       className={`fixed inset-0 z-50 flex min-h-screen w-full items-center justify-center
-        bg-black/10 backdrop-blur-xs ${visible ? '' : 'hidden'}`}
+        bg-black/50 p-3 backdrop-blur-xs ${visible ? '' : 'hidden'}`}
       onClick={dismiss}
     >
-      <div className="relative" onClick={(e) => e.stopPropagation()}>
-        <FontAwesomeIcon
-          className="absolute top-0 right-0 m-2 cursor-pointer px-[4px] py-[2.5px]
-            hover:rounded-full hover:bg-slate-200"
-          icon={faXmark}
+      <div
+        className={`${cardClassName} relative w-full max-w-md p-6 sm:p-8`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-label="Close"
+          className="absolute top-2 right-2 grid h-10 w-10 place-items-center rounded-full
+            hover:bg-raised"
           onClick={dismiss}
-        />
-        <LoginForm className="" />
+        >
+          <FontAwesomeIcon icon={faXmark} />
+        </button>
+        <LoginForm />
       </div>
     </div>
   );

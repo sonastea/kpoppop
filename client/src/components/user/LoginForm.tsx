@@ -1,34 +1,14 @@
 import { faCheck, faEye, faEyeSlash, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
+import { headingClassName } from 'components/styles';
 import { LoginFormData, useAuth } from 'contexts/AuthContext';
-import { ComponentProps, useState } from 'react';
+import { useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
+import { Button, Field } from './FormParts';
 
-const Input = ({ id, label, children, ...props }: ComponentProps<'input'> & { label: string }) => (
-  <div
-    className="label-outline relative z-10 rounded-md border-2 border-gray-300 bg-white
-      focus-within:border-once"
-  >
-    <input
-      required
-      placeholder=" "
-      className="block w-full appearance-none rounded-md bg-white p-3 text-lg focus:outline-hidden"
-      id={id}
-      {...props}
-    />
-    <label
-      className="pointer-events-none absolute top-0 origin-0 rounded-md p-3 text-lg text-zinc-500
-        duration-300"
-      htmlFor={id}
-    >
-      {label}
-    </label>
-    {children}
-  </div>
-);
-
-const LoginForm = ({ className }: { className: string }) => {
+/** `returnTo` is the page that opens after logging in. */
+const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
   const {
     formState: { errors },
     register,
@@ -56,7 +36,7 @@ const LoginForm = ({ className }: { className: string }) => {
       if (response.status === 201) {
         setLoginSuccess(true);
         setTimeout(() => setRedirecting(true), 500);
-        setTimeout(() => (window.location.href = '/'), 1000);
+        setTimeout(() => (window.location.href = returnTo), 1000);
       }
       // Error responses have a body too, but it isn't a user
       if (response.ok) updateUser(await response.json());
@@ -66,60 +46,49 @@ const LoginForm = ({ className }: { className: string }) => {
   };
 
   return (
-    <form
-      className={`space-y-6 rounded-md border bg-slate-100 p-6 shadow-md ${className}`}
-      id="loginForm"
-      onSubmit={handleSubmit(loginHandler)}
-    >
-      <h3 className="py-3 text-center font-bold text-gray-900">Login to kpoppop</h3>
+    <form className="space-y-5" id="loginForm" onSubmit={handleSubmit(loginHandler)}>
+      <h1 className={`${headingClassName} text-center`}>Login to kpoppop</h1>
 
       {/* The button is inline, so it only gets a margin from inside of a block */}
       <div>
         <DiscordLoginButton />
       </div>
+      <p
+        className="flex items-center gap-3 text-sm text-muted before:h-px before:flex-1
+          before:bg-line after:h-px after:flex-1 after:bg-line"
+      >
+        or
+      </p>
 
-      <Input
-        id="username"
-        label="Username"
-        type="text"
-        autoComplete="username"
-        {...register('username')}
-      />
-      <Input
-        id="password"
+      <Field label="Username" type="text" autoComplete="username" {...register('username')} />
+      <Field
         label="Password"
         type={showPassword ? 'text' : 'password'}
         autoComplete="current-password"
+        error={errors.password?.message}
         {...register('password')}
       >
-        <i
-          className="absolute top-0 right-0 p-3 text-lg"
+        <button
+          type="button"
+          className="grid h-10 w-10 place-items-center text-muted hover:text-ink"
+          aria-label={showPassword ? 'Hide what you typed' : 'Show what you typed'}
           onClick={() => setShowPassword((toggle) => !toggle)}
         >
           <FontAwesomeIcon icon={showPassword ? faEye : faEyeSlash} />
-        </i>
-      </Input>
-
-      {errors.password?.message && <span className="text-error">{errors.password.message}</span>}
-      <div className="text-center">
-        New to kpoppop?{' '}
-        <a className="font-semibold text-blue-700 hover:text-blue-500" href="/register">
-          SIGNUP
-        </a>
-      </div>
-
-      <div className="py-3">
-        <button
-          className="w-full overflow-hidden rounded-md bg-once-400 p-2 font-bold text-gray-900
-            transition duration-400 hover:bg-once"
-        >
-          {loginSuccess ? 'Login successful' : 'Login'}
-          {loginSuccess && !redirecting && (
-            <FontAwesomeIcon className="px-2 text-green-800" icon={faCheck} />
-          )}
-          {redirecting && <FontAwesomeIcon className="px-2" icon={faSpinner} spin />}
         </button>
-      </div>
+      </Field>
+
+      <Button type="submit">
+        {loginSuccess ? 'Login successful' : 'Login'}
+        {loginSuccess && !redirecting && <FontAwesomeIcon className="ml-2" icon={faCheck} />}
+        {redirecting && <FontAwesomeIcon className="ml-2" icon={faSpinner} spin />}
+      </Button>
+      <p className="text-center text-sm">
+        New to kpoppop?{' '}
+        <a className="font-semibold text-accent hover:underline" href="/register">
+          Register
+        </a>
+      </p>
     </form>
   );
 };

@@ -11,6 +11,7 @@ export const user: User = {
 
 const authContext: IAuthContext = {
   user,
+  session: 'checked',
   login: async () => {},
   logout: () => {},
   updateUser: () => {},

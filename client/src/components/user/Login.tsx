@@ -1,11 +1,16 @@
+import { useLocation } from 'react-router';
+import { FormPage } from './FormParts';
 import LoginForm from './LoginForm';
 
-const Login = () => (
-  <div className="mt-20 flex justify-center">
-    <LoginForm
-      className="my-auto h-fit w-[25rem] max-w-[calc(-1.5em+100vw)] overflow-auto border-gray-300"
-    />
-  </div>
-);
+const Login = () => {
+  // Set by the link that led here. It can't come from the URL, where it could be any site.
+  const { state } = useLocation();
+
+  return (
+    <FormPage>
+      <LoginForm returnTo={state?.returnTo} />
+    </FormPage>
+  );
+};
 
 export default Login;

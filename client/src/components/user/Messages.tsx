@@ -1,17 +1,29 @@
-import { faCirclePlus, faRotateLeft } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faPenToSquare } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
+import Lightstick from 'components/Lightstick';
 import MessageInputBox from 'components/messages/MessageInputBox';
 import MessagesList from 'components/messages/MessagesList';
 import NewConversation from 'components/messages/NewConversation';
 import MessagesSocket, { sendEvent } from 'components/messages/socket';
 import UserCard, { UserCardProps } from 'components/messages/UserCard';
 import UserCardSkeletonLoader from 'components/messages/UserCardSkeletonLoader';
+import {
+  cardClassName,
+  headingClassName,
+  primaryClassName,
+  secondaryClassName,
+} from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 export type MessageProps = Message;
+
+const pageClassName =
+  'mx-auto flex h-screen-mobile w-full max-w-6xl flex-col px-3 pt-2 pb-3 sm:h-screen-larger ' +
+  'md:px-4 md:pb-4';
 
 type MessagesState = {
   recipient: UserCardProps | null;
@@ -41,11 +53,68 @@ const groupByDay = (messages: MessageProps[] = []) => {
   return days;
 };
 
-const Messages = () => {
-  const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
-  if (!user) window.location.href = '/login';
+const Loading = () => (
+  <div className={pageClassName} aria-busy>
+    <div className="flex h-12 items-center">
+      <h1 className={headingClassName}>Messages</h1>
+    </div>
+    <UserCardSkeletonLoader />
+  </div>
+);
 
+/** Takes the place of the messages when you can't have any. */
+const Unavailable = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className={`${pageClassName} items-center justify-center text-center`}>
+    <Lightstick className="mb-6 h-48 rotate-6" />
+    <h1 className={headingClassName}>{title}</h1>
+    {children}
+  </div>
+);
+
+const Messages = () => {
+  const { user, session } = useAuth();
+
+  // Also waits when a user is remembered, so that a banned one never connects to the chat
+  if (session === 'checking') return <Loading />;
+
+  if (session === 'banned') {
+    return (
+      <Unavailable title="Your account has been banned">
+        <p className="mt-2 max-w-sm text-muted">
+          You can’t read or send messages while you’re banned. Let us know if you think this is a
+          mistake.
+        </p>
+        <Link className={`${secondaryClassName} mt-5`} to="/contact">
+          Contact us
+        </Link>
+      </Unavailable>
+    );
+  }
+
+  // Someone who hasn't finished registering with Discord doesn't have a username yet
+  if (!user?.username) {
+    return (
+      <Unavailable title="Log in to chat with other fans">
+        <p className="mt-2 max-w-sm text-muted">
+          Your messages will be here once you’re logged in. New here? Registering is free.
+        </p>
+        <div className="mt-5 flex gap-2">
+          <Link className={primaryClassName} to="/login" state={{ returnTo: '/messages' }}>
+            Login
+          </Link>
+          <Link className={secondaryClassName} to="/register">
+            Register
+          </Link>
+        </div>
+      </Unavailable>
+    );
+  }
+
+  return <Inbox />;
+};
+
+const Inbox = () => {
+  const [loading, setLoading] = useState(true);
   const { ws, connect, close, reconnect, resetAttempts } = MessagesSocket();
   const [state, dispatch] = useReducer(messagesReducer, { recipient: null, conversations: [] });
   const { recipient, conversations } = state;
@@ -138,84 +207,78 @@ const Messages = () => {
   useEffect(() => scrollToBottom('instant'), [recipient]);
   useEffect(() => scrollToBottom('smooth'), [conversations]);
 
-  if (loading) {
-    return (
-      <div className="h-screen-mobile sm:h-screen-larger">
-        <div className="flex h-full animate-pulse flex-col overflow-hidden bg-gray-200/60">
-          <div className="m-4 flex flex-wrap text-gray-500">
-            <h1 className="mr-4 text-3xl">Messages</h1>
-            <FontAwesomeIcon icon={faCirclePlus} />
-          </div>
-          <UserCardSkeletonLoader />
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <Loading />;
 
   const profile = `/user/${recipient?.username}`;
 
   return (
-    <div className="h-screen-mobile sm:h-screen-larger">
-      <div className="flex h-full flex-col overflow-hidden bg-gray-200/60">
-        <div className="m-4 flex flex-wrap">
-          <h1 className="mr-4 text-3xl text-gray-700">Messages</h1>
-          <div
-            className="cursor-pointer hover:text-once-500"
-            role="button"
-            onClick={() => (recipient ? setRecipient(null) : setDrafting((prev) => !prev))}
-            aria-label={draft || recipient ? 'Back to conversations' : 'New conversation'}
-          >
-            <FontAwesomeIcon icon={draft || recipient ? faRotateLeft : faCirclePlus} />
-          </div>
-        </div>
+    <div className={pageClassName}>
+      <div className="flex h-12 shrink-0 items-center gap-2">
+        <h1 className={headingClassName}>Messages</h1>
+        <button
+          type="button"
+          className="grid h-10 w-10 place-items-center rounded-full text-lg text-accent
+            hover:bg-raised"
+          onClick={() => (recipient ? setRecipient(null) : setDrafting((prev) => !prev))}
+          aria-label={draft || recipient ? 'Back to conversations' : 'New conversation'}
+        >
+          <FontAwesomeIcon icon={draft || recipient ? faArrowLeft : faPenToSquare} />
+        </button>
+      </div>
 
-        {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
-        <div className="flex min-h-0 md:mx-2">
-          <div
-            className={`${recipient ? 'hidden w-1/3 md:flex' : 'flex w-full md:w-1/3'} flex-col`}
-          >
-            <ul className="conversations-scroll-bar min-h-0 w-full overflow-auto">
-              {conversations.map((user) => (
-                <UserCard
-                  convid={user.convid ?? ''}
-                  user={user}
-                  setRecipient={setRecipient}
-                  key={user.convid}
-                />
-              ))}
-            </ul>
-          </div>
-          {recipient && (
-            <div className="flex w-full flex-1 flex-col md:relative md:mx-2">
-              <div
-                className="flex flex-col items-center border-b border-b-slate-300 backdrop-blur-xs"
-              >
-                <a href={profile}>
-                  <Avatar photo={recipient.photo} alt={`${recipient.username} profile`} />
-                </a>
-                <a className="hover:underline" href={profile}>
-                  <h2
-                    className="py-1 text-xl font-bold"
-                    title={
-                      recipient.displayname
-                        ? `${recipient.displayname} (${recipient.username})`
-                        : recipient.username
-                    }
-                  >
-                    {recipient.displayname ?? recipient.username}
-                  </h2>
-                </a>
-              </div>
-              <ul
-                className="messages-scroll-bar h-screen w-full overflow-auto border-x-slate-300 py-1
-                  break-all md:border-x"
-              >
-                <MessagesList messages={messagesByDay} bottomRef={scrollBottomRef} />
-              </ul>
-              <MessageInputBox recipient={recipient} message={message} setMessage={setMessage} />
-            </div>
+      {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
+      <div className="flex min-h-0 flex-1 gap-4">
+        <div className={`${recipient ? 'hidden w-1/3 md:flex' : 'flex w-full md:w-1/3'} flex-col`}>
+          {conversations.length === 0 && (
+            <p className="py-6 text-muted">
+              No messages yet. Start a conversation with the button above.
+            </p>
           )}
+          <ul className="conversations-scroll-bar min-h-0 w-full space-y-2 overflow-auto">
+            {conversations.map((user) => (
+              <UserCard
+                convid={user.convid ?? ''}
+                user={user}
+                isOpen={user.id === recipient?.id}
+                setRecipient={setRecipient}
+                key={user.convid}
+              />
+            ))}
+          </ul>
         </div>
+        {recipient ? (
+          <div className={`${cardClassName} flex min-w-0 flex-1 flex-col overflow-hidden`}>
+            <a className="group flex items-center gap-3 border-b px-4 py-3" href={profile}>
+              <Avatar
+                photo={recipient.photo}
+                alt={`${recipient.username} profile`}
+                className="h-10 w-10 rounded-full bg-tint object-cover"
+              />
+              <h2
+                className="truncate text-lg font-bold group-hover:underline"
+                title={
+                  recipient.displayname
+                    ? `${recipient.displayname} (${recipient.username})`
+                    : recipient.username
+                }
+              >
+                {recipient.displayname || recipient.username}
+              </h2>
+            </a>
+            <ul className="messages-scroll-bar min-h-0 w-full flex-1 overflow-auto py-3 break-all">
+              <MessagesList messages={messagesByDay} bottomRef={scrollBottomRef} />
+            </ul>
+            <MessageInputBox recipient={recipient} message={message} setMessage={setMessage} />
+          </div>
+        ) : (
+          <div
+            className="hidden flex-1 place-content-center justify-items-center gap-4 rounded-2xl
+              border-2 border-dashed text-muted md:grid"
+          >
+            <Lightstick className="h-40 rotate-6" />
+            <p>Pick a conversation to read it here.</p>
+          </div>
+        )}
       </div>
     </div>
   );

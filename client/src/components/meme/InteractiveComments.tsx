@@ -1,4 +1,5 @@
 import Avatar from 'components/Avatar';
+import { inputClassName, primaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { ChangeEvent, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
@@ -87,36 +88,40 @@ const InteractiveComments = ({
 
   return (
     <>
-      <form
-        className="flex flex-wrap items-center justify-center space-y-2 space-x-2 overflow-auto p-1"
-      >
-        <Avatar photo={user?.photo} alt="user by comment box" />
-        <textarea
-          className="m-2 h-6 w-full max-w-2xl overflow-hidden rounded-md border bg-gray-200/60 px-2
-            text-center focus:border-once focus:outline-hidden"
-          name="comment"
-          placeholder="Add comment"
-          value={comment}
-          onChange={handleChange}
+      <form className="flex gap-3 p-4">
+        <Avatar
+          photo={user?.photo}
+          alt="user by comment box"
+          className="h-10 w-10 shrink-0 rounded-full bg-tint object-cover"
         />
-        <div className="w-6 shrink text-sm">
-          <span
-            className={
-              comment.length > MAX_COMMENT_CHAR_LENGTH ? 'font-bold text-error' : undefined
-            }
-          >
-            {comment.length}
-          </span>
+        <div className="min-w-0 flex-1">
+          <textarea
+            className={`${inputClassName} min-h-11 resize-none overflow-hidden`}
+            name="comment"
+            aria-label="Add comment"
+            placeholder="Add comment"
+            rows={1}
+            value={comment}
+            onChange={handleChange}
+          />
+          <div className="mt-2 flex items-center justify-end gap-3 text-sm">
+            <span
+              className={
+                comment.length > MAX_COMMENT_CHAR_LENGTH ? 'font-bold text-error' : 'text-muted'
+              }
+            >
+              {comment.length}
+            </span>
+            <button
+              type="button"
+              className={primaryClassName}
+              onClick={submitComment}
+              disabled={isCommenting}
+            >
+              Comment
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          className={`${isCommenting ? 'cursor-not-allowed bg-once-200' : 'bg-once'} self-center
-            rounded-md p-1 hover:bg-once-400`}
-          onClick={submitComment}
-          disabled={isCommenting}
-        >
-          Comment
-        </button>
       </form>
 
       {comments?.map((comment) => (

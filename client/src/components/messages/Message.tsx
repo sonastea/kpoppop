@@ -27,12 +27,12 @@ const Message = ({
         ${isAuthor ? 'flex-row-reverse' : 'flex-row'}`}
       ref={mostRecent ? ref : null}
     >
-      <div className={`flex max-w-[85%] flex-col text-right ${isAuthor ? 'pr-2' : 'pl-2'}`}>
+      <div className={`flex max-w-[85%] flex-col text-right ${isAuthor ? 'pr-4' : 'pl-4'}`}>
         <div
-          className={`inline-block rounded-xl p-2 px-3 text-left text-xs sm:text-xl ${
+          className={`inline-block rounded-2xl px-4 py-2 text-left ${
             isAuthor
-              ? 'ml-auto self-end rounded-br-sm bg-once-400'
-              : 'self-start rounded-bl-sm bg-gray-300/80'
+              ? 'ml-auto self-end rounded-br-sm bg-primary font-semibold text-on-primary'
+              : 'self-start rounded-bl-sm bg-raised'
             }`}
         >
           <p>{message.content}</p>
@@ -43,7 +43,7 @@ const Message = ({
               isAuthor ? 'text-end' : 'text-start'
             }`}
           >
-            <small className="text-gray-500">{latestDate}</small>
+            <small className="text-muted">{latestDate}</small>
           </div>
         )}
       </div>
@@ -52,7 +52,7 @@ const Message = ({
           className={`mx-3 flex-1 content-center text-xs opacity-0 transition-all duration-300
           group-hover:opacity-100 sm:text-sm ${isAuthor ? 'text-start' : 'text-end'}`}
         >
-          <small className="text-gray-500">{date}</small>
+          <small className="text-muted">{date}</small>
         </div>
       )}
     </li>

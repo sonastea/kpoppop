@@ -1,10 +1,12 @@
 import { faEnvelope } from '@fortawesome/free-regular-svg-icons';
 import { faCheck, faSpinner, faX } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { headingClassName, primaryClassName } from 'components/styles';
 import { useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import { anonymous, send } from 'utils/api';
+import { Button, Field, FormPage } from './FormParts';
 
 type EmailVerificationData = {
   email: string;
@@ -51,93 +53,50 @@ const VerifyEmail = () => {
   if (loading) {
     return (
       <div className="flex h-96 items-end justify-center">
-        <FontAwesomeIcon className="text-6xl" icon={faSpinner} spin />
+        <FontAwesomeIcon className="text-6xl text-muted" icon={faSpinner} spin />
       </div>
     );
   }
 
   if (verified) {
     return (
-      <div
-        className="mx-auto mt-20 flex w-fit flex-col justify-center space-y-6 rounded-md border p-6
-          shadow-md"
-      >
-        <div>
-          <h3 className="py-3 text-center text-lg font-bold text-gray-900 md:text-3xl">
-            <FontAwesomeIcon className="pr-2 text-green-600" icon={faCheck} />
-            Congratulations. Your email is now verified!
-          </h3>
-        </div>
-
-        <a href="/login" className="place-self-center">
-          <button
-            className="place-self-center overflow-hidden rounded-md border-once-400 bg-once-400 p-2
-              font-bold text-gray-900 transition duration-400 hover:bg-once"
-          >
-            Return to login
-          </button>
+      <FormPage>
+        <h1 className={`${headingClassName} text-center`}>Your email is verified</h1>
+        <a href="/login" className={`${primaryClassName} mt-6 w-full`}>
+          Go to login
         </a>
-      </div>
+      </FormPage>
     );
   }
 
   return (
-    <div className="mt-20 flex justify-center">
-      <form
-        className="my-auto h-full space-y-6 rounded-md border p-6 shadow-md"
-        id="email-verify-form"
-        onSubmit={handleSubmit(resendHandler)}
-      >
-        <div className="flex h-auto w-full justify-center">
-          <FontAwesomeIcon className="h-12 md:h-24" icon={faEnvelope} />
+    <FormPage>
+      <form className="space-y-5" id="email-verify-form" onSubmit={handleSubmit(resendHandler)}>
+        <div className="text-center text-5xl text-accent">
+          <FontAwesomeIcon icon={faEnvelope} />
         </div>
-        <h3
-          className={'text-md text-center font-bold whitespace-pre-line text-gray-900 md:text-2xl'}
-        >
-          {verifyError}
-        </h3>
-
-        <div className="label-outline relative grid border-2 focus-within:border-once">
-          <input
-            required
-            placeholder=" "
-            className="block w-full appearance-none place-self-center bg-transparent p-3 text-lg
-              focus:outline-hidden"
-            type="email"
-            {...register('email', {
-              pattern: {
-                value:
-                  // eslint-disable-next-line no-control-regex, max-len
-                  /(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*|"(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21\x23-\x5b\x5d-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])*")@(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|\[(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?|[a-z0-9-]*[a-z0-9]:(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21-\x5a\x53-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])+)\])/,
-                message: 'Please enter a valid email',
-              },
-            })}
-          />
-          <label
-            className="absolute top-0 -z-1 origin-0 bg-white p-3 text-lg text-black/50 duration-300"
-          >
-            Email
-          </label>
-        </div>
-
-        {errors.email?.message && <span className="text-error">{errors.email.message}</span>}
-
-        <div className="grid py-3">
-          <button
-            className={`${isResend && 'cursor-not-allowed'} place-self-center overflow-hidden
-              rounded-md border-once-400 bg-once-400 p-2 font-bold text-gray-900 transition
-              duration-400 hover:bg-once disabled:hover:bg-once-400`}
-            disabled={isResend && true}
-          >
-            Resend verification link
-            {isFailResend === true && <FontAwesomeIcon className="pl-2 text-red-600" icon={faX} />}
-            {isFailResend === false && (
-              <FontAwesomeIcon className="pl-2 text-green-600" icon={faCheck} />
-            )}
-          </button>
-        </div>
+        <h1 className={`${headingClassName} text-center whitespace-pre-line`}>{verifyError}</h1>
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register('email', {
+            pattern: {
+              value:
+                // eslint-disable-next-line no-control-regex, max-len
+                /(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*|"(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21\x23-\x5b\x5d-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])*")@(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|\[(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?|[a-z0-9-]*[a-z0-9]:(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21-\x5a\x53-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])+)\])/,
+              message: 'Please enter a valid email',
+            },
+          })}
+        />
+        <Button type="submit" disabled={!!isResend}>
+          Resend verification link
+          {isFailResend === true && <FontAwesomeIcon className="ml-2" icon={faX} />}
+          {isFailResend === false && <FontAwesomeIcon className="ml-2" icon={faCheck} />}
+        </Button>
       </form>
-    </div>
+    </FormPage>
   );
 };
 

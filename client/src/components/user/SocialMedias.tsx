@@ -27,11 +27,11 @@ const SocialMedias = ({ socialMedias: socials }: SocialMediasProps) => {
       <div className="flex justify-center lg:flex-wrap">
         {socials.map((social: SocialMediaLink) => {
           return (
-            <div className="m-3 hover:text-once-700" key={social.uuid}>
+            <div className="m-3 hover:text-accent" key={social.uuid}>
               <div className="space-x-1">
                 <Suspense
                   fallback={
-                    <span className="inline-block h-6 w-6 rounded-full bg-gray-200 align-bottom" />
+                    <span className="inline-block h-6 w-6 rounded-full bg-raised align-bottom" />
                   }
                 >
                   <SocialIcon
@@ -41,7 +41,7 @@ const SocialMedias = ({ socialMedias: socials }: SocialMediasProps) => {
                   />
                 </Suspense>
                 <a className="align-sub" href={`${social.url}`} aria-label={social.url}>
-                  <p className="hidden align-bottom text-xl lg:inline">{social.title}</p>
+                  <p className="hidden align-bottom text-lg lg:inline">{social.title}</p>
                 </a>
               </div>
             </div>

@@ -11,7 +11,11 @@ export const showDefault = (e: SyntheticEvent<HTMLImageElement>, defaultSrc: str
 
 type AvatarProps = { photo?: string | null; alt: string; className?: string };
 
-const Avatar = ({ photo, alt, className = 'h-12 w-12 rounded-full' }: AvatarProps) => (
+const Avatar = ({
+  photo,
+  alt,
+  className = 'h-12 w-12 rounded-full bg-tint object-cover',
+}: AvatarProps) => (
   <picture>
     {photo && !isDataUrl(photo) && (
       <source media="(max-width: 639px)" srcSet={resized(photo, 72, 72)} />

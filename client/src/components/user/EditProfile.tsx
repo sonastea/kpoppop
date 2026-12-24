@@ -1,17 +1,12 @@
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
+import { primaryClassName, secondaryClassName } from 'components/styles';
 import useDataUrl from 'hooks/useDataUrl';
 import { FormEvent, useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
-import {
-  Card,
-  ImageField,
-  primaryClassName,
-  secondaryClassName,
-  TextField,
-} from './EditProfileParts';
+import { Card, ImageField, TextField } from './EditProfileParts';
 import EditProfilePhoto from './EditProfilePhoto';
 import ProfileHeader from './ProfileHeader';
 import { EditSocialLinkFormData, SocialMediaLink } from './SocialMedias';
@@ -156,9 +151,9 @@ const EditProfile = () => {
         </div>
         <p
           role="status"
-          className={`absolute top-3 right-3 rounded-full px-3 py-1 text-xs font-semibold shadow-xs
+          className={`absolute top-3 right-3 rounded-full px-3 py-1 text-xs font-semibold
             transition-colors duration-200 ${
-              isChanged ? 'bg-once-800 text-white' : 'bg-white text-slate-600'
+              isChanged ? 'bg-primary text-on-primary' : 'bg-card text-muted'
             }`}
         >
           {isChanged ? 'Preview, not saved yet' : 'Preview'}
@@ -194,7 +189,7 @@ const EditProfile = () => {
                   file={banner}
                   onPick={setBanner}
                 />
-                <div className="flex justify-end gap-2 border-t border-gray-200 pt-4">
+                <div className="flex justify-end gap-2 border-t pt-4">
                   <button className={secondaryClassName} type="button" onClick={cancel}>
                     Cancel
                   </button>
@@ -214,23 +209,20 @@ const EditProfile = () => {
               <ul className="mb-5 space-y-2">
                 {socials.map(({ uuid, title, url }) => (
                   <li
-                    className="flex items-center justify-between gap-2 rounded-md bg-gray-100 py-2
+                    className="flex items-center justify-between gap-2 rounded-lg bg-raised py-2
                       pr-2 pl-3"
                     key={uuid}
                   >
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{title}</p>
-                      <a
-                        className="block truncate text-sm text-slate-600 hover:underline"
-                        href={url}
-                      >
+                      <a className="block truncate text-sm text-muted hover:underline" href={url}>
                         {url}
                       </a>
                     </div>
                     <button
                       type="button"
                       aria-label={`Remove ${title || url}`}
-                      className="shrink-0 rounded-md px-3 py-2 text-red-600 hover:bg-red-100"
+                      className="shrink-0 rounded-full px-3 py-2 text-error hover:bg-card"
                       onClick={() => deleteSocial(uuid)}
                     >
                       <FontAwesomeIcon icon={faTrashCan} />
@@ -240,7 +232,7 @@ const EditProfile = () => {
               </ul>
             )}
             {isFull ? (
-              <p className="text-sm text-slate-500">Remove a link to add another one.</p>
+              <p className="text-sm text-muted">Remove a link to add another one.</p>
             ) : (
               <form className="space-y-5" onSubmit={handleSubmit(addSocial)}>
                 <TextField

@@ -30,6 +30,7 @@ describe('Render app according to authentication status', () => {
     expectLinks('Home', '/');
     expectLinks('Register', '/register');
     expectLinks('Login', '/login');
+    expectLinks('Messages', '/messages');
     expect(screen.queryByText('mockUser')).not.toBeInTheDocument();
     expect(screen.queryByText('Logout')).not.toBeInTheDocument();
 
@@ -41,6 +42,7 @@ describe('Render app according to authentication status', () => {
     renderApp();
 
     expectLinks('Home', '/');
+    expectLinks('Messages', '/messages');
     expect(screen.queryByRole('link', { name: 'Login' })).not.toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: 'mockUser' }));

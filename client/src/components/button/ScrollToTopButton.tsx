@@ -26,12 +26,12 @@ const ScrollToTopButton = () => {
   return (
     <button
       aria-label="Scroll to top"
-      className="group fixed right-4 bottom-4 z-50 text-3xl md:right-8 md:bottom-8"
+      className="group fixed right-4 bottom-4 z-5 rounded-full text-4xl md:right-8 md:bottom-8"
       onClick={scrollToTop}
     >
       <FontAwesomeIcon
         icon={faCircleArrowUp}
-        className="rounded-full bg-white text-once-700/70 group-hover:text-once-700"
+        className="rounded-full bg-on-primary text-primary group-hover:text-primary-hover"
       />
     </button>
   );

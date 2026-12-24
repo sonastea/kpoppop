@@ -1,22 +1,26 @@
-import { faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpFromBracket, faBars, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth } from 'contexts/AuthContext';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import useUploadMeme from './meme/hooks/useUploadMeme';
+import { primaryClassName } from './styles';
+import ThemeToggle from './ThemeToggle';
 
 // Most of what this needs is for its menu, which is no use when you're logged out
 const NavBarLoggedIn = lazy(() => import('./NavBarLoggedIn'));
 
 const HOME = { name: 'Home', to: '/' };
+const MESSAGES = { name: 'Messages', to: '/messages' };
 const CONTACT = { name: 'Contact', to: '/contact' };
 const LOGGED_OUT = [
   { name: 'Login', to: '/login' },
   { name: 'Register', to: '/register' },
 ];
 
-const linkClassName = 'p-2 font-semibold border-b-2 duration-150 hover:border-once';
+const linkClassName = 'rounded-full px-4 py-2 font-semibold transition-colors duration-150';
+const currentClassName = 'bg-tint text-accent';
 
 const Logo = ({ className }: { className: string }) => (
   <img src="/images/header_logo.png" alt="Kpoppop Logo" className={`${className} object-contain`} />
@@ -26,31 +30,33 @@ const NavBar = () => {
   const { user, logout } = useAuth();
   const { setShowUploadMeme } = useUploadMeme();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [isMobileNavOpen, setMobileNav] = useState(false);
   const username = user?.username;
-  const canUploadHere = pathname === '/' || pathname === '/memes';
 
   const toggleMobileNav = () => setMobileNav((open) => !open);
   const closeMobileNav = () => setMobileNav(false);
 
-  const toggleUploadMemeModal = () => {
+  const upload = () => {
     if (!user) {
       toast.error('You must be logged in to upload.');
-    } else if (canUploadHere) {
-      setShowUploadMeme();
-      closeMobileNav();
+      return;
     }
+    // The form is a part of the home page
+    if (pathname !== '/' && pathname !== '/memes') navigate('/');
+    setShowUploadMeme(true);
+    closeMobileNav();
   };
 
   const mobileNavItems = username
     ? [
         HOME,
-        { name: 'Messages', to: '/messages' },
+        MESSAGES,
         { name: 'Profile', to: `/user/${username}` },
         { name: 'Settings', to: '/profile/settings' },
         CONTACT,
       ]
-    : [HOME, CONTACT, ...LOGGED_OUT];
+    : [HOME, MESSAGES, CONTACT, ...LOGGED_OUT];
 
   useEffect(() => {
     document.body.classList.toggle('fixed', isMobileNavOpen);
@@ -60,127 +66,120 @@ const NavBar = () => {
     <Link
       key={to}
       to={to}
-      className={`${linkClassName} ${pathname === to ? 'border-once' : 'border-transparent'}`}
+      aria-current={pathname === to ? 'page' : undefined}
+      className={`${linkClassName} ${pathname === to ? currentClassName : 'hover:bg-raised'}`}
     >
       {name}
     </Link>
   );
 
   return (
-    <nav className="site-nav fixed z-10 w-full bg-white shadow-md">
-      <div className="mx-auto md:max-w-(--breakpoint-2xl)">
-        <div className="flex flex-wrap justify-between overflow-hidden md:overflow-visible">
-          <div className="flex shrink-0 space-x-2">
-            <Link
-              aria-label="Home"
-              className="m-2 flex h-10 grow-0 items-center sm:h-16"
-              reloadDocument
-              to="/"
-            >
-              <Logo className="h-full w-16 md:w-24" />
-            </Link>
+    <nav className="site-nav fixed z-10 w-full border-b border-line bg-card">
+      <div
+        className="mx-auto flex h-nav-mobile items-center gap-1 px-3 sm:h-nav-larger
+          md:max-w-(--breakpoint-2xl) md:px-4"
+      >
+        <Link aria-label="Home" className="mr-3 flex shrink-0 items-center" reloadDocument to="/">
+          <Logo className="h-10 sm:h-12" />
+        </Link>
 
-            <div className="hidden items-center space-x-1 text-slate-900 md:flex">
-              {desktopLink(HOME)}
-              {desktopLink(CONTACT)}
-              <button
-                className={`${linkClassName} border-transparent
-                  ${canUploadHere ? '' : 'cursor-not-allowed! border-none text-slate-900/50'}`}
-                onClick={toggleUploadMemeModal}
-              >
-                Upload
-              </button>
-            </div>
-          </div>
+        <div className="hidden items-center gap-1 md:flex">
+          {desktopLink(HOME)}
+          {desktopLink(MESSAGES)}
+          {desktopLink(CONTACT)}
+        </div>
 
+        <div className="ml-auto flex min-w-0 items-center gap-1">
+          <button
+            type="button"
+            className={`${primaryClassName} mr-1 shrink-0 max-md:px-3.5`}
+            onClick={upload}
+          >
+            <FontAwesomeIcon className="md:mr-2" icon={faArrowUpFromBracket} />
+            <span className="max-md:sr-only">Upload</span>
+          </button>
+          <ThemeToggle />
           {username ? (
             <Suspense
               fallback={
-                <span className="hidden items-center p-2 font-semibold text-once-900 md:flex">
-                  {username}
-                </span>
+                <span className="hidden items-center px-4 font-semibold md:flex">{username}</span>
               }
             >
               <NavBarLoggedIn username={username} logout={logout} />
             </Suspense>
           ) : (
-            <div className="hidden items-center space-x-2 md:flex">
-              {LOGGED_OUT.map(desktopLink)}
-            </div>
+            <div className="hidden items-center gap-1 md:flex">{LOGGED_OUT.map(desktopLink)}</div>
           )}
-
-          <div className="m-2 flex flex-wrap items-center md:hidden">
-            {username && <span className="font-semibold text-once-900">{username}</span>}
-            <button aria-label="Mobile menu toggle" onClick={toggleMobileNav}>
-              <svg
-                className={`${isMobileNavOpen ? 'rounded-xl bg-once-200' : ''} ml-1 h-8 w-8`}
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </button>
-          </div>
-
-          <div
-            className={`${isMobileNavOpen ? 'flex' : 'hidden'} fixed z-50 h-screen w-screen
-              bg-transparent backdrop-brightness-50 duration-150 md:hidden`}
-            onClick={closeMobileNav}
-            aria-label="Toggle mobile nav"
-          />
-
-          <div
-            id="mobileNav"
-            className={`${isMobileNavOpen ? '' : 'translate-x-full duration-100'} fixed right-0
-              z-100 h-screen w-3/4 transform overflow-auto rounded-l bg-white py-6 pr-10 pl-6
-              shadow-md duration-300 ease-in-out sm:w-64 md:hidden`}
+          {username && <span className="truncate font-semibold md:hidden">{username}</span>}
+          <button
+            type="button"
+            aria-label="Mobile menu toggle"
+            aria-expanded={isMobileNavOpen}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl
+              hover:bg-raised md:hidden"
+            onClick={toggleMobileNav}
           >
-            <Link className="inline-block w-32 sm:w-48" aria-label="Home" to="/">
-              <Logo className="h-full w-full" />
-            </Link>
-            <button
-              className="absolute top-4 right-4 sm:top-7 sm:right-6"
-              aria-label="Toggle mobile nav"
+            <FontAwesomeIcon icon={faBars} />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={`fixed inset-0 z-50 bg-black/50 transition-opacity duration-200 md:hidden
+          ${isMobileNavOpen ? '' : 'pointer-events-none opacity-0'}`}
+        onClick={closeMobileNav}
+        aria-hidden
+      />
+
+      <div
+        id="mobileNav"
+        inert={!isMobileNavOpen}
+        className={`${isMobileNavOpen ? '' : 'invisible translate-x-full'} fixed top-0 right-0 z-100
+          flex h-dvh w-3/4 max-w-xs flex-col gap-6 overflow-auto rounded-l-2xl bg-card p-5
+          transition-[translate,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]
+          motion-reduce:transition-none md:hidden`}
+      >
+        <div className="flex items-center justify-between">
+          <Link aria-label="Home" to="/" reloadDocument>
+            <Logo className="h-14" />
+          </Link>
+          <button
+            type="button"
+            className="grid h-10 w-10 place-items-center rounded-full text-xl hover:bg-raised"
+            aria-label="Close menu"
+            onClick={closeMobileNav}
+          >
+            <FontAwesomeIcon icon={faXmark} />
+          </button>
+        </div>
+        <div className="flex flex-col gap-1">
+          {mobileNavItems.map(({ name, to }) => (
+            <Link
+              to={to}
+              aria-current={pathname === to ? 'page' : undefined}
+              className={`${linkClassName}
+              ${pathname === to ? currentClassName : 'hover:bg-raised'}`}
               onClick={closeMobileNav}
+              key={to}
+              reloadDocument={to === '/'}
             >
-              <FontAwesomeIcon className="text-2xl" icon={faXmark} />
-            </button>
-            <div className="mt-6 mb-4 h-px w-full bg-gray-300/80" />
-            <nav className="flex flex-col overflow-hidden overflow-x-auto">
-              {mobileNavItems.map(({ name, to }) => (
-                <Link
-                  to={to}
-                  className={`${
-                    pathname === to
-                      ? 'rounded-md bg-slate-200/80 font-semibold text-thrice'
-                      : 'bg-transparent'
-                  } p-2 hover:underline`}
-                  onClick={closeMobileNav}
-                  key={to}
-                  reloadDocument={to === '/'}
-                >
-                  {name}
-                </Link>
-              ))}
-              {username && (
-                <>
-                  <button className="flex p-2 hover:underline" onClick={toggleUploadMemeModal}>
-                    Upload
-                  </button>
-                  <button className="flex p-2 hover:underline" onClick={logout}>
-                    Logout
-                  </button>
-                </>
-              )}
-            </nav>
-          </div>
+              {name}
+            </Link>
+          ))}
+          {username && (
+            <>
+              <button
+                type="button"
+                className={`${linkClassName} text-left hover:bg-raised`}
+                onClick={logout}
+              >
+                Logout
+              </button>
+              <button type="button" className={`${primaryClassName} mt-4`} onClick={upload}>
+                Upload a meme
+              </button>
+            </>
+          )}
         </div>
       </div>
     </nav>
