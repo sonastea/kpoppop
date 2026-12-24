@@ -67,4 +67,11 @@ Reference for creating [ssl certificate](https://stackoverflow.com/questions/101
 - `nginx/nginx.conf` is for development. https://localhost:8443 has the site, the messages and the
   previews of links. It uses the containers of `docker compose up`, or whatever runs on your computer
   after `docker compose up -d database redis private-detector nginx`.
-- `nginx/kpoppop_web.conf` is the one of the server, docker-compose.yml doesn't use it.
+- The others are copies of what the server has in `~/docker_volumes/edge`. Nothing deploys them, so
+  change both. `tunnel.env` is only on the server, it has the token of cloudflared.
+
+  | Here                            | On the server        |
+  | ------------------------------- | -------------------- |
+  | `nginx/kpoppop_web.conf`        | `client.conf`        |
+  | `nginx/edge/nginx.conf`         | `nginx.conf`         |
+  | `nginx/edge/docker-compose.yml` | `docker-compose.yml` |

@@ -1,0 +1,24 @@
+services:
+  web:
+    container_name: kpoppop_web
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./client.conf:/etc/nginx/conf.d/default.conf:ro
+      # The GitHub Action uploads the client here
+      - ../nginxproxymanager/data/www/kpoppop:/srv/kpoppop:ro
+
+  cloudflared:
+    container_name: cloudflared
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    env_file: tunnel.env
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+networks:
+  default:
+    name: nginxproxymanager_default
+    external: true
