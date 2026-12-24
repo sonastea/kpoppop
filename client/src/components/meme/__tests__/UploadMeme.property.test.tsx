@@ -11,6 +11,9 @@ vi.mock('../MemeAPI');
 vi.mock('../IdentifyImage');
 vi.mock('../CompressImage', () => ({ compressImage: async (image: File) => image }));
 
+URL.createObjectURL = () => 'blob:preview';
+URL.revokeObjectURL = () => {};
+
 type Pick = { type: string; prediction: PredictionType; slow: boolean };
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
@@ -39,7 +42,7 @@ const post = async (picks: Pick[]) => {
     await settle();
   }
 
-  fireEvent.change(screen.getByLabelText('title'), { target: { value: 'A nice picture' } });
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A nice picture' } });
   fireEvent.submit(document.querySelector('form')!);
   await settle();
 
@@ -52,9 +55,8 @@ const post = async (picks: Pick[]) => {
 };
 
 test("Files picked before the last one don't affect the post", async () => {
-  URL.createObjectURL = () => 'blob:preview';
   const pick: fc.Arbitrary<Pick> = fc.record({
-    type: fc.constantFrom('image/png', 'image/jpeg', 'image/gif', 'video/mp4'),
+    type: fc.constantFrom('image/png', 'image/jpeg', 'image/gif'),
     prediction: fc.record({
       className: fc.constantFrom('Drawing', 'Hentai', 'Neutral', 'Porn', 'Sexy'),
       probability: fc.double({ min: 0, max: 1, noNaN: true }),
@@ -73,33 +75,14 @@ test("Files picked before the last one don't affect the post", async () => {
   );
 });
 
+const pickPhoto = async () => {
+  vi.mocked(identifyImage).mockResolvedValue({ className: 'Neutral', probability: 1 });
+  const files = [new File(['x'], 'photo.png', { type: 'image/png' })];
+  fireEvent.input(screen.getByLabelText('Photo'), { target: { files } });
+  await settle();
+};
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-
-test('The preview and the post both use the latest url', async () => {
-  const url = fc.option(fc.webUrl(), { nil: '' });
-
-  await fc.assert(
-    fc.asyncProperty(fc.array(url, { minLength: 1, maxLength: 4 }), async (urls) => {
-      const latest = urls[urls.length - 1];
-      vi.mocked(submitMeme)
-        .mockReset()
-        .mockReturnValue(new Promise(() => {}));
-      useUploadMeme.setState({ showUploadMeme: true });
-      render(<UploadMeme />);
-
-      type('title', 'A nice picture');
-      for (const url of urls) type('url', url);
-      expect(screen.queryByAltText('previewURL thumbnail')?.getAttribute('src') ?? '').toBe(latest);
-
-      // Like pressing Enter, which doesn't blur the input first
-      fireEvent.submit(document.querySelector('form')!);
-      await settle();
-      const sent = vi.mocked(submitMeme).mock.calls.map(([data]) => data.get('url'));
-      expect(sent).toEqual(latest === '' ? [] : [latest]);
-    })
-  );
-});
 
 test('A title is either sent or explained', async () => {
   await fc.assert(
@@ -110,8 +93,8 @@ test('A title is either sent or explained', async () => {
       useUploadMeme.setState({ showUploadMeme: true });
       render(<UploadMeme />);
 
-      type('url', 'https://example.com/heart.png');
-      type('title', 'b'.repeat(length));
+      await pickPhoto();
+      type('Title', 'b'.repeat(length));
       fireEvent.submit(document.querySelector('form')!);
       await settle();
 
@@ -137,8 +120,8 @@ test('Only a missing session is reported as being logged out', async () => {
       useUploadMeme.setState({ showUploadMeme: true });
       render(<UploadMeme />);
 
-      type('url', 'https://example.com/heart.png');
-      type('title', 'A nice picture');
+      await pickPhoto();
+      type('Title', 'A nice picture');
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       fireEvent.submit(document.querySelector('form')!);
       for (let i = 0; i < 5; i++) await act(() => new Promise((resolve) => setImmediate(resolve)));
@@ -153,4 +136,24 @@ test('Only a missing session is reported as being logged out', async () => {
     }),
     { plugins: [fc.afterEach(() => void vi.useRealTimers())] }
   );
+});
+
+test('A dropped photo shows and can be removed again', async () => {
+  vi.mocked(identifyImage).mockResolvedValue({ className: 'Neutral', probability: 1 });
+  useUploadMeme.setState({ showUploadMeme: true });
+  render(<UploadMeme />);
+  const drop = (...files: File[]) =>
+    fireEvent.drop(screen.getByText('PNG, JPG or GIF'), { dataTransfer: { files } });
+  const photo = new File(['x'], 'photo.png', { type: 'image/png' });
+
+  drop(new File(['x'], 'notes.txt', { type: 'text/plain' }));
+  drop(photo, photo);
+  expect(screen.queryByAltText('Preview')).not.toBeInTheDocument();
+
+  drop(photo);
+  expect(await screen.findByAltText('Preview')).toBeInTheDocument();
+  await settle();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
+  expect(screen.queryByAltText('Preview')).not.toBeInTheDocument();
+  expect(screen.getByText('PNG, JPG or GIF')).toBeInTheDocument();
 });

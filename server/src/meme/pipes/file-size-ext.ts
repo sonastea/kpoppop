@@ -14,7 +14,7 @@ export class FileSizeExtValidator implements PipeTransform {
 
     if (value.size > this.MAX_SIZE) {
       throw new UnprocessableEntityException(
-        `Files greater than ${this.MAX_SIZE / (10 * 6)}MB are not allowed.`
+        `Files greater than ${this.MAX_SIZE / 1e6}MB are not allowed.`
       );
     }
 
