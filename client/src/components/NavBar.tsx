@@ -2,12 +2,14 @@ import { faArrowUpFromBracket, faBars } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { isModerator, useAuth } from 'contexts/AuthContext';
 import useStartUpload from 'hooks/useStartUpload';
+import useUnreadMessages from 'hooks/useUnreadMessages';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import BottomNav from './BottomNav';
 import useUploadMeme from './meme/hooks/useUploadMeme';
 import { iconButtonClassName, primaryClassName } from './styles';
 import ThemeToggle from './ThemeToggle';
+import UnreadBadge from './UnreadBadge';
 
 // Most of what this needs is for its menu, which is no use when you're logged out
 const NavBarLoggedIn = lazy(() => import('./NavBarLoggedIn'));
@@ -39,6 +41,7 @@ const NavBar = () => {
   const username = user?.username;
 
   const upload = useStartUpload();
+  const unread = useUnreadMessages();
 
   // Continues what somebody had to log in for
   const shouldUpload = !!username && params.has('upload');
@@ -65,6 +68,7 @@ const NavBar = () => {
       className={`${linkClassName} ${pathname === to ? currentClassName : 'hover:bg-raised'}`}
     >
       {name}
+      {to === MESSAGES.to && <UnreadBadge count={unread} className="ml-2 inline-block" />}
     </Link>
   );
 
@@ -137,7 +141,7 @@ const NavBar = () => {
           />
         )}
       </Suspense>
-      <BottomNav username={username} onUpload={upload} />
+      <BottomNav username={username} unread={unread} onUpload={upload} />
     </>
   );
 };

@@ -4,6 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { render, screen } from 'utils/test-utils';
 import { describe, expect, test, vi } from 'vitest';
 
+vi.mock('components/messages/MessagesAPI', () => ({
+  fetchUnreadCount: async () => ({ count: 0 }),
+}));
+
 const renderApp = (options?: Parameters<typeof render>[1]) =>
   render(
     <MemoryRouter initialEntries={['/']}>

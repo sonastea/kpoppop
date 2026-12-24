@@ -19,6 +19,7 @@ import {
   secondaryClassName,
 } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
+import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { type UIEvent, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -238,6 +239,10 @@ const Inbox = () => {
   useEffect(() => {
     if (isAtBottom.current) scrollToBottom(smoothly());
   }, [conversations, pending]);
+
+  useEffect(() => {
+    if (!loading) setUnreadCount(conversations.reduce((sum, { unread }) => sum + unread, 0));
+  }, [conversations, loading]);
 
   const handleScroll = ({ currentTarget: list }: UIEvent<HTMLUListElement>) => {
     const gap = list.scrollHeight - list.scrollTop - list.clientHeight;

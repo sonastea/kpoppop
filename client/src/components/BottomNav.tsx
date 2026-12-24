@@ -5,28 +5,33 @@ import {
   faUser,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
+import UnreadBadge from './UnreadBadge';
 
 const itemClassName =
   'flex min-w-0 flex-col items-center justify-center gap-1 text-xs font-semibold ' +
   '-outline-offset-2 transition-[background-color,color] duration-150 active:bg-raised';
 
+type BottomNavProps = { username?: string; unread: number; onUpload: () => void };
+
 /** The nav of phones, within reach of a thumb. Everything else is in the menu of the top bar. */
-const BottomNav = ({ username, onUpload }: { username?: string; onUpload: () => void }) => {
+const BottomNav = ({ username, unread, onUpload }: BottomNavProps) => {
   const { pathname } = useLocation();
 
-  const link = (name: string, to: string, icon: typeof faHouse) => {
+  const link = (name: string, to: string, icon: typeof faHouse, badge?: ReactNode) => {
     const isCurrent = pathname === to;
     return (
       <Link
         to={to}
         aria-current={isCurrent ? 'page' : undefined}
-        className={`${itemClassName} ${isCurrent ? 'text-accent' : 'text-muted'}`}
+        className={`relative ${itemClassName} ${isCurrent ? 'text-accent' : 'text-muted'}`}
         // Gets the latest posts, like the logo
         reloadDocument={to === '/'}
       >
         <FontAwesomeIcon className="text-xl" icon={icon} />
         {name}
+        {badge}
       </Link>
     );
   };
@@ -42,7 +47,12 @@ const BottomNav = ({ username, onUpload }: { username?: string; onUpload: () => 
         <FontAwesomeIcon className="text-xl" icon={faArrowUpFromBracket} />
         Upload
       </button>
-      {link('Messages', '/messages', faMessage)}
+      {link(
+        'Messages',
+        '/messages',
+        faMessage,
+        <UnreadBadge count={unread} className="absolute top-1 left-1/2 ml-1" />
+      )}
       {username ? link('Profile', `/user/${username}`, faUser) : link('Log in', '/login', faUser)}
     </nav>
   );
