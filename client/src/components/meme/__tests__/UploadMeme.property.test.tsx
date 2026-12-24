@@ -1,5 +1,4 @@
 import * as fc from 'fast-check';
-import { toast } from 'react-toastify/unstyled';
 import { act, cleanup, fireEvent, render, screen } from 'utils/test-utils';
 import { expect, test, vi } from 'vitest';
 import useUploadMeme from '../hooks/useUploadMeme';
@@ -78,7 +77,7 @@ test("Files picked before the last one don't affect the post", async () => {
 const pickPhoto = async () => {
   vi.mocked(identifyImage).mockResolvedValue({ className: 'Neutral', probability: 1 });
   const files = [new File(['x'], 'photo.png', { type: 'image/png' })];
-  fireEvent.input(screen.getByLabelText('Photo'), { target: { files } });
+  fireEvent.input(screen.getByLabelText(/a photo/i, { selector: 'input' }), { target: { files } });
   await settle();
 };
 const type = (label: string, value: string) =>
@@ -100,7 +99,7 @@ test('A title is either sent or explained', async () => {
 
       const valid = length >= 3 && length <= 320;
       expect(submitMeme).toHaveBeenCalledTimes(valid ? 1 : 0);
-      expect(screen.queryAllByText(/^Title must be/)).toHaveLength(valid ? 0 : 1);
+      expect(screen.queryAllByText(/^Use at (least|most)/)).toHaveLength(valid ? 0 : 1);
     }),
     // Both sides of each limit
     { examples: [[2], [3], [320], [321]] }
@@ -108,12 +107,10 @@ test('A title is either sent or explained', async () => {
 });
 
 test('Only a missing session is reported as being logged out', async () => {
-  const error = vi.spyOn(toast, 'error');
   const status = fc.oneof(fc.constantFrom(401, 403), fc.integer({ min: 400, max: 599 }));
 
   await fc.assert(
     fc.asyncProperty(status, async (status) => {
-      error.mockClear();
       vi.mocked(submitMeme).mockResolvedValue(
         Response.json({ message: 'Not allowed.' }, { status })
       );
@@ -130,9 +127,8 @@ test('Only a missing session is reported as being logged out', async () => {
 
       const loggedOut = status === 401 || status === 403;
       const message = status === 422 ? 'Not allowed.' : 'Upload failed.';
-      expect(error.mock.calls).toEqual([
-        [loggedOut ? 'You must be logged in to submit a meme.' : message],
-      ]);
+      const problem = loggedOut ? 'You must be logged in to submit a meme.' : message;
+      expect(screen.getByText(problem)).toHaveAttribute('role', 'alert');
     }),
     { plugins: [fc.afterEach(() => void vi.useRealTimers())] }
   );

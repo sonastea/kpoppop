@@ -1,6 +1,5 @@
 import imageCompression from 'browser-image-compression';
 import libUrl from 'browser-image-compression/dist/browser-image-compression.js?url';
-import { toast } from 'react-toastify/unstyled';
 
 const options = {
   // Its worker gets this from jsDelivr otherwise, which the Content-Security-Policy blocks
@@ -19,8 +18,8 @@ export const compressImage = async (image: File): Promise<File> => {
 
     return file;
   } catch (error) {
+    // The original works too, it only takes longer
     console.error(error);
-    toast.error('There was a problem while compressing your image.');
     return image;
   }
 };
