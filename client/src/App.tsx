@@ -22,7 +22,7 @@ const Layout = () => {
         limit={3}
       />
       <NavBar />
-      <div className="mt-nav-mobile w-full sm:mt-nav-larger">
+      <div className="mt-nav-mobile w-full pb-(--bottom-nav) sm:mt-nav-larger">
         <Outlet />
       </div>
     </>

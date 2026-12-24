@@ -9,6 +9,15 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* Use these instead of fixed colors, so that both themes work without `dark:` everywhere */
+/* How much of the screen the nav at the bottom of phones covers */
+:root {
+  --bottom-nav: 3.5rem;
+
+  @media (width >= 48rem) {
+    --bottom-nav: 0px;
+  }
+}
+
 :root {
   color-scheme: light;
   --page: #f8f6f7;
@@ -119,6 +128,10 @@
 
 .site-nav {
   view-transition-name: nav;
+}
+
+.bottom-nav {
+  view-transition-name: bottom-nav;
 }
 
 ::view-transition-group(meme) {

@@ -32,8 +32,8 @@ const Crowd = ({ className = '' }: { className?: string }) => (
   <svg
     viewBox={`0 0 ${WIDTH} 220`}
     preserveAspectRatio="xMidYMax slice"
-    className={`pointer-events-none fixed inset-x-0 bottom-0 h-[clamp(9rem,24vh,14rem)] w-full
-      ${className}`}
+    className={`pointer-events-none fixed inset-x-0 bottom-(--bottom-nav) h-[clamp(9rem,24vh,14rem)]
+      w-full ${className}`}
     aria-hidden
   >
     <defs>
