@@ -1,10 +1,11 @@
 import { MessageProps } from 'components/user/Messages';
-import { memo, RefObject } from 'react';
+import { memo } from 'react';
 import Message from './Message';
 
 export type MessageModalProps = {
   daysFromNow: number;
   message: MessageProps;
+  name: string;
   mostRecent: boolean;
   showDate: boolean;
 };
@@ -12,13 +13,14 @@ export type MessageModalProps = {
 type MessagesListProps = {
   /** Keyed by the day they were sent on. */
   messages: Record<string, MessageProps[]>;
-  bottomRef: RefObject<HTMLLIElement | null>;
+  /** Who the conversation is with. */
+  name: string;
 };
 
 const DAY = 86400000;
 
 // Memoized so that typing a message doesn't render the whole conversation on every key
-const MessagesList = memo(({ messages, bottomRef }: MessagesListProps) => {
+const MessagesList = memo(({ messages, name }: MessagesListProps) => {
   const today = Date.parse(new Date().toISOString().split('T')[0]);
 
   return Object.entries(messages).map(([date, msgs]) => {
@@ -34,7 +36,7 @@ const MessagesList = memo(({ messages, bottomRef }: MessagesListProps) => {
           mostRecent={mostRecent}
           key={date + index}
           showDate={mostRecent && daysFromNow === 0}
-          ref={bottomRef}
+          name={name}
         />
       );
     });

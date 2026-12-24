@@ -17,24 +17,31 @@ const NewConversation = ({
     if (username.length < 1) {
       setError('Please enter a valid username.');
     } else {
-      findUserIfExists(username).then((user) => {
-        if (user.errors?.User) setError('Username does not exist.');
+      findUserIfExists(username).then(
+        (user) => {
+          if (user.errors?.User) setError('Username does not exist.');
 
-        if (user.id) {
-          setDrafting(false);
-          setRecipient(user);
-        }
-      });
+          if (user.id) {
+            setDrafting(false);
+            setRecipient(user);
+          }
+        },
+        () => setError('Unable to look for them. Please try again.')
+      );
     }
   };
 
   return (
-    <div className="mb-4 w-full shrink-0 md:w-1/3">
+    <div className="mb-3 w-full shrink-0 p-px">
       <div className="flex gap-2">
         <input
           className={inputClassName}
-          aria-label="Send to username"
-          placeholder="Send to username"
+          autoFocus
+          autoCapitalize="none"
+          autoComplete="off"
+          aria-label="Username"
+          aria-invalid={!!error}
+          placeholder="Their username"
           value={username}
           onChange={(e) => {
             setUsername(e.target.value);
@@ -48,7 +55,9 @@ const NewConversation = ({
           Start
         </button>
       </div>
-      {error && <p className="mt-1 text-sm text-error">{error}</p>}
+      <p role="alert" className="text-sm text-error not-empty:mt-1">
+        {error}
+      </p>
     </div>
   );
 };

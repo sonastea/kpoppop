@@ -1,55 +1,44 @@
 import { faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useAuth } from 'contexts/AuthContext';
-import { Message } from 'proto/ipc/ts/messages';
-import { KeyboardEvent } from 'react';
-import MessagesSocket from './socket';
-import { UserCardProps } from './UserCard';
+import { KeyboardEvent, useRef } from 'react';
 
-const MessageInputBox = ({
-  recipient,
-  message,
-  setMessage,
-}: {
-  recipient: UserCardProps;
+type MessageInputBoxProps = {
   message: string;
-  setMessage: React.Dispatch<React.SetStateAction<string>>;
-}) => {
-  const { user } = useAuth();
-  const ws = MessagesSocket((socket) => socket.ws);
+  setMessage: (message: string) => void;
+  onSend: (message: string) => void;
+};
 
-  const sendMessage = () => {
-    if (message === '' || !ws || !user?.id) return;
+const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) => {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const isBlank = message.trim() === '';
 
-    const encoded = Message.encode({
-      convid: recipient.convid,
-      to: recipient.id,
-      from: user.id,
-      content: message,
-      read: false,
-      fromSelf: recipient.id === user.id,
-      createdAt: new Date().toISOString(),
-    }).finish();
-    ws.send(encoded as Uint8Array<ArrayBuffer>);
+  const send = () => {
+    if (isBlank) return;
+    onSend(message);
+    // The button has the focus after clicking it, and is disabled now
+    inputRef.current?.focus();
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.code === 'Enter' && !e.shiftKey) {
+    // Enter also picks a suggestion while writing Korean or Japanese
+    if (e.code === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      sendMessage();
+      send();
     }
   };
 
   return (
-    <div className="flex items-center gap-2 border-t p-3">
+    <div className="flex items-end gap-2 border-t p-3">
       <textarea
         autoFocus
+        ref={inputRef}
         id="message-input"
         aria-label="Message"
-        className="block w-full min-w-0 flex-1 resize-none overflow-hidden rounded-full bg-raised
-          px-5 py-2.5 whitespace-nowrap outline-hidden placeholder:text-muted focus:ring-2
-          focus:ring-once"
-        placeholder="Start a new message"
+        // Grows with what is written, up to a few lines
+        className="field-sizing-content max-h-36 min-h-11 w-full min-w-0 flex-1 resize-none
+          overflow-y-auto rounded-3xl bg-raised px-5 py-2.5 wrap-anywhere -outline-offset-1
+          outline-accent placeholder:text-muted focus:outline-2"
+        placeholder="Write a message"
         rows={1}
         value={message}
         onChange={(e) => setMessage(e.target.value)}
@@ -60,8 +49,10 @@ const MessageInputBox = ({
         aria-label="Send"
         className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary
           text-on-primary transition-[background-color,scale] duration-150 ease-out
-          hover:bg-primary-hover motion-safe:active:scale-95"
-        onClick={sendMessage}
+          hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted
+          disabled:active:scale-100 motion-safe:active:scale-95"
+        disabled={isBlank}
+        onClick={send}
       >
         <FontAwesomeIcon icon={faPaperPlane} />
       </button>

@@ -10,11 +10,25 @@ type MessagesSocketType = {
   connect: () => void;
   close: () => void;
   reconnect: () => void;
+  /** Without waiting for the next attempt. */
+  reconnectNow: () => void;
 };
 
 const INITIAL_RECONNECT_INTERVAL = 1000; // 1 second in milliseconds
 const MAX_RECONNECT_INTERVAL = 30000; // 30 seconds in milliseconds
 const MAX_RECONNECT_ATTEMPTS = 10;
+/** How many times it can fail before saying so. */
+export const ATTEMPTS_UNTIL_NOTICE = 3;
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const disconnect = (ws: WebSocket | null) => {
+  clearTimeout(timer);
+  if (!ws) return;
+  // One that never connected fails when it's closed, which isn't a reason to connect again
+  ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+  ws.close(1000);
+};
 
 const MessagesSocket = create<MessagesSocketType>((set, get) => ({
   reconnectAttempts: 0,
@@ -28,16 +42,17 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
   },
 
   close: () => {
-    get().ws?.close(1000);
-    set({ ws: null });
+    disconnect(get().ws);
+    set({ ws: null, reconnecting: false, reconnectAttempts: 0 });
   },
 
   reconnect: () => {
-    const { reconnectAttempts, reconnecting, close, connect } = get();
+    const { ws, reconnectAttempts, reconnecting, connect } = get();
 
     if (reconnecting) return;
 
-    close();
+    disconnect(ws);
+    set({ ws: null });
 
     if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
       set({ reconnecting: true });
@@ -47,7 +62,7 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
         MAX_RECONNECT_INTERVAL
       );
 
-      setTimeout(() => {
+      timer = setTimeout(() => {
         const attempt = reconnectAttempts + 1;
         console.log(
           `Reconnection attempt ${attempt}/${MAX_RECONNECT_ATTEMPTS}, waiting ${expInterval}ms`
@@ -61,6 +76,14 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
       console.error('Max reconnect attempts reached.');
       set({ reconnecting: false });
     }
+  },
+
+  reconnectNow: () => {
+    const { ws, connect } = get();
+    disconnect(ws);
+    // Some attempts, so that it still counts as not working until it does
+    set({ reconnecting: false, reconnectAttempts: ATTEMPTS_UNTIL_NOTICE });
+    connect();
   },
 
   resetAttempts: () => set({ reconnectAttempts: 0, reconnecting: false }),

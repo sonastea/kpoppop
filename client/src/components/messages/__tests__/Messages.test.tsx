@@ -27,7 +27,7 @@ test('Asks you to log in when you are logged out', () => {
   renderMessages({ user: undefined });
 
   expect(screen.getByRole('heading')).toHaveTextContent('Log in to chat');
-  expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login');
+  expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
   expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register');
   expect(WebSocket).not.toHaveBeenCalled();
 });
@@ -37,7 +37,7 @@ test('Says that you are banned instead of asking you to log in', () => {
 
   expect(screen.getByRole('heading')).toHaveTextContent('Your account has been banned');
   expect(screen.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', '/contact');
-  expect(screen.queryByRole('link', { name: 'Login' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
   expect(WebSocket).not.toHaveBeenCalled();
 });
 

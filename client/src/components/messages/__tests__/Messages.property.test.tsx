@@ -3,7 +3,7 @@ import * as fc from 'fast-check';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { shortDate } from 'utils/format';
 import { act, fireEvent, render, screen } from 'utils/test-utils';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { UserCardProps } from '../UserCard';
 
 const ME = 1;
@@ -11,13 +11,22 @@ const ME = 1;
 class FakeSocket {
   static latest: FakeSocket;
   sent: EventMessage[] = [];
+  raw: Uint8Array[] = [];
+  readyState = 1;
   onmessage?: (event: { data: Uint8Array }) => void;
+  onclose?: (event: { code: number }) => void;
+  onopen?: () => void;
 
   constructor() {
     FakeSocket.latest = this;
   }
   send(data: Uint8Array) {
-    this.sent.push(EventMessage.decode(data));
+    this.raw.push(data);
+    try {
+      this.sent.push(EventMessage.decode(data));
+    } catch {
+      // A chat message, those are sent as is
+    }
   }
   close() {}
   receive(data: Uint8Array) {
@@ -91,11 +100,154 @@ test('Cards show the latest message, and only the open chat is marked as read', 
           if (fromSelf) unread.set(user, 0);
           else if (user !== openUser) unread.set(user, unread.get(user)! + 1);
           const date = shortDate(latest.createdAt);
-          expect(card(user)).toHaveTextContent(
-            `user${user}${date}${latest.content}${unread.get(user) || ''}`
-          );
+          const count = unread.get(user) ? `${unread.get(user)} unread` : '';
+          expect(card(user)).toHaveTextContent(`user${user}${date}${latest.content}${count}`);
         }
       }
     )
   );
+});
+
+/** Opens the inbox with these conversations. */
+const openInbox = (users: number[]) => {
+  localStorage.setItem('userID', `${ME}`);
+  render(<Messages />);
+  receiveConversations(users.map(conversation));
+};
+const receiveConversations = (conversations: UserCardProps[]) =>
+  FakeSocket.latest.receive(
+    EventMessage.encode({ event: EventType.CONVERSATIONS, respConvos: { conversations } }).finish()
+  );
+const box = () => screen.getByRole('textbox', { name: 'Message' });
+const write = (text: string) => fireEvent.change(box(), { target: { value: text } });
+const pressEnter = () => fireEvent.keyDown(box(), { code: 'Enter' });
+
+test('What is being written stays with who it is for', () => {
+  openInbox([2, 3]);
+  fireEvent.click(card(2));
+  write('only for 2');
+  fireEvent.click(card(3));
+  expect(box()).toHaveValue('');
+  write('only for 3');
+  fireEvent.click(card(2));
+  expect(box()).toHaveValue('only for 2');
+});
+
+test('A message shows right away, is sent once, and keeps what is written after it', () => {
+  openInbox([2, 3]);
+  fireEvent.click(card(2));
+  const before = FakeSocket.latest.raw.length;
+  write('hi');
+  pressEnter();
+  pressEnter();
+  const sent = FakeSocket.latest.raw.slice(before);
+  expect(sent.map((data) => Message.decode(data))).toMatchObject([
+    { to: 2, content: 'hi', convid: 'c2' },
+  ]);
+  expect(screen.getByText('Sending…')).toBeInTheDocument();
+
+  write('next');
+  FakeSocket.latest.receive(Message.encode(message(2, true, 'hi', 2)).finish());
+  expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+  expect(box()).toHaveValue('next');
+});
+
+test('An answer to somebody new goes to them', () => {
+  openInbox([2]);
+  FakeSocket.latest.receive(
+    Message.encode({ ...message(5, false, 'hello', 2), fromUser: 'user5' }).finish()
+  );
+  fireEvent.click(card(5));
+  write('hi');
+  pressEnter();
+  expect(Message.decode(FakeSocket.latest.raw.slice(-1)[0])).toMatchObject({
+    to: 5,
+    convid: 'c5',
+    content: 'hi',
+  });
+});
+
+test('A message of your own is not unread after closing the conversation', () => {
+  openInbox([2]);
+  fireEvent.click(card(2));
+  write('hi');
+  pressEnter();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to conversations' }));
+  FakeSocket.latest.receive(
+    Message.encode({ ...message(2, true, 'hi', 2), fromSelf: false }).finish()
+  );
+  expect(card(2)).toHaveTextContent(/hi$/);
+});
+
+test('Say so when the chat keeps failing, and let people try again', () => {
+  vi.useFakeTimers();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    openInbox([2]);
+    fireEvent.click(card(2));
+    write('not sent yet');
+    for (let i = 0; i < 4; i++) {
+      act(() => FakeSocket.latest.onclose?.({ code: 1006 }));
+      act(() => vi.advanceTimersByTime(30000));
+    }
+    const failed = FakeSocket.latest;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(FakeSocket.latest).not.toBe(failed);
+
+    act(() => FakeSocket.latest.onopen?.());
+    receiveConversations([conversation(2)]);
+    expect(box()).toHaveValue('not sent yet');
+  } finally {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  }
+});
+
+describe('A message that the server did not confirm', () => {
+  const now = () => new Date().toISOString();
+  const saved = { ...message(2, true, 'hi', 1), createdAt: now() };
+  const history = conversation(2).messages;
+  const chats = (after: number) =>
+    FakeSocket.latest.raw.slice(after).filter((data) => {
+      try {
+        return Message.decode(data).content === 'hi';
+      } catch {
+        return false;
+      }
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    openInbox([2]);
+    fireEvent.click(card(2));
+    for (let i = 0; i < 2; i++) {
+      write('hi');
+      pressEnter();
+    }
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('only goes away once for each one that was saved', () => {
+    receiveConversations([{ ...conversation(2), messages: [...history, saved] }]);
+    expect(screen.getAllByText('Sending…')).toHaveLength(1);
+    // Hearing about the same ones again doesn't mean that another one was saved
+    receiveConversations([{ ...conversation(2), messages: [...history, saved] }]);
+    expect(screen.getAllByText('Sending…')).toHaveLength(1);
+  });
+
+  test('is only sent again when it was not saved', () => {
+    act(() => vi.advanceTimersByTime(10000));
+    const before = FakeSocket.latest.raw.length;
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]);
+    expect(box()).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(chats(before)).toHaveLength(0);
+
+    receiveConversations([{ ...conversation(2), messages: [...history, saved] }]);
+    expect(chats(before)).toHaveLength(1);
+    expect(screen.getAllByText('Sending…')).toHaveLength(1);
+  });
 });

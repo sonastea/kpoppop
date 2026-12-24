@@ -1,13 +1,6 @@
-import { Ref } from 'react';
 import { MessageModalProps } from './MessagesList';
 
-const Message = ({
-  daysFromNow,
-  message,
-  mostRecent,
-  showDate,
-  ref,
-}: MessageModalProps & { ref: Ref<HTMLLIElement> }) => {
+const Message = ({ daysFromNow, message, mostRecent, showDate, name }: MessageModalProps) => {
   const userID = Number(localStorage.getItem('userID'));
   const isAuthor = message.from === userID && !message.fromSelf;
 
@@ -25,7 +18,6 @@ const Message = ({
     <li
       className={`${mostRecent ? 'pb-2' : 'pb-1'} group flex wrap-anywhere whitespace-break-spaces
         ${isAuthor ? 'flex-row-reverse' : 'flex-row'}`}
-      ref={mostRecent ? ref : null}
     >
       <div className={`flex max-w-[85%] flex-col text-right ${isAuthor ? 'pr-4' : 'pl-4'}`}>
         <div
@@ -35,24 +27,28 @@ const Message = ({
               : 'self-start rounded-bl-sm bg-raised'
             }`}
         >
-          <p>{message.content}</p>
+          <p>
+            <span className="sr-only">{isAuthor ? 'You' : name}: </span>
+            {message.content}
+          </p>
         </div>
         {mostRecent && (
           <div
-            className={`mx-1 flex-1 content-center text-xs sm:text-sm ${
+            className={`mx-1 mt-1 flex-1 content-center text-xs text-muted ${
               isAuthor ? 'text-end' : 'text-start'
             }`}
           >
-            <small className="text-muted">{latestDate}</small>
+            {latestDate}
           </div>
         )}
       </div>
       {!showDate && !mostRecent && (
         <div
-          className={`mx-3 flex-1 content-center text-xs opacity-0 transition-all duration-300
-          group-hover:opacity-100 sm:text-sm ${isAuthor ? 'text-start' : 'text-end'}`}
+          className={`mx-3 flex-1 shrink-0 content-center text-xs whitespace-nowrap text-muted
+          opacity-0 transition-opacity duration-150 group-hover:opacity-100
+          pointer-coarse:opacity-100 ${isAuthor ? 'text-start' : 'text-end'}`}
         >
-          <small className="text-muted">{date}</small>
+          {date}
         </div>
       )}
     </li>

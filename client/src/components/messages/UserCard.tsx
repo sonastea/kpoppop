@@ -37,17 +37,28 @@ const UserCard = ({
   return (
     <li
       className={`${cardClassName} flex cursor-pointer p-3 transition-colors duration-150
-        ${isOpen ? 'border-once! bg-tint' : 'hover:bg-raised'}`}
+        ${isOpen ? 'border-accent! bg-tint' : 'hover:bg-raised'}`}
       onClick={openConversation}
     >
       <div className="shrink-0">
-        <Avatar photo={user.photo} username={user.username} alt="profile" />
+        <Avatar
+          photo={user.photo}
+          username={user.username}
+          alt=""
+          // On top of the color of an open conversation
+          className={`h-12 w-12 rounded-full object-cover ${isOpen ? 'bg-card' : 'bg-tint'}`}
+        />
       </div>
       <div className="flex w-full min-w-0 flex-col">
         <div className="flex w-full gap-2 pl-3">
           <div className="flex-auto truncate">
             {/* Clicks end up at the card, this is for keyboards */}
-            <button type="button" className="max-w-full truncate font-semibold">
+            <button
+              type="button"
+              data-conversation={user.id}
+              aria-current={isOpen}
+              className="max-w-full truncate rounded font-semibold"
+            >
               <span>{user.displayname || user.username}</span>
             </button>
           </div>
@@ -65,6 +76,7 @@ const UserCard = ({
                 text-center text-xs leading-5 font-bold text-on-primary"
             >
               {user.unread}
+              <span className="sr-only"> unread</span>
             </small>
           )}
         </div>
