@@ -190,3 +190,60 @@ describe('Moderating users', () => {
     expect((await app.send('put', `/user/${action}`, { body })).status).toBe(403);
   });
 });
+
+describe('Unread messages', () => {
+  const count = async (as?: { id?: number; discordId?: string }) =>
+    (await app.send('get', '/user/messages/unread', { as })).body;
+
+  const setUp = async () => {
+    const [korra, asami, bolin] = [
+      await app.createUser('korra'),
+      await app.createUser('asami', { discord: { create: { discordId: 'd1' } } }),
+      await app.createUser('bolin'),
+    ];
+    const talk = (a: number, b: number) =>
+      app.prisma.conversation.create({ data: { users: { connect: [{ id: a }, { id: b }] } } });
+    const say = (convId: string, userId: number, recipientId: number, data = {}) =>
+      app.prisma.message.create({ data: { convId, userId, recipientId, content: 'hi', ...data } });
+    return { korra, asami, bolin, talk, say };
+  };
+
+  test('Count what others sent and was not read, in every conversation', async () => {
+    const { korra, asami, bolin, talk, say } = await setUp();
+    const { convid: first } = await talk(korra.id, asami.id);
+    const { convid: second } = await talk(korra.id, bolin.id);
+    await say(first, asami.id, korra.id);
+    await say(first, asami.id, korra.id, { read: true });
+    await say(second, bolin.id, korra.id);
+    await say(second, korra.id, bolin.id);
+    // A note to yourself
+    const { convid: own } = await app.prisma.conversation.create({
+      data: { users: { connect: { id: korra.id } } },
+    });
+    await say(own, korra.id, korra.id, { fromSelf: true });
+
+    expect(await count(korra)).toEqual({ count: 2 });
+    expect(await count(bolin)).toEqual({ count: 1 });
+
+    // What the chat server does when a conversation is opened
+    await app.prisma.message.updateMany({
+      where: { convId: first, recipientId: korra.id, userId: asami.id },
+      data: { read: true },
+    });
+    expect(await count(korra)).toEqual({ count: 1 });
+  });
+
+  test('Also works for a session of Discord', async () => {
+    const { korra, asami, talk, say } = await setUp();
+    const { convid } = await talk(korra.id, asami.id);
+    await say(convid, korra.id, asami.id);
+
+    expect(await count({ discordId: 'd1' })).toEqual({ count: 1 });
+    // Somebody who hasn't finished registering
+    expect(await count({ discordId: 'nobody' })).toEqual({ count: 0 });
+  });
+
+  test("Can't be seen when logged out", async () => {
+    expect(await count()).toMatchObject({ statusCode: 403 });
+  });
+});

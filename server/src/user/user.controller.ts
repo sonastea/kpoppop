@@ -177,6 +177,14 @@ export class UserController {
     return res.json(user);
   }
 
+  /** For the badge in the nav. The chat server marks messages as read, in the same database. */
+  @UseGuards(SessionGuard)
+  @SkipThrottle()
+  @Get('messages/unread')
+  async getUnreadCount(@Session() session: Record<string, any>): Promise<{ count: number }> {
+    return { count: await this.userService.countUnreadMessages(session.passport.user) };
+  }
+
   @Get('exists-:name')
   @SkipThrottle()
   async getUserExists(@Res() res: Response, @Param('name') username: string): Promise<any> {

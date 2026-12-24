@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { whereSessionUser } from '../auth/session-user';
 import { PrismaService } from '../database/prisma.service';
 import { withCounts } from '../meme/with-counts';
 import { RegisterUserData } from './user.controller';
@@ -160,6 +161,18 @@ export class UserService {
       select: { id: true, username: true, displayname: true, photo: true, status: true },
     });
     return user ?? { errors: { User: 'This user doesn’t exist' } };
+  }
+
+  /** The same ones that the chat server counts for each conversation. */
+  async countUnreadMessages(user: { id?: number; discordId?: string }): Promise<number> {
+    return this.prisma.message.count({
+      where: {
+        recipient: whereSessionUser(user),
+        read: false,
+        fromSelf: false,
+        convId: { not: null },
+      },
+    });
   }
 
   async getUserProfile(where: UserIdentifier): Promise<any> {

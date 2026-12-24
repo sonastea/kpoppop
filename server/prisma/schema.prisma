@@ -152,6 +152,8 @@ model Message {
   recipient   User?         @relation("MessagesForUser", fields: [recipientId], references: [id])
   recipientId Int
   read        Boolean       @default(false)
+
+  @@index([recipientId, read])
 }
 
 model UserMemeLike {
