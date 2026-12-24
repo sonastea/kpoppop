@@ -1,4 +1,3 @@
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { render, screen } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -60,13 +59,12 @@ describe('Render profile page according to authentication status', () => {
     expect(screen.queryByRole('link', { name: 'Edit profile' })).not.toBeInTheDocument();
   });
 
-  test('Toggle between display name and username', async () => {
+  test('Show both the display name and the username', async () => {
     vi.mocked(fetchUser).mockResolvedValue({ ...profile, displayname: 'Mock Name' });
     renderProfile();
 
-    const heading = await screen.findByRole('heading', { name: /^Mock Name/ });
-    await userEvent.click(heading);
-    expect(heading).toHaveTextContent(/^mockUser$/);
+    expect(await screen.findByRole('heading', { name: 'Mock Name' })).toBeInTheDocument();
+    expect(screen.getByText('@mockUser')).toBeInTheDocument();
   });
 
   test("Show the error when the user doesn't exist", async () => {
@@ -93,13 +91,22 @@ describe('Render profile page according to authentication status', () => {
 
     const columnOf = async (id: number) =>
       (await screen.findByRole('link', { name: `meme ${id}` })).parentElement!;
-    const columns = await Promise.all([5, 4, 3].map(columnOf));
-    expect(new Set(columns).size).toBe(3);
+    const columns = await Promise.all([5, 4].map(columnOf));
+    expect(new Set(columns).size).toBe(2);
     expect(columns.map((column) => column.textContent)).toEqual([
-      'meme 5meme 2',
-      'meme 4meme 1',
-      'meme 3',
+      'meme 5meme 3meme 1',
+      'meme 4meme 2',
     ]);
+  });
+
+  test('Say so when there are no posts', async () => {
+    vi.mocked(fetchUser).mockResolvedValue({
+      ...profile,
+      memes: [],
+      _count: { memes: 0, likedMemes: 0 },
+    });
+    renderProfile();
+    expect(await screen.findByText('mockUser hasn’t posted yet.')).toBeInTheDocument();
   });
 
   test('Show the likes and comments of each post', async () => {

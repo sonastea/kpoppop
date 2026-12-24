@@ -1,14 +1,17 @@
 import Avatar from 'components/Avatar';
 import { useState } from 'react';
+import { shortForm } from 'utils/format';
 import { gradientFor } from 'utils/gradient';
 import { isDataUrl, resized } from 'utils/meme';
 import SocialMedias, { SocialMediaLink } from './SocialMedias';
 
 const Count = ({ count, label }: { count?: number; label: string }) => (
-  <div className="m-3 flex flex-col text-center">
-    <span className="text-2xl font-bold tabular-nums">{count ?? <>&nbsp;</>}</span>
-    <span className="text-sm text-muted">{label}</span>
-  </div>
+  <li>
+    <span className="font-bold text-ink tabular-nums">
+      {count === undefined ? '–' : shortForm(count)}
+    </span>{' '}
+    {label}
+  </li>
 );
 
 const Banner = ({ banner, username }: { banner?: string | null; username: string }) => {
@@ -45,27 +48,6 @@ const Banner = ({ banner, username }: { banner?: string | null; username: string
   );
 };
 
-const Name = ({ username, displayname }: { username: string; displayname?: string | null }) => {
-  const [showUsername, setShowUsername] = useState(false);
-
-  return (
-    <h3
-      onClick={() => setShowUsername((show) => !show)}
-      className="px-3 text-center font-display text-3xl leading-normal wrap-anywhere lg:m-4
-        lg:text-5xl"
-    >
-      {displayname && !showUsername ? (
-        <>
-          {displayname}
-          <span className="text-accent"> *</span>
-        </>
-      ) : (
-        username
-      )}
-    </h3>
-  );
-};
-
 type ProfileHeaderProps = {
   /** Undefined while loading. Everything keeps its size, so that nothing moves. */
   profile?: {
@@ -80,48 +62,49 @@ type ProfileHeaderProps = {
 
 /** Everything above the posts of a profile. Settings use this as the preview. */
 const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
-  <>
-    <div className="h-48 w-full overflow-hidden bg-raised lg:h-64 2xl:rounded-b-3xl">
+  <header className="mb-6 border-b pb-6 sm:mb-8 sm:pb-8">
+    <div className="h-36 w-full overflow-hidden bg-raised sm:h-52 lg:h-64 lg:rounded-b-3xl">
       {profile && <Banner banner={profile.banner} username={profile.username} />}
     </div>
 
-    <div className="mb-6 flex h-full w-full min-w-0 flex-col items-stretch">
-      <div className="flex h-auto w-full flex-wrap justify-center">
-        <div className="order-1 flex w-full justify-center lg:order-2 lg:w-1/3">
-          <Count count={profile?._count?.memes} label="Posts" />
-          <Count count={profile?._count?.likedMemes} label="Likes" />
-        </div>
-        <div className="flex w-full justify-center lg:order-2 lg:w-1/4">
-          <div className="relative w-[74px] sm:w-[152px]">
-            {profile ? (
-              <a className="rounded-full" href={profile.photo || undefined}>
-                <Avatar
-                  photo={profile.photo}
-                  alt="profile"
-                  className="mt-[-50%] aspect-square w-full rounded-full border-4 border-page
-                    bg-tint object-cover"
-                />
-              </a>
-            ) : (
-              <div className="mt-[-50%] aspect-square rounded-full bg-raised" />
-            )}
-          </div>
-        </div>
-        <div className="min-h-12 w-full lg:order-3 lg:w-1/3">
-          <SocialMedias socialMedias={profile?.socialMedias} />
-        </div>
-      </div>
-      <div className="fit-content mx-auto">
+    <div className="px-4 sm:flex sm:items-start sm:gap-6 sm:px-6">
+      <div className="relative -mt-12 w-24 shrink-0 sm:-mt-14 sm:w-36">
         {profile ? (
-          <Name username={profile.username} displayname={profile.displayname} />
+          <a className="block rounded-full" href={profile.photo || undefined}>
+            <Avatar
+              photo={profile.photo}
+              alt="profile"
+              className="aspect-square w-full rounded-full border-4 border-page bg-tint
+                object-cover"
+            />
+          </a>
         ) : (
-          <div className="w-48 rounded-full bg-raised text-3xl leading-normal lg:m-6 lg:text-4xl">
+          <div className="aspect-square rounded-full border-4 border-page bg-raised" />
+        )}
+      </div>
+
+      <div className="mt-3 min-w-0 flex-1 sm:mt-4">
+        {profile ? (
+          <h1 className="font-display text-3xl leading-tight wrap-anywhere sm:text-4xl">
+            {profile.displayname || profile.username}
+          </h1>
+        ) : (
+          <div className="w-48 rounded-full bg-raised text-3xl leading-tight sm:text-4xl">
             &nbsp;
           </div>
         )}
+        {profile?.displayname && <p className="text-muted">@{profile.username}</p>}
+
+        <div className="mt-3 flex min-h-9 flex-wrap items-center gap-x-6 gap-y-3">
+          <ul className="flex gap-5 text-muted">
+            <Count count={profile?._count?.memes} label="Posts" />
+            <Count count={profile?._count?.likedMemes} label="Likes" />
+          </ul>
+          <SocialMedias socialMedias={profile?.socialMedias} />
+        </div>
       </div>
     </div>
-  </>
+  </header>
 );
 
 export default ProfileHeader;

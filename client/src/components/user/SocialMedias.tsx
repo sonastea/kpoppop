@@ -20,35 +20,34 @@ export type EditSocialLinkFormData = {
   url: string;
 };
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
+
 const SocialMedias = ({ socialMedias: socials }: SocialMediasProps) => {
-  if (!socials) return null;
+  if (!socials?.length) return null;
   return (
-    <>
-      <div className="flex justify-center lg:flex-wrap">
-        {socials.map((social: SocialMediaLink) => {
-          return (
-            <div className="m-3 hover:text-accent" key={social.uuid}>
-              <div className="space-x-1">
-                <Suspense
-                  fallback={
-                    <span className="inline-block h-6 w-6 rounded-full bg-raised align-bottom" />
-                  }
-                >
-                  <SocialIcon
-                    style={{ verticalAlign: 'bottom', width: '24px', height: '24px' }}
-                    url={`${social.url}`}
-                    aria-label={social.title}
-                  />
-                </Suspense>
-                <a className="align-sub" href={`${social.url}`} aria-label={social.url}>
-                  <p className="hidden align-bottom text-lg lg:inline">{social.title}</p>
-                </a>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
+    <ul className="flex flex-wrap gap-2" aria-label="Links">
+      {socials.map(({ uuid, title, url }) => (
+        <li key={uuid} className="min-w-0">
+          <a
+            href={url}
+            className="flex h-9 items-center gap-2 rounded-full bg-raised pr-4 pl-1.5 text-sm
+              font-semibold transition-colors duration-150 hover:bg-tint hover:text-accent"
+          >
+            <Suspense fallback={<span className="size-6 rounded-full bg-line" />}>
+              {/* It's a link by itself, but this is already in one */}
+              <SocialIcon as="span" aria-hidden style={{ width: 24, height: 24 }} url={url} />
+            </Suspense>
+            <span className="max-w-48 truncate">{title || hostOf(url)}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 };
 

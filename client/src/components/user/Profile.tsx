@@ -34,11 +34,11 @@ export type Post = {
 const THUMBNAIL_WIDTHS = [160, 320, 480, 640];
 // Has to match the columns of the posts. Without it, browsers pick an image as wide as the screen.
 const THUMBNAIL_SIZES =
-  '(min-width: 1536px) 256px, (min-width: 1280px) 17vw, (min-width: 768px) 25vw, 33vw';
+  '(min-width: 1152px) 264px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw';
 
 /** Takes up a square until it has loaded, which is when its real size is known. */
 const Thumbnail = ({ url }: { url: string }) => {
-  const className = 'aspect-[auto_1/1] h-auto w-full rounded-xl bg-raised';
+  const className = 'aspect-[auto_1/1] h-auto w-full bg-raised';
 
   if (isVideo(url)) {
     return (
@@ -81,30 +81,33 @@ const Counts = ({ likes, comments }: { likes: number; comments: number }) => (
   </div>
 );
 
-const wideScreen = window.matchMedia('(min-width: 768px)');
+const screens = [window.matchMedia('(min-width: 640px)'), window.matchMedia('(min-width: 1024px)')];
 const onScreenChange = (callback: () => void) => {
-  wideScreen.addEventListener('change', callback);
-  return () => wideScreen.removeEventListener('change', callback);
+  for (const screen of screens) screen.addEventListener('change', callback);
+  return () => {
+    for (const screen of screens) screen.removeEventListener('change', callback);
+  };
 };
+/** 2 on phones, 3 on tablets and 4 on anything wider. */
+const columnCount = () => 2 + screens.filter(({ matches }) => matches).length;
 
 /**
  * Masonry where every post has a fixed column. CSS `columns` would balance them again whenever an
  * image loads, which moves posts to other columns.
  */
 const Posts = ({ posts }: { posts: Post[] }) => {
-  const columns = useSyncExternalStore(onScreenChange, () => (wideScreen.matches ? 4 : 3));
+  const columns = useSyncExternalStore(onScreenChange, columnCount);
 
   return (
-    <div className="flex w-full gap-3 p-3 text-center text-xs font-semibold md:text-base">
+    <div className="flex w-full gap-3 px-3 pb-12 text-sm font-semibold sm:gap-5 sm:px-6">
       {Array.from({ length: columns }, (_, column) => (
-        <div key={column} className="flex min-w-0 flex-1 flex-col gap-6">
+        <div key={column} className="flex min-w-0 flex-1 flex-col gap-5">
           {posts
             .filter((_, index) => index % columns === column)
             .map(({ id, title, url, _count }) => (
               <a
                 key={id}
-                className="group mx-auto w-full wrap-break-word transition-transform duration-200
-                  ease-[ease] motion-safe:hover:-translate-y-1 xl:w-2/3"
+                className="group block rounded-xl wrap-anywhere"
                 href={memePath(id, title)}
                 aria-description={_count && `${_count.likes} likes, ${_count.comments} comments`}
               >
@@ -112,7 +115,7 @@ const Posts = ({ posts }: { posts: Post[] }) => {
                   <Thumbnail url={url} />
                   {_count && <Counts {..._count} />}
                 </div>
-                <span className="mt-2 block">{title}</span>
+                <span className="mt-2 line-clamp-2 group-hover:text-accent">{title}</span>
               </a>
             ))}
         </div>
@@ -155,7 +158,7 @@ const Profile = () => {
 
   return (
     <div aria-busy={!data} data-can-transition={data && ''}>
-      <div className="relative mx-auto h-auto w-full max-w-(--breakpoint-2xl)">
+      <div className="relative mx-auto w-full max-w-6xl">
         <ProfileHeader profile={data} />
         {username === user?.username && (
           <a
@@ -168,7 +171,11 @@ const Profile = () => {
             Edit profile
           </a>
         )}
-        <Posts posts={data?.memes ?? []} />
+        {data?._count?.memes === 0 ? (
+          <p className="px-4 py-12 text-center text-muted">{data.username} hasn’t posted yet.</p>
+        ) : (
+          <Posts posts={data?.memes ?? []} />
+        )}
       </div>
     </div>
   );

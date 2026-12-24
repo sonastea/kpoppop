@@ -27,7 +27,7 @@ const image = new File(['x'], 'new.png', { type: 'image/png' });
 
 /** The titles next to the icons on the profile. */
 const previewedLinks = () =>
-  Array.from(document.querySelectorAll('a.align-sub'), ({ textContent }) => textContent);
+  Array.from(document.querySelectorAll('[aria-label=Links] a'), ({ textContent }) => textContent);
 
 describe('`EditProfile` component', () => {
   beforeEach(() => {
@@ -77,7 +77,7 @@ describe('`EditProfile` component', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Preview$/);
 
     await userEvent.type(screen.getByLabelText('Display Name'), 'Mock Name');
-    expect(heading).toHaveTextContent('Mock Name *');
+    expect(heading).toHaveTextContent(/^Mock Name$/);
     expect(screen.getByRole('status')).toHaveTextContent('Preview, not saved yet');
 
     await userEvent.upload(screen.getByLabelText('Edit banner'), image);

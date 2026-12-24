@@ -66,11 +66,9 @@ test('A profile never shows anything from the ones visited before it', async () 
         await wait(15);
 
         const { username, displayname, links } = current;
-        expect(screen.getByRole('heading').textContent).toBe(
-          displayname ? `${displayname} *` : username
-        );
+        expect(screen.getByRole('heading').textContent).toBe(displayname || username);
         expect(
-          Array.from(document.querySelectorAll('a.align-sub'), (link) => link.textContent)
+          Array.from(document.querySelectorAll('[aria-label=Links] a'), (link) => link.textContent)
         ).toEqual(links);
       }
     ),

@@ -134,7 +134,7 @@ const EditProfile = () => {
   return (
     <div className="w-full pb-20" aria-busy={!data}>
       <h1 className="sr-only">Edit profile</h1>
-      <div className="relative mx-auto w-full max-w-(--breakpoint-2xl)">
+      <div className="relative mx-auto w-full max-w-6xl">
         <div inert>
           <ProfileHeader
             profile={
