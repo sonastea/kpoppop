@@ -179,7 +179,7 @@ export class MemeController {
     return this.memeService.popular(6);
   }
 
-  /** For other sites, see nginx/link-previews.conf */
+  /** For other sites, see nginx/kpoppop_web.conf */
   @Get(':id/preview')
   @SkipThrottle()
   @Header('Content-Type', 'text/html; charset=utf-8')

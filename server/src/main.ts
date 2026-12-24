@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import type { CookieOptions, SessionOptions } from 'express-session';
@@ -8,6 +9,7 @@ import * as fs from 'fs';
 import passport from 'passport';
 import * as path from 'path';
 import { AppModule } from './app.module';
+import { configureHttp } from './http';
 import { MyLogger } from './logger/my-logger.service';
 import { prismaSessionStore } from './store/prisma-session-store';
 
@@ -47,7 +49,7 @@ const sessionOptions = {
 async function configureApp(options: {
   cors: { origin: boolean | (string | RegExp)[]; credentials: boolean };
 }) {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     cors: options.cors,
     httpsOptions: httpsOptions,
     bufferLogs: true,
@@ -57,6 +59,7 @@ async function configureApp(options: {
 
   app.setGlobalPrefix('api', { exclude: ['/'] });
   app.useLogger(logger);
+  configureHttp(app);
   app.use(compression());
   app.use(cookieParser());
   app.use(passport.initialize());

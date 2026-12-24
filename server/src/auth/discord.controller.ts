@@ -19,7 +19,7 @@ export class DiscordController {
   @HttpCode(302)
   async redirect(@Res() res: Response) {
     const DOMAIN =
-      process.env.NODE_ENV === 'development' ? 'https://localhost:3000' : 'https://www.kpoppop.com';
+      process.env.NODE_ENV === 'development' ? 'https://localhost:3000' : 'https://kpoppop.com';
     // redirect after user logins with social account
     // check for existing local account with discord email
     // if user wants to link both accounts with same email, link them

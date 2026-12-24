@@ -3,7 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { MulterModule } from '@nestjs/platform-express';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { seconds, ThrottlerModule } from '@nestjs/throttler';
 import * as Joi from 'joi';
 import { memoryStorage } from 'multer';
 import { AuthController } from './auth/auth.controller';
@@ -68,7 +68,8 @@ import { AppController } from './app.controller';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => [
         {
-          ttl: config.get('THROTTLE_TTL'),
+          // In seconds, but the throttler wants milliseconds
+          ttl: seconds(config.get<number>('THROTTLE_TTL')),
           limit: config.get('THROTTLE_LIMIT'),
         },
       ],
