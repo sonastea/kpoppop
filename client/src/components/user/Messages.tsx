@@ -8,6 +8,7 @@ import NewConversation from 'components/messages/NewConversation';
 import MessagesSocket, { sendEvent } from 'components/messages/socket';
 import UserCard, { UserCardProps } from 'components/messages/UserCard';
 import UserCardSkeletonLoader from 'components/messages/UserCardSkeletonLoader';
+import Notice from 'components/Notice';
 import {
   cardClassName,
   headingClassName,
@@ -16,7 +17,7 @@ import {
 } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
-import { ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 export type MessageProps = Message;
@@ -62,15 +63,6 @@ const Loading = () => (
   </div>
 );
 
-/** Takes the place of the messages when you can't have any. */
-const Unavailable = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className={`${pageClassName} items-center justify-center text-center`}>
-    <Lightstick className="mb-6 h-48 rotate-6" />
-    <h1 className={headingClassName}>{title}</h1>
-    {children}
-  </div>
-);
-
 const Messages = () => {
   const { user, session } = useAuth();
 
@@ -79,34 +71,31 @@ const Messages = () => {
 
   if (session === 'banned') {
     return (
-      <Unavailable title="Your account has been banned">
-        <p className="mt-2 max-w-sm text-muted">
-          You can’t read or send messages while you’re banned. Let us know if you think this is a
-          mistake.
-        </p>
-        <Link className={`${secondaryClassName} mt-5`} to="/contact">
+      <Notice
+        title="Your account has been banned"
+        text="You can’t use messages while banned. Let us know if you think this is a mistake."
+      >
+        <Link className={secondaryClassName} to="/contact">
           Contact us
         </Link>
-      </Unavailable>
+      </Notice>
     );
   }
 
   // Someone who hasn't finished registering with Discord doesn't have a username yet
   if (!user?.username) {
     return (
-      <Unavailable title="Log in to chat with other fans">
-        <p className="mt-2 max-w-sm text-muted">
-          Your messages will be here once you’re logged in. New here? Registering is free.
-        </p>
-        <div className="mt-5 flex gap-2">
-          <Link className={primaryClassName} to="/login" state={{ returnTo: '/messages' }}>
-            Login
-          </Link>
-          <Link className={secondaryClassName} to="/register">
-            Register
-          </Link>
-        </div>
-      </Unavailable>
+      <Notice
+        title="Log in to chat with other fans"
+        text="Your messages will be here once you’re logged in. New here? Registering is free."
+      >
+        <Link className={primaryClassName} to="/login" state={{ returnTo: '/messages' }}>
+          Login
+        </Link>
+        <Link className={secondaryClassName} to="/register">
+          Register
+        </Link>
+      </Notice>
     );
   }
 

@@ -58,13 +58,13 @@ describe('Profiles', () => {
       photo: null,
       status: 'ACTIVE',
     });
-    expect(await lookup(404)).toEqual({ errors: { User: 'User does not exist.' } });
+    expect(await lookup(404)).toEqual({ errors: { User: 'This user doesn’t exist' } });
   });
 
   test("Say when the user doesn't exist", async () => {
     const { body } = await app.send('get', '/user/nobody');
 
-    expect(body.errors.User).toBe('User does not exist.');
+    expect(body.errors.User).toBe('This user doesn’t exist');
   });
 
   test('Update the display name, and clear it when empty', async () => {

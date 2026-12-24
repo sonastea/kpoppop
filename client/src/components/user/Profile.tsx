@@ -124,6 +124,8 @@ const Posts = ({ posts }: { posts: Post[] }) => {
   );
 };
 
+const UNABLE_TO_LOAD = 'Unable to load this profile';
+
 const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState<UserProfileData>();
@@ -140,7 +142,7 @@ const Profile = () => {
         if (!d.id && !d.errors) throw new Error(d.message);
         return d;
       })
-      .catch(() => ({ errors: { User: 'Unable to load this profile. Please try again later.' } }))
+      .catch(() => ({ errors: { User: UNABLE_TO_LOAD } }))
       .then((d) => {
         if (!isCurrent) return;
         setLoaded(d);
@@ -154,7 +156,17 @@ const Profile = () => {
 
   // Undefined while loading. Everything above the posts keeps its size, so that nothing moves.
   const data = loading ? undefined : loaded;
-  if (data?.errors?.User) return <Notice message={data.errors.User} />;
+  if (data?.errors?.User)
+    return (
+      <Notice
+        title={data.errors.User}
+        text={
+          data.errors.User === UNABLE_TO_LOAD
+            ? 'Please try again later.'
+            : 'Check the spelling of the username, or look around for somebody else.'
+        }
+      />
+    );
 
   return (
     <div aria-busy={!data} data-can-transition={data && ''}>

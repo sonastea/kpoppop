@@ -35,7 +35,7 @@ test("Any response that isn't a post says that it doesn't exist", async () => {
   await fc.assert(
     fc.asyncProperty(notAPost, async (response) => {
       renderPost(response);
-      expect(await screen.findByText('Post does not exist')).toBeInTheDocument();
+      expect(await screen.findByText('This post doesn’t exist')).toBeInTheDocument();
     })
   );
 });

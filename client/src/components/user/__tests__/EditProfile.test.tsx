@@ -1,4 +1,5 @@
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { ToastContainer } from 'react-toastify/unstyled';
 import { fireEvent, render, screen, waitFor } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -149,7 +150,7 @@ describe('`EditProfile` component', () => {
 
   test('Show an error when the settings fail to load', async () => {
     vi.mocked(fetchUserSettings).mockRejectedValue(new Error());
-    render(<EditProfile />);
+    render(<EditProfile />, { wrapper: MemoryRouter });
     expect(await screen.findByText(/^Unable to load your settings/)).toBeInTheDocument();
   });
 });

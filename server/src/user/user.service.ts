@@ -137,7 +137,7 @@ export class UserService {
       if (user === null) {
         return {
           errors: {
-            User: 'User does not exist.',
+            User: 'This user doesn’t exist',
           },
         };
       }
@@ -159,7 +159,7 @@ export class UserService {
       where,
       select: { id: true, username: true, displayname: true, photo: true, status: true },
     });
-    return user ?? { errors: { User: 'User does not exist.' } };
+    return user ?? { errors: { User: 'This user doesn’t exist' } };
   }
 
   async getUserProfile(where: UserIdentifier): Promise<any> {

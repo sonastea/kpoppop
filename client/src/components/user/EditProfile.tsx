@@ -126,7 +126,8 @@ const EditProfile = () => {
     if (success) setSocials((prev) => prev.filter((social) => social.uuid !== uuid));
   };
 
-  if (hasFailed) return <Notice message="Unable to load your settings. Please try again later." />;
+  if (hasFailed)
+    return <Notice title="Unable to load your settings" text="Please try again later." />;
 
   const isChanged =
     !!data && (!!banner || !!photo || hasNewLink || displayname !== (data.displayname ?? ''));

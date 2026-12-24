@@ -1,4 +1,5 @@
 import ErrorPage from 'components/ErrorPage';
+import { NotFound } from 'components/Notice';
 import { prefetchMeme, prefetchMemes } from 'components/meme/MemeAPI';
 import { prefetchUser, prefetchUserSettings } from 'components/user/UserAPI';
 import { AuthProvider } from 'contexts/AuthContext';
@@ -88,6 +89,7 @@ const router = createBrowserRouter([
         path: 'employees-only-do-not-enter',
         ...page(() => import('components/admin/AdminPanel')),
       },
+      { path: '*', element: <NotFound /> },
     ],
   },
 ]);

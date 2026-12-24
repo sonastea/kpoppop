@@ -39,6 +39,7 @@ const Post = () => {
   const [meme, setMeme] = useState<PostProps>({} as PostProps);
   const [commentsAdded, setCommentsAdded] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasFailed, setHasFailed] = useState(false);
   const [removed, setRemoved] = useState<{ id: number; action: MemeAction }>();
   const isReportingComment = useReportCommentStore((state) => state.commentId !== null);
   const isReportingUser = useReportUserStore((state) => state.user !== null);
@@ -46,14 +47,19 @@ const Post = () => {
   useEffect(() => {
     const loadMeme = async (id: number) => {
       setLoading(true);
-      await fetchMeme(id).then((data: PostProps) => {
-        setMeme(data);
+      setHasFailed(false);
+      try {
+        setMeme(await fetchMeme(id));
         setCommentsAdded(0);
-      });
+      } catch {
+        setHasFailed(true);
+      }
       setLoading(false);
     };
     loadMeme(parseInt(memeid!));
   }, [setMeme, memeid]);
+
+  if (hasFailed) return <Notice title="Unable to load this post" text="Please try again later." />;
 
   if (loading)
     return (
@@ -64,7 +70,12 @@ const Post = () => {
 
   // The API responds with an empty object when the post doesn't exist
   if (!meme?.id) {
-    return <Notice message="Post does not exist" />;
+    return (
+      <Notice
+        title="This post doesn’t exist"
+        text="It may have been removed, or the link is wrong."
+      />
+    );
   }
 
   if (removed?.id === meme.id) {
