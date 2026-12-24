@@ -123,13 +123,13 @@ const Memes = ({ onRemoved }: { onRemoved?: (id: number) => void }) => {
                   onRemoved={removeMemeFromList}
                 />
               </div>
-              <a
-                className="mx-4 mt-2 mb-3 block text-lg leading-snug font-medium wrap-anywhere
-                  hover:underline sm:text-xl"
-                href={memePath(meme.id, meme.title)}
+              <h2
+                className="mx-4 mt-2 mb-3 text-lg leading-snug font-medium wrap-anywhere sm:text-xl"
               >
-                {meme.title}
-              </a>
+                <a className="block hover:underline" href={memePath(meme.id, meme.title)}>
+                  {meme.title}
+                </a>
+              </h2>
               <div className="sm:px-4">
                 <MemeLazyImage
                   key={meme.id}

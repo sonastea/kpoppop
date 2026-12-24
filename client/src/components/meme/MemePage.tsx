@@ -22,6 +22,7 @@ const MemePage = () => {
       >
         {isWidest && <HomeSidebar />}
         <div className="min-w-0">
+          <h1 className="sr-only">Kpop memes</h1>
           <Memes onRemoved={(id) => setRemoved((ids) => [...ids, id])} />
         </div>
         {isWide && <PopularMemes removed={removed} />}

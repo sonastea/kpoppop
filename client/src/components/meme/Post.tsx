@@ -4,6 +4,7 @@ import Notice from 'components/Notice';
 import { cardClassName, headingClassName, secondaryClassName } from 'components/styles';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
+import useTitle from 'hooks/useTitle';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { MemeAction } from './ConfirmationDialog';
@@ -43,6 +44,8 @@ const Post = () => {
   const [removed, setRemoved] = useState<{ id: number; action: MemeAction }>();
   const isReportingComment = useReportCommentStore((state) => state.commentId !== null);
   const isReportingUser = useReportUserStore((state) => state.user !== null);
+
+  useTitle(loading ? undefined : meme?.title || 'Post not found');
 
   useEffect(() => {
     const loadMeme = async (id: number) => {

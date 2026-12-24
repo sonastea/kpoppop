@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
 import { useAuth } from 'contexts/AuthContext';
 import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
+import useTitle from 'hooks/useTitle';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 import { shortForm } from 'utils/format';
@@ -131,6 +132,7 @@ const Profile = () => {
   const [loaded, setLoaded] = useState<UserProfileData>();
   const { username } = useParams();
   const { user } = useAuth();
+  useTitle(username);
   useMemeThumbnails();
 
   useEffect(() => {
