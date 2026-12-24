@@ -42,7 +42,7 @@ const Crowd = ({ className = '' }: { className?: string }) => (
         ['ponce', '#fcc89b'],
       ].map(([name, color]) => (
         <radialGradient key={name} id={`crowd-${name}`}>
-          <stop offset="0.1" stopColor={color} stopOpacity="0.6" />
+          <stop offset="0.1" stopColor={color} stopOpacity="0.4" />
           <stop offset="1" stopColor={color} stopOpacity="0" />
         </radialGradient>
       ))}
@@ -52,7 +52,7 @@ const Crowd = ({ className = '' }: { className?: string }) => (
         <path d="M-3 0h6v260h-6z" className="fill-line" />
         <circle r="11" className="fill-line" />
         <g
-          className="opacity-0 transition-opacity duration-300 dark:opacity-100"
+          className="opacity-0 transition-opacity duration-300 dark:opacity-70"
           style={{ transitionDelay: `${Math.round((x / WIDTH) * 500)}ms` }}
         >
           <circle r="38" fill={`url(#crowd-${color})`} />
