@@ -1,6 +1,10 @@
 import { act, render } from 'utils/test-utils';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import MemeLazyImage from '../MemeLazyImage';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const src = 'https://ik.imagekit.io/qxhlbjhesx/dance.mp4';
 const renderVideo = (visibleByDefault: boolean) => {
@@ -10,7 +14,12 @@ const renderVideo = (visibleByDefault: boolean) => {
   return document.querySelector('video')!;
 };
 
+/** They're reduced in the other tests, see setupTests. */
+const allowMotion = () =>
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+
 test('A video further down only downloads when it gets close, and then plays', () => {
+  allowMotion();
   let scrollTo = (_isIntersecting: boolean) => {};
   vi.stubGlobal(
     'IntersectionObserver',
@@ -31,6 +40,10 @@ test('A video further down only downloads when it gets close, and then plays', (
   act(() => scrollTo(true));
   expect(video).toHaveAttribute('src', src);
   expect(video).toHaveAttribute('autoplay');
+});
+
+test('Videos only play by themselves for whoever is fine with motion', () => {
+  expect(renderVideo(true)).not.toHaveAttribute('autoplay');
 });
 
 test('The first videos download right away', () => {

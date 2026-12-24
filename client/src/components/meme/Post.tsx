@@ -1,13 +1,14 @@
-import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
 import { cardClassName, headingClassName, secondaryClassName } from 'components/styles';
+import { useModerationChanges } from 'components/user/ModerationButtons';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
 import useTitle from 'hooks/useTitle';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { mediaRatio } from 'utils/meme';
 import type { MemeAction } from './ConfirmationDialog';
+import { rememberLikes } from './hooks/useLikes';
 import InteractiveButtons from './InteractiveButtons';
 import InteractiveComments, { type CommentProps } from './InteractiveComments';
 import { fetchMeme } from './MemeAPI';
@@ -35,9 +36,35 @@ type PostProps = {
   comments: CommentProps[];
 };
 
+// The media and what is said about it are apart, because either one can be a lot higher
+const layoutClassName =
+  'mx-auto w-full max-w-2xl max-sm:pb-3 sm:px-4 sm:py-6 lg:grid lg:max-w-6xl ' +
+  'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-5';
+const partClassName =
+  `${cardClassName} max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0 ` +
+  'max-lg:first:mb-3 max-lg:sm:first:mb-5';
+
+const PostSkeleton = () => (
+  <div className={layoutClassName} role="status" aria-label="Loading">
+    <div className={`${partClassName} h-80 animate-pulse bg-raised lg:h-120`} />
+    <div className={`${partClassName} animate-pulse p-4`}>
+      <div className="flex h-10 items-center gap-2">
+        <div className="size-9 rounded-full bg-raised" />
+        <div className="h-4 w-1/3 rounded-full bg-raised" />
+      </div>
+      <div className="mt-4 mb-5 h-7 w-2/3 rounded-full bg-raised" />
+      <div className="flex gap-2">
+        <div className="h-10 w-18 rounded-full bg-raised" />
+        <div className="h-10 w-18 rounded-full bg-raised" />
+      </div>
+    </div>
+  </div>
+);
+
 const Post = () => {
   const { memeid } = useParams();
   const [meme, setMeme] = useState<PostProps>({} as PostProps);
+  const [ratio, setRatio] = useState<number>();
   const [commentsAdded, setCommentsAdded] = useState(0);
   const [loading, setLoading] = useState(true);
   const [hasFailed, setHasFailed] = useState(false);
@@ -52,7 +79,14 @@ const Post = () => {
       setLoading(true);
       setHasFailed(false);
       try {
-        setMeme(await fetchMeme(id));
+        const meme = await fetchMeme(id);
+        // The comments would move down once the media has downloaded otherwise
+        setRatio(meme?.url ? await mediaRatio(meme.url) : undefined);
+        // The API responds with an empty object when the post doesn't exist
+        if (meme?.id) rememberLikes([meme]);
+        setMeme(meme);
+        // It already has these, and what was done elsewhere
+        useModerationChanges.setState({}, true);
         setCommentsAdded(0);
       } catch {
         setHasFailed(true);
@@ -64,12 +98,7 @@ const Post = () => {
 
   if (hasFailed) return <Notice title="Unable to load this post" text="Please try again later." />;
 
-  if (loading)
-    return (
-      <div className="flex h-64 items-center justify-center text-2xl text-muted">
-        <FontAwesomeIcon icon={faSpinner} spin />
-      </div>
-    );
+  if (loading) return <PostSkeleton />;
 
   // The API responds with an empty object when the post doesn't exist
   if (!meme?.id) {
@@ -100,12 +129,11 @@ const Post = () => {
         {isReportingComment && <ReportCommentModal />}
         {isReportingUser && <ReportUserModal />}
       </Suspense>
-      <article
-        className={`${cardClassName} mx-auto mb-6 w-full max-w-6xl max-md:rounded-none
-          max-md:border-x-0 max-md:border-t-0 md:my-6 md:grid md:w-[calc(100%-2rem)]
-          md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:gap-2 md:p-4`}
-      >
-        <div data-can-transition className="post-media self-start md:sticky md:top-20">
+      <article className={layoutClassName}>
+        <div
+          data-can-transition
+          className={`post-media ${partClassName} overflow-hidden lg:sticky lg:top-20`}
+        >
           <MemeLazyImage
             key={meme.id}
             id={meme.id}
@@ -114,10 +142,11 @@ const Post = () => {
             alt={meme.title}
             visibleByDefault={true}
             fitHeight
+            ratio={ratio}
           />
         </div>
-        <div className="min-w-0">
-          <div className="px-4 pt-4 pb-4 md:pt-1">
+        <div className={`${partClassName} min-w-0 max-sm:border-t`}>
+          <div className="p-4 pt-3">
             <MemeHeader
               key={meme.id}
               standalone
@@ -137,9 +166,10 @@ const Post = () => {
               liked={meme.likes.length !== 0}
               comments={meme._count.comments + commentsAdded}
               likes={meme._count.likes}
+              standalone
             />
           </div>
-          <div className="divide-y border-t">
+          <div className="border-t">
             <InteractiveComments
               memeId={parseInt(memeid!, 10)}
               ownerId={meme.author.id}

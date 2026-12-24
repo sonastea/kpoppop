@@ -54,12 +54,12 @@ describe('MemePage `Memes` component', () => {
       'href',
       expect.stringMatching(/^\/meme\/80085\//)
     );
-    expect(await first.findByRole('button', { name: 'like' })).toHaveTextContent('7');
-    expect(first.getByRole('button', { name: 'comments' })).toHaveTextContent('3');
+    expect(await first.findByRole('button', { name: 'Like, 7 likes' })).toHaveTextContent('7');
+    expect(first.getByRole('link', { name: '3 comments' })).toHaveTextContent('3');
 
     const second = await post(memes[1].title);
     expect(second.getByRole('link', { name: 'korra' })).toHaveAttribute('href', '/user/korra');
-    expect(second.getByRole('button', { name: 'like' })).toHaveTextContent('1.5K');
+    expect(second.getByRole('button', { name: 'Like, 1.5K likes' })).toHaveTextContent('1.5K');
   });
 
   test('Removing your meme asks first, then removes it once', async () => {

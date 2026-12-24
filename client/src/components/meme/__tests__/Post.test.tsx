@@ -37,7 +37,7 @@ describe('`Post` component', () => {
     expect(screen.getByRole('link', { name: 'quora' })).toHaveAttribute('href', '/user/quora');
     expect(screen.getByText('Nice heart', { ignore: 'textarea' })).toBeInTheDocument();
 
-    const like = screen.getByRole('button', { name: 'like' });
+    const like = screen.getByRole('button', { name: /^Like/ });
     expect(like).toHaveTextContent('1');
 
     await userEvent.click(like);

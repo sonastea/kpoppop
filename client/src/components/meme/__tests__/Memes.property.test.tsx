@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { meme } from 'utils/fixtures';
-import { act, fireEvent, render } from 'utils/test-utils';
+import { act, fireEvent, render, screen } from 'utils/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { fetchMemes } from '../MemeAPI';
 import Memes from '../Memes';
@@ -72,6 +72,44 @@ test('Scrolling shows every meme once and in order, even when some requests fail
       }
     )
   );
+});
+
+test('Say so when there are no memes, and let people try again when they won’t load', async () => {
+  vi.mocked(fetchMemes).mockRejectedValue(new TypeError('Failed to fetch'));
+  render(<Memes />);
+  await settle();
+  expect(screen.getByText('The memes won’t load')).toBeInTheDocument();
+
+  vi.mocked(fetchMemes).mockResolvedValue([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await settle();
+  expect(screen.getByText('No memes yet')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+});
+
+test('Going back to the feed continues where it was left, unless it had not loaded', async () => {
+  const ids = Array.from({ length: 40 }, (_, i) => 100 - i);
+  vi.mocked(fetchMemes).mockReturnValue(new Promise(() => {}));
+  render(<Memes visit="a" />).unmount();
+  vi.mocked(fetchMemes).mockImplementation((cursor) => respond(ids, cursor));
+  const first = render(<Memes visit="a" />);
+  await settle();
+  expect(shownIds()).toEqual(ids.slice(0, 15));
+  await scroll();
+  first.unmount();
+
+  vi.mocked(fetchMemes).mockClear();
+  const second = render(<Memes visit="a" />);
+  expect(shownIds()).toEqual(ids.slice(0, 22));
+  expect(fetchMemes).not.toHaveBeenCalled();
+  await scroll();
+  expect(shownIds()).toEqual(ids.slice(0, 29));
+  second.unmount();
+
+  // Other ways to get to it show the latest ones
+  render(<Memes visit="b" />);
+  await settle();
+  expect(shownIds()).toEqual(ids.slice(0, 15));
 });
 
 test('More memes load at the bottom of the page and not while it is far away', async () => {

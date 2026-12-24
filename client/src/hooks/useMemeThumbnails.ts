@@ -2,14 +2,19 @@ import { useEffect } from 'react';
 
 const findThumbnail = (url?: string | null) => {
   const id = url && new URL(url).pathname.match(/^\/meme\/(\d+)/)?.[1];
-  const media = id
-    ? document.querySelector<HTMLElement>(`a[href^="/meme/${id}/"] :is(img, video)`)
-    : null;
-  if (!media) return null;
+  if (!id) return null;
 
+  // A post can be both in the feed and next to it
+  const media = document.querySelectorAll<HTMLElement>(
+    `[data-image-id="${id}"] img, video[data-image-id="${id}"], ` +
+      `a[href^="/meme/${id}/"] :is(img, video)`
+  );
   // It would fly in from somewhere out of sight otherwise
-  const { top, bottom } = media.getBoundingClientRect();
-  return bottom > 0 && top < window.innerHeight ? media : null;
+  const isVisible = (element: HTMLElement) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    return bottom > 0 && top < window.innerHeight;
+  };
+  return Array.from(media).find(isVisible) ?? null;
 };
 
 /**

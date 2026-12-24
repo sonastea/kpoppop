@@ -1,3 +1,4 @@
+import { faImage } from '@fortawesome/free-regular-svg-icons';
 import { faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { headingClassName } from 'components/styles';
@@ -9,14 +10,29 @@ import { fetchPopularMemes } from './MemeAPI';
 export type PopularMeme = { id: number; title: string; url: string; likes: number };
 
 const Photocard = ({ meme: { id, title, url, likes } }: { meme: PopularMeme }) => {
+  const [hasFailed, setFailed] = useState(false);
   const image = isVideo(url) ? videoPoster(url) : resized(url, 320);
 
   return (
     <a className="block rounded-lg" href={memePath(id, title)} title={title}>
       {/* As big as a real one, which is 55 by 85 mm */}
       <div className="photocard relative aspect-55/85 overflow-hidden rounded-lg bg-raised">
-        {image && (
-          <img loading="lazy" className="h-full w-full object-cover" src={image} alt={title} />
+        {image && !hasFailed ? (
+          <img
+            loading="lazy"
+            className="h-full w-full object-cover"
+            src={image}
+            alt={title}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <div
+            className="grid h-full place-content-center justify-items-center gap-2 p-2 text-center
+              text-sm text-muted"
+          >
+            <FontAwesomeIcon className="text-2xl" icon={faImage} />
+            <span className="line-clamp-3 wrap-anywhere">{title}</span>
+          </div>
         )}
         <span
           className="absolute bottom-1.5 left-1.5 rounded-full bg-black/65 px-2 py-0.5 text-xs

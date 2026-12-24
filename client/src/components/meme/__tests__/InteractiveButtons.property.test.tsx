@@ -1,8 +1,10 @@
 import * as fc from 'fast-check';
+import useLoginPrompt from 'hooks/useLoginPrompt';
 import { toast } from 'react-toastify/unstyled';
 import { forbidden } from 'utils/fixtures';
 import { act, fireEvent, render, screen } from 'utils/test-utils';
 import { expect, test, vi } from 'vitest';
+import useLikes from '../hooks/useLikes';
 import InteractiveButtons from '../InteractiveButtons';
 import { likeMeme, unlikeMeme } from '../MemeAPI';
 
@@ -18,7 +20,6 @@ test('Every like and unlike either changes the count or shows an error', async (
   );
   const response = fc.oneof(fc.constant({ LikeMeme: true, UnlikeMeme: true }), rejected);
   const error = vi.spyOn(toast, 'error');
-  const warning = vi.spyOn(toast, 'warning');
 
   await fc.assert(
     fc.asyncProperty(
@@ -26,16 +27,17 @@ test('Every like and unlike either changes the count or shows an error', async (
       fc.integer({ min: 1, max: 900 }),
       fc.array(response, { minLength: 1, maxLength: 6 }),
       async (initiallyLiked, initialLikes, responses) => {
+        useLikes.setState({}, true);
         let liked = initiallyLiked;
         let likes = initialLikes;
         render(
           <InteractiveButtons memeId={1} memeTitle="t" liked={liked} comments={0} likes={likes} />
         );
-        const button = screen.getByRole('button', { name: 'like' });
+        const button = screen.getByRole('button', { name: /^Like/ });
 
         for (const response of responses) {
           error.mockClear();
-          warning.mockClear();
+          useLoginPrompt.getState().ask(null);
           vi.mocked(likeMeme).mockResolvedValue(response);
           vi.mocked(unlikeMeme).mockResolvedValue(response);
           await act(async () => void fireEvent.click(button));
@@ -48,7 +50,7 @@ test('Every like and unlike either changes the count or shows an error', async (
           expect(button).toHaveTextContent(new RegExp(`^${likes}$`));
           expect(button.querySelectorAll('.liked')).toHaveLength(liked ? 1 : 0);
           const loggedOut = response === forbidden;
-          expect(warning).toHaveBeenCalledTimes(loggedOut ? 1 : 0);
+          expect(useLoginPrompt.getState().prompt !== null).toBe(loggedOut);
           expect(error).toHaveBeenCalledTimes(accepted || loggedOut ? 0 : 1);
         }
       }

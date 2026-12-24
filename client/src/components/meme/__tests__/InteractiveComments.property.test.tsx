@@ -10,8 +10,6 @@ import Post from '../Post';
 
 vi.mock('../MemeAPI');
 
-const COMMENT_COOLDOWN = 10000;
-
 const makeComment = (id: number, own: boolean) => ({
   ...comment,
   id,
@@ -67,7 +65,7 @@ test('The list and the count match any mix of adding and deleting', async () => 
             fireEvent.change(screen.getByPlaceholderText('Add comment'), {
               target: { value: added.text },
             });
-            fireEvent.click(screen.getByText('Comment'));
+            fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
             expected = [added, ...expected];
           } else {
             const own = expected.filter((comment) => comment.user.id === user.id);
@@ -75,14 +73,22 @@ test('The list and the count match any mix of adding and deleting', async () => 
             const index = action.which % own.length;
             // The API responds with the id of the user, not of the comment
             vi.mocked(deleteComment).mockResolvedValue({ id: user.id });
-            fireEvent.click(screen.getAllByLabelText('delete-comment')[index]);
+            fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[index]);
+            const dialog = await vi.waitFor(async () => {
+              await settle();
+              return screen.getByRole('dialog');
+            });
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
             expect(deleteComment).toHaveBeenLastCalledWith(own[index].id);
             expected = expected.filter((comment) => comment !== own[index]);
           }
           await settle();
-          await act(() => vi.advanceTimersByTimeAsync(COMMENT_COOLDOWN));
-          expect(shownComments()).toEqual(expected.map(({ text }) => text));
-          expect(screen.getByRole('button', { name: 'comments' })).toHaveTextContent(
+          await vi.waitFor(async () => {
+            await settle();
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+            expect(shownComments()).toEqual(expected.map(({ text }) => text));
+          });
+          expect(screen.getByRole('link', { name: /comments?$/ })).toHaveTextContent(
             new RegExp(`^${expected.length}$`)
           );
         }
@@ -114,14 +120,14 @@ test('Text is only sent when it is not blank and at most 640 characters', async 
       });
       await renderPost([own]);
 
-      const editor = screen.getByLabelText('edit-comment-input');
+      const editor = screen.getByLabelText('Edit comment');
       const addForm = screen.getByPlaceholderText('Add comment').closest('form')!;
       const form = within(isEdit ? editor : addForm);
-      if (isEdit) fireEvent.click(screen.getByLabelText('edit-comment'));
+      if (isEdit) fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
       const box = form.getByRole('textbox');
-      const counter = () => form.getByText(/^\d+$/, { ignore: 'textarea' });
+      const counter = () => form.getByText(/^\d+\/640$/, { ignore: 'textarea' });
       fireEvent.change(box, { target: { value: text } });
-      expect(counter()).toHaveTextContent(`${text.length}`);
+      expect(counter()).toHaveTextContent(`${text.length}/640`);
       fireEvent.click(form.getByText(isEdit ? 'Save' : 'Comment'));
       await settle();
 
@@ -133,7 +139,7 @@ test('Text is only sent when it is not blank and at most 640 characters', async 
         expect(shownComments()).toEqual([valid ? text : own.text]);
       } else {
         expect(box).toHaveValue(valid ? '' : text);
-        expect(counter()).toHaveTextContent(valid ? '0' : `${text.length}`);
+        expect(counter()).toHaveTextContent(`${valid ? 0 : text.length}/640`);
       }
     }),
     {
@@ -146,22 +152,28 @@ test('Text is only sent when it is not blank and at most 640 characters', async 
   );
 });
 
-test('Any part of the edit button opens and closes the editor', async () => {
-  const target = fc.constantFrom(':scope', 'svg', 'path', 'div');
+test('Any part of the edit button opens the editor, and cancelling undoes it', async () => {
+  const target = fc.constantFrom(':scope', 'svg', 'path');
+  const cancel = fc.constantFrom('button', 'Escape');
 
   await fc.assert(
-    fc.asyncProperty(fc.array(target, { minLength: 1, maxLength: 5 }), async (targets) => {
+    fc.asyncProperty(target, cancel, async (target, cancel) => {
       await renderPost([makeComment(0, true)]);
-      const button = screen.getByLabelText('edit-comment');
+      const button = screen.getByRole('button', { name: 'Edit' });
+      const editor = screen.getByLabelText('Edit comment');
+      expect(editor.classList.contains('hidden')).toBe(true);
 
-      for (const [index, target] of targets.entries()) {
-        fireEvent.click(target === ':scope' ? button : button.querySelector(target)!);
-        const isOpen = index % 2 === 0;
-        const editor = screen.getByLabelText('edit-comment-input');
-        expect(editor.classList.contains('hidden')).toBe(!isOpen);
-        expect(button).toHaveTextContent(isOpen ? /^Cancel$/ : /^Edit$/);
-        expect(button.querySelector('svg path')).toBeInTheDocument();
-      }
+      fireEvent.click(target === ':scope' ? button : button.querySelector(target)!);
+      expect(editor.classList.contains('hidden')).toBe(false);
+      const box = within(editor).getByRole('textbox');
+      expect(box).toHaveFocus();
+      fireEvent.change(box, { target: { value: 'something else' } });
+
+      if (cancel === 'button') fireEvent.click(within(editor).getByText('Cancel'));
+      else fireEvent.keyDown(box, { key: 'Escape' });
+      expect(editor.classList.contains('hidden')).toBe(true);
+      expect(box).toHaveValue('comment 0');
+      expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus();
     })
   );
 });

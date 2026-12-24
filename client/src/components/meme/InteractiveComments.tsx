@@ -1,13 +1,15 @@
 import Avatar from 'components/Avatar';
 import { inputClassName, primaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
-import { ChangeEvent, useState } from 'react';
+import { ChangeEvent, FormEvent, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { request } from 'utils/api';
 import Comment from './Comment';
 
 export const MAX_COMMENT_CHAR_LENGTH = 640;
+
+const UNABLE_TO_COMMENT = 'Unable to post your comment. Please try again.';
 
 /** Why the comment can't be sent, or undefined when it can. */
 export const commentError = (text: string) => {
@@ -54,8 +56,11 @@ const InteractiveComments = ({
   const [isCommenting, setIsCommenting] = useState(false);
   const [comment, setComment] = useState('');
   const { user, session } = useAuth();
+  const sectionRef = useRef<HTMLElement>(null);
 
-  const submitComment = async () => {
+  const submitComment = async (e: FormEvent) => {
+    e.preventDefault();
+    if (isCommenting) return;
     const error = commentError(comment);
     if (error) {
       toast.error(error);
@@ -70,16 +75,26 @@ const InteractiveComments = ({
         setComments((prev) => [data, ...prev]);
         onCountChange?.(1);
       } else {
-        toast.error('There was an error uploading your comment.');
+        toast.error(
+          data.statusCode === 429
+            ? 'You’re commenting too fast. Please wait a moment.'
+            : UNABLE_TO_COMMENT
+        );
       }
-    } finally {
-      setTimeout(() => setIsCommenting(false), 10000);
+    } catch {
+      toast.error(UNABLE_TO_COMMENT);
     }
+    setIsCommenting(false);
   };
 
   const removeComment = (id: number) => {
     setComments((prev) => prev.filter((comment) => comment.id !== id));
     onCountChange?.(-1);
+    // It has the focus, or its dialog that is closing. When that was closed before the API
+    // responded, it can be anywhere.
+    const focused = document.activeElement ?? document.body;
+    if (focused === document.body || focused.closest(`[data-comment="${id}"], [role="dialog"]`))
+      sectionRef.current?.focus({ preventScroll: true });
   };
 
   const handleChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
@@ -89,7 +104,13 @@ const InteractiveComments = ({
   };
 
   return (
-    <>
+    <section
+      ref={sectionRef}
+      id="comments"
+      tabIndex={-1}
+      aria-label="Comments"
+      className="divide-y outline-none"
+    >
       {!user?.username && session !== 'checking' ? (
         <p className="p-4 text-muted">
           <Link
@@ -102,7 +123,7 @@ const InteractiveComments = ({
           to leave a comment.
         </p>
       ) : (
-        <form className="flex gap-3 p-4">
+        <form className="flex gap-3 p-4" onSubmit={submitComment}>
           {user?.username && (
             <Avatar
               photo={user.photo}
@@ -129,15 +150,10 @@ const InteractiveComments = ({
                     : `text-muted ${comment === '' ? 'invisible' : ''}`
                 }
               >
-                {comment.length}
+                {comment.length}/{MAX_COMMENT_CHAR_LENGTH}
               </span>
-              <button
-                type="button"
-                className={primaryClassName}
-                onClick={submitComment}
-                disabled={isCommenting}
-              >
-                Comment
+              <button type="submit" className={primaryClassName} aria-disabled={isCommenting}>
+                {isCommenting ? 'Posting…' : 'Comment'}
               </button>
             </div>
           </div>
@@ -158,7 +174,7 @@ const InteractiveComments = ({
           key={comment.id}
         />
       ))}
-    </>
+    </section>
   );
 };
 export default InteractiveComments;

@@ -1,10 +1,10 @@
 import Avatar from 'components/Avatar';
-import { inputClassName, primaryClassName } from 'components/styles';
+import { inputClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import UserMenu from 'components/user/UserMenu';
 import UserTooltip from 'components/user/UserTooltip';
 import { useAuth } from 'contexts/AuthContext';
 import { DAY } from 'Global.d';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { shortDate } from 'utils/format';
 import CommentButtons from './CommentButtons';
@@ -22,6 +22,22 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
   const [newComment, setNewComment] = useState(comment.text);
   const [isEditing, setEditing] = useState(false);
   const { user } = useAuth();
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+
+  const wasEditing = useRef(false);
+
+  useEffect(() => {
+    if (isEditing) editorRef.current?.focus();
+    // Its button isn't there while editing
+    else if (wasEditing.current) editButtonRef.current?.focus();
+    wasEditing.current = isEditing;
+  }, [isEditing]);
+
+  const cancel = () => {
+    setNewComment(comment.text);
+    setEditing(false);
+  };
 
   const handleEditComment = async () => {
     const error = commentError(newComment);
@@ -30,15 +46,18 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
       return;
     }
 
-    const { id, text, updatedAt, edited } = await editComment(newComment, comment.id);
-    if (id) {
+    try {
+      const { id, text, updatedAt, edited } = await editComment(newComment, comment.id);
+      if (!id) throw new Error();
       setEditing(false);
       setComment((prev) => ({ ...prev, text, updatedAt, edited }));
+    } catch {
+      toast.error('Unable to save your comment. Please try again.');
     }
   };
 
   return (
-    <div className="comment-container p-4">
+    <div className="comment-container p-4" data-comment={comment.id}>
       <div className="mb-2 flex items-center gap-3 font-bold">
         <Avatar
           photo={comment.user.photo}
@@ -66,9 +85,13 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
           <p className="mt-1 text-xs text-muted">Edited {shortDate(comment.updatedAt)}</p>
         )}
       </div>
-      <div aria-label="edit-comment-input" className={isEditing ? '' : 'hidden'}>
+      <div role="group" aria-label="Edit comment" className={isEditing ? '' : 'hidden'}>
         <textarea
-          className={`${inputClassName} h-40 resize-none`}
+          ref={editorRef}
+          className={`${inputClassName} field-sizing-content max-h-60 min-h-11 resize-none`}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') cancel();
+          }}
           aria-label="Your comment"
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
@@ -79,20 +102,25 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
               newComment.length > MAX_COMMENT_CHAR_LENGTH ? 'font-bold text-error' : 'text-muted'
             }
           >
-            {newComment.length}
+            {newComment.length}/{MAX_COMMENT_CHAR_LENGTH}
           </p>
+          <button type="button" className={secondaryClassName} onClick={cancel}>
+            Cancel
+          </button>
           <button type="button" className={primaryClassName} onClick={handleEditComment}>
             Save
           </button>
         </div>
       </div>
-      <CommentButtons
-        commentId={comment.id}
-        isAuthor={comment.user.id === user?.id}
-        isEditing={isEditing}
-        onToggleEdit={() => setEditing((editing) => !editing)}
-        onDelete={props.onDelete}
-      />
+      {!isEditing && (
+        <CommentButtons
+          commentId={comment.id}
+          isAuthor={comment.user.id === user?.id}
+          editButtonRef={editButtonRef}
+          onEdit={() => setEditing(true)}
+          onDelete={props.onDelete}
+        />
+      )}
     </div>
   );
 };

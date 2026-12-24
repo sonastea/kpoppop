@@ -2,75 +2,93 @@ import { faEdit, faTrashCan } from '@fortawesome/free-regular-svg-icons';
 import { faTrashCan as fasTrashCan, IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { isModerator, useAuth } from 'contexts/AuthContext';
-import { useState } from 'react';
+import { lazy, Ref, Suspense, useState } from 'react';
+import { toast } from 'react-toastify/unstyled';
 import { deleteComment, toggleMemeComment } from './MemeAPI';
 
+const ConfirmDialog = lazy(() => import('components/ConfirmDialog'));
+
 type CommentButtonProps = {
-  label: string;
+  ref?: Ref<HTMLButtonElement>;
   icon: IconDefinition;
   highlighted?: boolean;
   onClick: () => void;
   children: string;
 };
 
-const CommentButton = ({ label, icon, highlighted, onClick, children }: CommentButtonProps) => (
-  <div
-    className={`${highlighted ? 'text-error' : 'text-muted'} flex gap-1.5 text-sm font-medium
-      hover:text-error focus-visible:outline-offset-2`}
-    role="button"
-    aria-label={label}
+const CommentButton = ({ ref, icon, highlighted, onClick, children }: CommentButtonProps) => (
+  <button
+    ref={ref}
+    type="button"
+    className={`${highlighted ? 'text-error' : 'text-muted'} flex min-h-8 items-center gap-1.5
+      rounded-full px-2 text-sm font-medium whitespace-nowrap hover:bg-raised hover:text-error
+      active:bg-line`}
     onClick={onClick}
-    tabIndex={0}
   >
-    <FontAwesomeIcon className="my-auto" icon={icon} />
-    <div className="my-auto whitespace-nowrap">{children}</div>
-  </div>
+    <FontAwesomeIcon icon={icon} />
+    {children}
+  </button>
 );
 
 type CommentButtonsProps = {
   commentId: number;
   isAuthor: boolean;
-  isEditing: boolean;
-  onToggleEdit: () => void;
+  editButtonRef: Ref<HTMLButtonElement>;
+  onEdit: () => void;
   onDelete: () => void;
 };
 
 const CommentButtons = (props: CommentButtonsProps) => {
-  const { commentId, isAuthor, isEditing, onToggleEdit, onDelete } = props;
+  const { commentId, isAuthor, editButtonRef, onEdit, onDelete } = props;
   const { user } = useAuth();
   const [isActive, setActive] = useState(true);
+  const [isDeleting, setDeleting] = useState(false);
 
   const handleDelete = async () => {
     const data = await deleteComment(commentId);
-    if (data.id) onDelete();
+    if (!data.id) throw new Error();
   };
 
   const handleRemove = async () => {
-    const data = await toggleMemeComment(commentId);
-    if (data.id) setActive(data.active);
+    try {
+      const data = await toggleMemeComment(commentId);
+      if (!data.id) throw new Error();
+      setActive(data.active);
+    } catch {
+      toast.error('Unable to change this comment. Please try again.');
+    }
   };
 
   if (!isAuthor && !isModerator(user)) return null;
 
   return (
-    <div className="mt-2 flex flex-wrap gap-4">
+    <div className="mt-2 -ml-2 flex flex-wrap gap-2">
       {isAuthor ? (
         <>
-          <CommentButton label="delete-comment" icon={faTrashCan} onClick={handleDelete}>
+          <CommentButton icon={faTrashCan} onClick={() => setDeleting(true)}>
             Delete
           </CommentButton>
-          <CommentButton
-            label="edit-comment"
-            icon={faEdit}
-            highlighted={isEditing}
-            onClick={onToggleEdit}
-          >
-            {isEditing ? 'Cancel' : 'Edit'}
+          <CommentButton ref={editButtonRef} icon={faEdit} onClick={onEdit}>
+            Edit
           </CommentButton>
+          <Suspense>
+            {isDeleting && (
+              <ConfirmDialog
+                title="Delete your comment?"
+                label="Delete"
+                pendingLabel="Deleting…"
+                confirm={handleDelete}
+                failed="Couldn’t delete your comment. Please try again."
+                onClose={() => setDeleting(false)}
+                onConfirmed={onDelete}
+              >
+                <p className="text-muted">You can’t get it back afterwards.</p>
+              </ConfirmDialog>
+            )}
+          </Suspense>
         </>
       ) : (
         <CommentButton
-          label="remove-comment"
           icon={isActive ? faTrashCan : fasTrashCan}
           highlighted={!isActive}
           onClick={handleRemove}
