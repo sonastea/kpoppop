@@ -3,29 +3,88 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { IUserProps } from 'components/meme/InteractiveComments';
 import { MenuItemProps } from 'components/PopoverMenu';
 import { isModerator, useAuth } from 'contexts/AuthContext';
-import { ComponentType, useState } from 'react';
+import { ComponentType, lazy, Suspense, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
+import { create } from 'zustand';
 import { banUser, modUser, unbanUser, unmodUser } from './UserAPI';
 
-/** Keep this outside of whatever opens and closes the buttons, so they don't forget changes. */
+const ConfirmDialog = lazy(() => import('components/ConfirmDialog'));
+
+type Question = {
+  label: string;
+  title: string;
+  warning: string;
+  isHarmless?: boolean;
+  confirm: () => Promise<void>;
+};
+
+type Changes = { status?: string; isModded?: boolean };
+
+/** What was done to users, by their id. They can be in several places on a page. */
+export const useModerationChanges = create<Record<number, Changes>>(() => ({}));
+
+const remember = (id: number, change: Changes) =>
+  useModerationChanges.setState((all) => ({ [id]: { ...all[id], ...change } }));
+
 export const useModeration = (target: IUserProps) => {
-  const [status, setStatus] = useState(target.status);
-  const [isModded, setModded] = useState(isModerator(target));
+  const changes = useModerationChanges((changes) => changes[target.id]);
+  const status = changes?.status ?? target.status;
+  const isModded = changes?.isModded ?? isModerator(target);
+  const [question, setQuestion] = useState<Question>();
+  const name = `@${target.username}`;
 
   const run = async (action: typeof banUser, onSuccess: () => void) => {
     const data = await action({ userId: target.id });
-    if (data.id) onSuccess();
-    else toast.error('An error occurred.');
+    if (!data.id) throw new Error(data.message);
+    onSuccess();
   };
 
   return {
     targetId: target.id,
     status,
     isModded,
-    ban: () => run(banUser, () => setStatus('BANNED')),
-    unban: () => run(unbanUser, () => setStatus('ACTIVE')),
-    mod: () => run(modUser, () => setModded(true)),
-    unmod: () => run(unmodUser, () => setModded(false)),
+    ban: () =>
+      setQuestion({
+        label: 'Ban',
+        title: `Ban ${name}?`,
+        warning: 'They won’t be able to use their account until somebody unbans them.',
+        confirm: () => run(banUser, () => remember(target.id, { status: 'BANNED' })),
+      }),
+    unban: () =>
+      run(unbanUser, () => remember(target.id, { status: 'ACTIVE' })).catch(() =>
+        toast.error(`Unable to unban ${name}. Please try again.`)
+      ),
+    mod: () =>
+      setQuestion({
+        label: 'Make moderator',
+        title: `Make ${name} a moderator?`,
+        warning: 'They’ll be able to hide posts and to ban people.',
+        isHarmless: true,
+        confirm: () => run(modUser, () => remember(target.id, { isModded: true })),
+      }),
+    unmod: () =>
+      setQuestion({
+        label: 'Remove as moderator',
+        title: `Remove ${name} as moderator?`,
+        warning: 'They’ll no longer be able to moderate.',
+        confirm: () => run(unmodUser, () => remember(target.id, { isModded: false })),
+      }),
+    /** Render this next to the buttons, not inside of what closes with them. */
+    dialog: question && (
+      <Suspense>
+        <ConfirmDialog
+          title={question.title}
+          label={question.label}
+          pendingLabel="Saving…"
+          isDanger={!question.isHarmless}
+          confirm={question.confirm}
+          failed="That didn’t work. Please try again."
+          onClose={() => setQuestion(undefined)}
+        >
+          <p className="text-muted">{question.warning}</p>
+        </ConfirmDialog>
+      </Suspense>
+    ),
   };
 };
 
@@ -44,45 +103,19 @@ const ModerationButtons = ({ moderation, Item }: ModerationButtonsProps) => {
   return (
     <>
       {status === 'BANNED' ? (
-        <Item
-          label="unban-user"
-          icon={<FontAwesomeIcon className="text-green-600" icon={faBan} />}
-          onClick={unban}
-        >
+        <Item icon={<FontAwesomeIcon icon={faBan} />} onClick={unban}>
           Unban
         </Item>
       ) : (
-        <Item
-          label="ban-user"
-          icon={<FontAwesomeIcon className="text-red-500" icon={faBan} />}
-          onClick={ban}
-        >
+        <Item icon={<FontAwesomeIcon icon={faBan} />} className="text-error" onClick={ban}>
           Ban
         </Item>
       )}
-      {user?.role === 'ADMIN' &&
-        (isModded ? (
-          <Item
-            label="unmod-user"
-            icon={
-              <span className="fa-layers my-auto">
-                <FontAwesomeIcon className="text-red-500" icon={faBan} />
-                <FontAwesomeIcon size="xs" icon={faGavel} />
-              </span>
-            }
-            onClick={unmod}
-          >
-            Unmod
-          </Item>
-        ) : (
-          <Item
-            label="mod-user"
-            icon={<FontAwesomeIcon className="text-once-500" icon={faGavel} />}
-            onClick={mod}
-          >
-            Mod
-          </Item>
-        ))}
+      {user?.role === 'ADMIN' && (
+        <Item icon={<FontAwesomeIcon icon={faGavel} />} onClick={isModded ? unmod : mod}>
+          {isModded ? 'Remove as moderator' : 'Make moderator'}
+        </Item>
+      )}
     </>
   );
 };

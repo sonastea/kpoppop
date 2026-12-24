@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import type { IAuthContext } from 'contexts/AuthContext';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { forbidden, meme } from 'utils/fixtures';
-import { render, screen, user, within } from 'utils/test-utils';
+import { render, screen, user, waitFor, within } from 'utils/test-utils';
 import { describe, expect, test, vi } from 'vitest';
 import { fetchMeme, hideMeme, likeMeme, removeMeme, reportMeme, unlikeMeme } from '../MemeAPI';
 import Post from '../Post';
@@ -76,6 +76,7 @@ describe('`Post` component', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Hide meme' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent('Couldn’t hide');
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await screen.findByRole('heading', { name: meme.title })).toBeInTheDocument();
     expect(hideMeme).toHaveBeenCalledTimes(1);
   });
@@ -101,7 +102,7 @@ describe('`Post` component', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Report meme' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByRole('textbox'), 'spam');
-    await userEvent.click(dialog.getByRole('button', { name: 'Report' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Send report' }));
     expect(await dialog.findByText('Reported.')).toBeInTheDocument();
     expect(reportMeme).toHaveBeenCalledExactlyOnceWith(meme.id, 'spam');
     await userEvent.keyboard('{Escape}');
@@ -110,7 +111,7 @@ describe('`Post` component', () => {
   test('Guests see only a login prompt in the meme menu', async () => {
     renderPost({ user: undefined });
     await userEvent.click(await screen.findByRole('button', { name: 'Meme menu' }));
-    expect(screen.getByRole('button', { name: 'Login to report' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in to report' })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Hide meme|Remove meme|Report meme/ })
     ).not.toBeInTheDocument();

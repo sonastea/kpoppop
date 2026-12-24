@@ -2,9 +2,9 @@ import ReportCommentModal from 'components/user/ReportCommentModal';
 import ReportUserModal from 'components/user/ReportUserModal';
 import { reportComment, reportUser } from 'components/user/UserAPI';
 import * as fc from 'fast-check';
+import useLoginPrompt from 'hooks/useLoginPrompt';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
-import { toast } from 'react-toastify/unstyled';
 import { forbidden } from 'utils/fixtures';
 import { act, fireEvent, render, screen, within } from 'utils/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -41,14 +41,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Until it has faded out. */
+const CLOSING = 300;
+
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-const description = () =>
-  screen.queryByPlaceholderText<HTMLTextAreaElement>('Description of the report');
+const description = () => screen.queryByLabelText<HTMLTextAreaElement>('What is wrong with it?');
 
 test.each(Object.entries(modals))(
   'The %s report modal is only open between opening and closing it',
   async (_name, { Modal, api, open }) => {
-    const error = vi.spyOn(toast, 'error');
     const report = fc.record({
       loggedIn: fc.boolean(),
       closeBefore: fc.constantFrom('sending', 'response', 'later', 'later'),
@@ -61,11 +62,11 @@ test.each(Object.entries(modals))(
         render(<Modal />);
         const close = async () => {
           fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button')[0]);
-          await wait(50);
+          await wait(CLOSING);
         };
 
         for (const [index, { loggedIn, closeBefore, reading, pause }] of reports.entries()) {
-          error.mockClear();
+          useLoginPrompt.getState().ask(null);
           act(() => open(index + 1));
           await wait(50);
           // Nothing is left over from the last report
@@ -77,11 +78,11 @@ test.each(Object.entries(modals))(
             vi.mocked(api).mockImplementation(
               () => new Promise((resolve) => setTimeout(() => resolve(response), 500))
             );
-            fireEvent.click(screen.getByText('Report'));
+            fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
             await wait(100);
             if (closeBefore === 'later') {
               await wait(1000);
-              expect(error).toHaveBeenCalledTimes(loggedIn ? 0 : 1);
+              expect(useLoginPrompt.getState().prompt !== null).toBe(!loggedIn);
               await wait(reading);
               expect(screen.queryAllByText('Reported.')).toHaveLength(loggedIn ? 1 : 0);
             }
@@ -114,5 +115,33 @@ test.each(Object.entries(modals))(
         ],
       }
     );
+  }
+);
+
+test.each(Object.entries(modals))(
+  'A %s report that fails can be sent again, without writing it again',
+  async (_name, { Modal, api, open }) => {
+    render(<Modal />);
+    act(() => open(1));
+    await wait(50);
+    fireEvent.change(description()!, { target: { value: 'spam' } });
+    const send = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+      await wait(50);
+    };
+
+    // What the API responds with when it doesn't save the report, and when it can't be reached
+    vi.mocked(api).mockResolvedValueOnce({ statusCode: 400, message: 'Error processing' });
+    await send();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your report wasn’t sent');
+    vi.mocked(api).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await send();
+    expect(screen.getByRole('alert')).toHaveTextContent('Your report wasn’t sent');
+    expect(description()).toHaveValue('spam');
+    expect(screen.queryByText(/^Thanks/)).not.toBeInTheDocument();
+
+    vi.mocked(api).mockResolvedValueOnce({ message: 'Reported.' });
+    await send();
+    expect(screen.getByRole('status')).toHaveTextContent('Reported.');
   }
 );

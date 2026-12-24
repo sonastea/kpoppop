@@ -1,4 +1,4 @@
-import { anonymous, prefetchable, request } from 'utils/api';
+import { anonymous, prefetchable, request, requestStatus } from 'utils/api';
 
 const user = prefetchable((username: string) =>
   request('GET', `/user/${username}`, undefined, anonymous)
@@ -15,9 +15,9 @@ export const deleteSocialMediaLink = (uuid: string) =>
   request('DELETE', '/user/delete_social', { uuid });
 
 export const reportComment = (commentId: number, description: string) =>
-  request('POST', '/user/report_comment', { commentId, description });
+  requestStatus('POST', '/user/report_comment', { commentId, description });
 export const reportUser = (user: { id: number; username: string }, description: string) =>
-  request('POST', '/user/report', { user, description });
+  requestStatus('POST', '/user/report', { user, description });
 
 /** The API finds the user by either one. */
 type UserQuery = { username?: string; userId?: number };

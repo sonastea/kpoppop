@@ -1,11 +1,10 @@
-import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
+import ConfirmDialog from 'components/ConfirmDialog';
 import { hideMeme, showMeme } from 'components/meme/MemeAPI';
 import { NotFound } from 'components/Notice';
 import {
   cardClassName,
   headingClassName,
   inputClassName,
-  primaryClassName,
   secondaryClassName,
 } from 'components/styles';
 import { banUser, modUser, unbanUser, unmodUser } from 'components/user/UserAPI';
@@ -20,6 +19,7 @@ type Action = {
   done: string;
   /** What to know before doing it. Doesn't ask when left out. */
   warning?: string;
+  isHarmless?: boolean;
 };
 
 type ActionsProps = {
@@ -42,7 +42,6 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
   const [result, setResult] = useState<{ text: string; isError?: boolean }>();
 
   const run = async ({ label, send, done }: Action, target: string) => {
-    setAsking(undefined);
     setPending(true);
     setResult(undefined);
     const failed = `Couldn’t ${label.toLowerCase()} ${name(target)}.`;
@@ -108,40 +107,26 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
       </div>
       <p
         role="status"
-        className={`mt-4 font-semibold wrap-anywhere empty:hidden
+        // Not hidden while it's empty, because screen readers would miss what appears in it
+        className={`font-semibold wrap-anywhere not-empty:mt-4
           ${result?.isError ? 'text-error' : ''}`}
       >
         {result?.text}
       </p>
 
       {asking && (
-        <Dialog open onClose={() => setAsking(undefined)} className="relative z-100">
-          <div className="fixed inset-0 bg-black/50" aria-hidden />
-          <div className="fixed inset-0 grid place-items-center overflow-y-auto p-4">
-            <DialogPanel className={`${cardClassName} w-full max-w-md p-6`}>
-              <DialogTitle className={`${headingClassName} wrap-anywhere`}>
-                {asking.action.label} {name(asking.target)}?
-              </DialogTitle>
-              <p className="mt-2 text-muted">{asking.action.warning}</p>
-              <div className="mt-6 flex justify-end gap-2">
-                <button
-                  type="button"
-                  className={secondaryClassName}
-                  onClick={() => setAsking(undefined)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={primaryClassName}
-                  onClick={() => run(asking.action, asking.target)}
-                >
-                  {asking.action.label}
-                </button>
-              </div>
-            </DialogPanel>
-          </div>
-        </Dialog>
+        <ConfirmDialog
+          title={`${asking.action.label} ${name(asking.target)}?`}
+          label={asking.action.label}
+          pendingLabel="Saving…"
+          isDanger={!asking.action.isHarmless}
+          // What came of it is shown in the panel, whether it worked or not
+          confirm={() => run(asking.action, asking.target)}
+          failed=""
+          onClose={() => setAsking(undefined)}
+        >
+          <p className="text-muted">{asking.action.warning}</p>
+        </ConfirmDialog>
       )}
     </section>
   );
@@ -163,6 +148,7 @@ const ROLES: Action[] = [
     send: (username) => modUser({ username }),
     done: 'is a moderator',
     warning: 'They’ll be able to hide posts and to ban people.',
+    isHarmless: true,
   },
   {
     label: 'Remove as moderator',

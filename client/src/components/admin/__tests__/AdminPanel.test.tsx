@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { hideMeme } from 'components/meme/MemeAPI';
 import { banUser } from 'components/user/UserAPI';
 import { MemoryRouter } from 'react-router';
-import { render, screen, within } from 'utils/test-utils';
+import { render, screen, waitFor, within } from 'utils/test-utils';
 import { beforeEach, expect, test, vi } from 'vitest';
 import AdminPanel from '../AdminPanel';
 
@@ -43,6 +43,7 @@ test('Banning has to be confirmed', async () => {
 
   await run('Bans', '@korra', 'Ban');
   await userEvent.click(within(screen.getByRole('dialog')).getByText('Cancel'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(banUser).not.toHaveBeenCalled();
 
   await run('Bans', '@korra', 'Ban');

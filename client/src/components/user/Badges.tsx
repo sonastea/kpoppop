@@ -1,67 +1,31 @@
-import { faGem } from '@fortawesome/free-regular-svg-icons';
-import { faGavel, faShield, faSquare, faStar } from '@fortawesome/free-solid-svg-icons';
+import { faGavel, faGem, faShieldHalved, IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { IUserProps } from 'components/meme/InteractiveComments';
-import { ReactNode, useState } from 'react';
 
-const roles: Record<string, { name: string; icon: ReactNode }> = {
-  ADMIN: {
-    name: 'Admin',
-    icon: (
-      <span className="fa-layers">
-        <FontAwesomeIcon className="fa-fw text-once" icon={faShield} />
-        <FontAwesomeIcon className="fa-inverse fa-fw" transform="shrink-6" icon={faStar} />
-      </span>
-    ),
-  },
-  MODERATOR: {
-    name: 'Moderator',
-    icon: <FontAwesomeIcon className="text-blue-600" icon={faGavel} />,
-  },
-  VIP: {
-    name: 'VIP',
-    icon: (
-      <span className="fa-layers">
-        <FontAwesomeIcon className="text-green-500" transform="grow-4" icon={faSquare} />
-        <FontAwesomeIcon className="fa-inverse" transform="shrink-4" icon={faGem} />
-      </span>
-    ),
-  },
+const roles: Record<string, { name: string; icon: IconDefinition }> = {
+  ADMIN: { name: 'Admin', icon: faShieldHalved },
+  MODERATOR: { name: 'Moderator', icon: faGavel },
+  VIP: { name: 'VIP', icon: faGem },
 };
 
+const badgeClassName = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold';
+
+/** What sets somebody apart. Nothing for most people. */
 const Badges = ({ user }: { user: IUserProps }) => {
-  const [showName, setShowName] = useState(false);
   const role = roles[user.role];
-  const show = () => setShowName(true);
-  const hide = () => setShowName(false);
+  if (!role && user.status === 'ACTIVE') return null;
 
   return (
-    <div className="grid grid-rows-3">
-      <span className="badge-bar">
-        {role && (
-          <span
-            className="relative"
-            onTouchStart={show}
-            onTouchEnd={hide}
-            onTouchCancel={hide}
-            onMouseOver={show}
-            onMouseLeave={hide}
-          >
-            {role.icon}
-            {showName && (
-              <span
-                className="absolute top-6 left-0 z-100 rounded bg-ink px-2 py-1 text-sm text-page
-                  shadow-sm"
-              >
-                {role.name}
-              </span>
-            )}
-          </span>
-        )}
-      </span>
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
+      {role && (
+        <span className={`${badgeClassName} bg-tint text-accent`}>
+          <FontAwesomeIcon icon={role.icon} />
+          {role.name}
+        </span>
+      )}
       {user.status !== 'ACTIVE' && (
-        <span className="text-red-500" title={user.status}>
-          {user.status}
+        <span className={`${badgeClassName} bg-error text-card capitalize`}>
+          {user.status.toLowerCase()}
         </span>
       )}
     </div>

@@ -70,7 +70,7 @@ test('A report is always about the commenter it was opened from', async () => {
             user: { ...comment.user, ...person },
           })),
         });
-        const menus = await screen.findAllByLabelText('User menu');
+        const menus = await screen.findAllByRole('button', { name: /^More about the comment/ });
 
         for (const { commenter, send } of reports) {
           const index = commenter % commenters.length;
@@ -79,15 +79,17 @@ test('A report is always about the commenter it was opened from', async () => {
 
           if (!screen.queryByText(`Report @${username}`)) fireEvent.click(menus[index]);
           fireEvent.click(screen.getByText(`Report @${username}`));
-          const description = await screen.findByPlaceholderText('Description of the report');
+          const description = await screen.findByLabelText('What is wrong with it?');
           if (send) {
             fireEvent.change(description, { target: { value: 'spam' } });
-            fireEvent.click(screen.getByText('Report'));
+            fireEvent.click(screen.getByText('Send report'));
             await screen.findByText('Reported.');
             expect(vi.mocked(reportUser).mock.calls).toEqual([[{ id, username }, 'spam']]);
-            fireEvent.click(within(screen.getByRole('dialog')).getByRole('button'));
+            fireEvent.click(screen.getByRole('button', { name: 'Done' }));
           } else {
-            fireEvent.click(screen.getByText('Cancel'));
+            fireEvent.click(
+              within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+            );
             expect(reportUser).not.toHaveBeenCalled();
           }
           await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

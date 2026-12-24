@@ -11,22 +11,22 @@ import {
 } from '@floating-ui/react';
 import { faEllipsis } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { ReactNode, useState } from 'react';
+import { FocusEvent, ReactNode, useState } from 'react';
+import { popoverTransition } from 'utils/motion';
+import { iconButtonClassName } from './styles';
 
 export type MenuItemProps = {
-  label: string;
   icon: ReactNode;
   onClick: () => void;
   className?: string;
   children: ReactNode;
 };
 
-export const MenuItem = ({ label, icon, onClick, className, children }: MenuItemProps) => (
+export const MenuItem = ({ icon, onClick, className, children }: MenuItemProps) => (
   <button
     type="button"
     className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left
-      hover:bg-raised focus-visible:outline-offset-[-1.5px] ${className ?? ''}`}
-    aria-label={label}
+      hover:bg-raised focus-visible:outline-offset-[-1.5px] active:bg-line ${className ?? ''}`}
     onClick={onClick}
   >
     <span className="w-5 shrink-0 text-center">{icon}</span>
@@ -34,31 +34,40 @@ export const MenuItem = ({ label, icon, onClick, className, children }: MenuItem
   </button>
 );
 
-type PopoverMenuProps = { label: string; children: ReactNode; closeOnSelect?: boolean };
+type PopoverMenuProps = { label: string; children: ReactNode };
 
-const PopoverMenu = ({ label, children, closeOnSelect }: PopoverMenuProps) => {
+const PopoverMenu = ({ label, children }: PopoverMenuProps) => {
   const [open, setOpen] = useState(false);
+  /** Before it closes, so that a dialog can give the focus back to the button too. */
+  const close = () => {
+    if (refs.floating.current?.contains(document.activeElement))
+      (refs.domReference.current as HTMLElement | null)?.focus();
+    setOpen(false);
+  };
   const { context, refs, floatingStyles } = useFloating({
     open,
     placement: 'bottom-end',
-    onOpenChange: setOpen,
+    onOpenChange: (open) => (open ? setOpen(true) : close()),
     whileElementsMounted: autoUpdate,
     middleware: [offset(4), flip({ padding: { top: 68 } }), shift({ padding: 8 })],
   });
-  const { isMounted, styles } = useTransitionStyles(context, {
-    duration: { open: 75, close: 150 },
-  });
+  const { isMounted, styles } = useTransitionStyles(context, popoverTransition);
   const { getReferenceProps, getFloatingProps } = useInteractions([
     useClick(context),
     useDismiss(context),
   ]);
 
+  /** Tabbing out of it. Without a `relatedTarget` it's a click, or another window. */
+  const closeWhenLeft = (e: FocusEvent) => {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+  };
+
   return (
-    <div>
+    <div onBlur={closeWhenLeft}>
       <button
         type="button"
-        className="grid size-10 place-items-center rounded-full text-muted hover:bg-raised
-          hover:text-ink aria-expanded:bg-raised aria-expanded:text-ink"
+        className={`${iconButtonClassName} text-muted hover:text-ink aria-expanded:bg-raised
+          aria-expanded:text-ink`}
         ref={refs.setReference}
         aria-label={label}
         aria-expanded={open}
@@ -72,9 +81,7 @@ const PopoverMenu = ({ label, children, closeOnSelect }: PopoverMenuProps) => {
           ref={refs.setFloating}
           style={floatingStyles}
           inert={!open}
-          {...getFloatingProps({
-            onClick: closeOnSelect ? () => setOpen(false) : undefined,
-          })}
+          {...getFloatingProps({ onClick: close })}
         >
           <div
             style={styles}

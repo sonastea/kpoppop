@@ -2,6 +2,7 @@ import { faEyeSlash, faFlag, faTrashCan } from '@fortawesome/free-regular-svg-ic
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import PopoverMenu, { MenuItem } from 'components/PopoverMenu';
 import { isModerator, useAuth } from 'contexts/AuthContext';
+import useLoginPrompt from 'hooks/useLoginPrompt';
 import { lazy, Suspense, useState } from 'react';
 import type { MemeAction } from './ConfirmationDialog';
 import useReportMemeStore from './hooks/useReportMeme';
@@ -22,11 +23,12 @@ const MemeMenu = ({ authorId, memeId, title, standalone, onRemoved }: MemeMenuPr
   const [action, setAction] = useState<MemeAction>();
   const reporting = useReportMemeStore((state) => state.memeId === memeId);
   const reportingMeme = useReportMemeStore((state) => state.reportingMeme);
+  const askToLogIn = useLoginPrompt((state) => state.ask);
   const ownPost = user?.id != null && user.id === authorId;
   const canHide = !ownPost && isModerator(user);
 
   const handleReport = () => {
-    if (!user?.id) window.location.href = '/login';
+    if (!user?.id) askToLogIn({ title: 'Log in to report this meme' });
     else reportingMeme(memeId);
   };
 
@@ -35,19 +37,17 @@ const MemeMenu = ({ authorId, memeId, title, standalone, onRemoved }: MemeMenuPr
       {canHide && standalone && (
         <button
           type="button"
-          aria-label="Hide meme"
           className="flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted
-            hover:bg-raised hover:text-ink"
+            hover:bg-raised hover:text-ink active:bg-line"
           onClick={() => setAction('hide')}
         >
           <FontAwesomeIcon icon={faEyeSlash} />
-          Hide
+          Hide meme
         </button>
       )}
-      <PopoverMenu label="Meme menu" closeOnSelect>
+      <PopoverMenu label="Meme menu">
         {ownPost && (
           <MenuItem
-            label="Remove meme"
             className="text-error"
             icon={<FontAwesomeIcon icon={faTrashCan} />}
             onClick={() => setAction('remove')}
@@ -56,20 +56,12 @@ const MemeMenu = ({ authorId, memeId, title, standalone, onRemoved }: MemeMenuPr
           </MenuItem>
         )}
         {canHide && !standalone && (
-          <MenuItem
-            label="Hide meme"
-            icon={<FontAwesomeIcon icon={faEyeSlash} />}
-            onClick={() => setAction('hide')}
-          >
+          <MenuItem icon={<FontAwesomeIcon icon={faEyeSlash} />} onClick={() => setAction('hide')}>
             Hide meme
           </MenuItem>
         )}
-        <MenuItem
-          label={user?.id ? 'Report meme' : 'Login to report'}
-          icon={<FontAwesomeIcon icon={faFlag} />}
-          onClick={handleReport}
-        >
-          {user?.id ? 'Report meme' : 'Login to report'}
+        <MenuItem icon={<FontAwesomeIcon icon={faFlag} />} onClick={handleReport}>
+          {user?.id ? 'Report meme' : 'Log in to report'}
         </MenuItem>
       </PopoverMenu>
       <Suspense>

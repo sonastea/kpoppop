@@ -1,4 +1,4 @@
-import { anonymous, prefetchable, request, send } from 'utils/api';
+import { anonymous, prefetchable, request, requestStatus, send } from 'utils/api';
 
 export const submitMeme = (data: FormData) => send('POST', '/meme/submit', data);
 
@@ -16,7 +16,7 @@ export const removeMeme = (id: number) => request('PUT', `/meme/remove/${id}`);
 export const hideMeme = (memeId?: string) => request('PUT', '/meme/hide_meme', { memeId });
 export const showMeme = (memeId?: string) => request('PUT', '/meme/show_meme', { memeId });
 export const reportMeme = (id: number, description: string) =>
-  request('POST', '/meme/report', { id, description });
+  requestStatus('POST', '/meme/report', { id, description });
 
 export const toggleMemeComment = (id: number) => request('PUT', `/meme/delete/${id}`);
 export const deleteComment = (id: number) => request('DELETE', `/meme/delete/${id}`);

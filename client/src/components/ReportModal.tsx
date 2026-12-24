@@ -1,119 +1,120 @@
-import { faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Description, Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
+import useLoginPrompt from 'hooks/useLoginPrompt';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { toast } from 'react-toastify/unstyled';
-import {
-  cardClassName,
-  headingClassName,
-  inputClassName,
-  primaryClassName,
-  secondaryClassName,
-} from './styles';
+import Modal from './Modal';
+import { inputClassName, primaryClassName, secondaryClassName } from './styles';
 
 type ReportModalProps = {
   /** What is being reported, e.g. "comment". */
   subject: string;
-  send: (description: string) => Promise<{ statusCode?: number; message: string }>;
+  send: (description: string) => Promise<{ statusCode?: number; message?: string }>;
   onClose: () => void;
   /** Milliseconds after the report was sent. Stays open when left out. */
   closeAfter?: number;
 };
 
+const FAILED = 'Your report wasn’t sent. Please try again.';
+
 /** Mount this for as long as something is being reported, with a `key` for what that is. */
 const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) => {
+  const [open, setOpen] = useState(true);
   const [status, setStatus] = useState<'writing' | 'sending' | 'sent'>('writing');
   const [message, setMessage] = useState('');
-  const panelRef = useRef(null);
-  const isOpen = useRef(false);
+  const isMounted = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const askToLogIn = useLoginPrompt((state) => state.ask);
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<{ description: string }>();
+  const close = () => setOpen(false);
 
   useEffect(() => {
-    isOpen.current = true;
+    isMounted.current = true;
     return () => {
-      isOpen.current = false;
+      isMounted.current = false;
       clearTimeout(closeTimer.current);
     };
   }, []);
 
   const submit = handleSubmit(async ({ description }) => {
+    if (status !== 'writing') return;
     setStatus('sending');
-    try {
-      const response = await send(description);
-      // The modal can be closed while the report is being sent
-      if (!isOpen.current) return;
-      if (response.statusCode === 403) {
-        toast.error('You must be logged in to do that!');
-        onClose();
-      } else {
-        setMessage(response.message);
-      }
-    } finally {
-      if (isOpen.current) {
-        setStatus('sent');
-        if (closeAfter) closeTimer.current = setTimeout(onClose, closeAfter);
-      }
+    const response = await send(description).catch(() => undefined);
+    // The modal can be closed while the report is being sent
+    if (!isMounted.current) return;
+
+    if (response?.statusCode === 403) {
+      onClose();
+      askToLogIn({ title: `Log in to report this ${subject}` });
+    } else if (response?.message && !response.statusCode) {
+      setMessage(response.message);
+      setStatus('sent');
+      if (closeAfter) closeTimer.current = setTimeout(close, closeAfter);
+    } else {
+      // Keeps what was written
+      setError('description', { type: 'manual', message: FAILED });
+      setStatus('writing');
     }
   });
 
   return (
-    <Dialog open onClose={onClose} className="relative z-100" initialFocus={panelRef}>
-      <div className="fixed inset-0 bg-black/50" aria-hidden="true" />
-
-      <div className="fixed inset-0 flex items-center justify-center p-4">
-        <DialogPanel className={`${cardClassName} relative w-full max-w-lg p-6`} ref={panelRef}>
-          <button
-            aria-label={`Report ${subject}`}
-            onClick={onClose}
-            type="button"
-            className="absolute top-4 right-4 grid h-10 w-10 place-items-center rounded-full
-              hover:bg-raised"
-          >
-            <FontAwesomeIcon icon={faXmark} />
-          </button>
-          <DialogTitle className={headingClassName}>Report {subject}</DialogTitle>
-          <div className="p-2" />
-
-          {status !== 'writing' ? (
-            <>
-              <p className="mb-4 border-b pb-3 text-center font-bold">
-                {status === 'sending' ? <FontAwesomeIcon icon={faSpinner} spin /> : message}
-              </p>
-              <Description className="text-center text-muted">
-                Thanks for helping and providing fellow kpoppers with a clean, fun, and safe
-                community.
-              </Description>
-            </>
-          ) : (
-            <form className="grid gap-2" onSubmit={submit}>
-              <textarea
-                placeholder="Description of the report"
-                aria-label="Description of the report"
-                className={`${inputClassName} min-h-28`}
-                {...register('description', { required: true })}
-              />
-
-              {errors.description && <span className="text-error">This field is required</span>}
-
-              <div className="flex justify-end gap-2">
-                <button className={secondaryClassName} type="button" onClick={onClose}>
-                  Cancel
-                </button>
-                <button className={primaryClassName} type="submit">
-                  Report
-                </button>
-              </div>
-            </form>
-          )}
-        </DialogPanel>
+    <Modal
+      sheet
+      open={open}
+      onClose={close}
+      afterClose={onClose}
+      title={`Report ${subject}`}
+      className="max-w-lg"
+    >
+      {/* Always here, because screen readers only read what changes in it */}
+      <div role="status">
+        {status === 'sent' && (
+          <>
+            <p className="font-bold">{message}</p>
+            <p className="mt-1 text-muted">Thanks for helping to keep kpoppop fun and safe.</p>
+          </>
+        )}
       </div>
-    </Dialog>
+
+      {status === 'sent' ? (
+        <div className="mt-5 flex justify-end">
+          <button autoFocus className={primaryClassName} type="button" onClick={close}>
+            Done
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={submit} noValidate>
+          <label className="mb-1 block font-semibold" htmlFor="report-description">
+            What is wrong with it?
+          </label>
+          <textarea
+            id="report-description"
+            className={`${inputClassName} min-h-28`}
+            aria-invalid={!!errors.description}
+            aria-describedby="report-error"
+            {...register('description', { required: 'Describe what is wrong first.' })}
+          />
+          <p id="report-error" role="alert" className="mt-1 text-sm text-error">
+            {errors.description?.message}
+          </p>
+
+          <div className="mt-4 flex justify-end gap-2">
+            <button className={secondaryClassName} type="button" onClick={close}>
+              Cancel
+            </button>
+            <button className={primaryClassName} type="submit" aria-disabled={status === 'sending'}>
+              {status === 'sending' && <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />}
+              {status === 'sending' ? 'Sending…' : 'Send report'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 };
 
