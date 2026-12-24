@@ -1,14 +1,14 @@
 import { faComment, faPen, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Lightstick from 'components/Lightstick';
-import useUploadMeme from 'components/meme/hooks/useUploadMeme';
 import Notice from 'components/Notice';
 import { primaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
+import useStartUpload from 'hooks/useStartUpload';
 import useTitle from 'hooks/useTitle';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { shortForm } from 'utils/format';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import ProfileHeader from './ProfileHeader';
@@ -136,8 +136,7 @@ const Profile = () => {
   const { username } = useParams();
   const { user } = useAuth();
   const isOwn = username === user?.username;
-  const navigate = useNavigate();
-  const setShowUploadMeme = useUploadMeme((state) => state.setShowUploadMeme);
+  const upload = useStartUpload();
   useTitle(username);
   useMemeThumbnails();
 
@@ -161,12 +160,6 @@ const Profile = () => {
       isCurrent = false;
     };
   }, [username]);
-
-  const upload = () => {
-    // The form is a part of the home page
-    navigate('/');
-    setShowUploadMeme(true);
-  };
 
   // Undefined while loading. Everything above the posts keeps its size, so that nothing moves.
   const data = loading ? undefined : loaded;

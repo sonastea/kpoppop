@@ -72,7 +72,7 @@ const Join = () => (
         Register
       </Link>
       <Link className={secondaryClassName} to="/login">
-        Login
+        Log in
       </Link>
     </div>
   </section>

@@ -1,9 +1,12 @@
 import * as fc from 'fast-check';
+import useLoginPrompt from 'hooks/useLoginPrompt';
 import { MemoryRouter } from 'react-router';
 import { act, fireEvent, render, screen } from 'utils/test-utils';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import Login from '../Login';
 import LoginModal from '../LoginModal';
+
+beforeEach(() => useLoginPrompt.getState().ask({ title: 'Log in to like this meme' }));
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
 
@@ -69,4 +72,14 @@ test.each(forms)('%s says when your account is banned', async (_name, Component)
   fireEvent.submit(document.getElementById('loginForm')!);
 
   expect(await screen.findByText(message)).toBeInTheDocument();
+});
+
+test('Say so when the API can’t be reached', async () => {
+  const login = async () => Promise.reject(new TypeError('Failed to fetch'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  render(<Login />, { wrapper: MemoryRouter, Context: { user: undefined, login } });
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mockUser' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
+  fireEvent.submit(document.getElementById('loginForm')!);
+  expect(await screen.findByText(/^Unable to log in/)).toBeInTheDocument();
 });

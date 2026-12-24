@@ -3,19 +3,32 @@ import { NotFound } from 'components/Notice';
 import { prefetchMeme, prefetchMemes } from 'components/meme/MemeAPI';
 import { prefetchUser, prefetchUserSettings } from 'components/user/UserAPI';
 import { AuthProvider } from 'contexts/AuthContext';
+import useLoginPrompt from 'hooks/useLoginPrompt';
+import useShowNewPage from 'hooks/useShowNewPage';
 import useTitle from 'hooks/useTitle';
-import { ComponentType } from 'react';
+import { ComponentType, lazy, Suspense } from 'react';
 import { Outlet, Params, createBrowserRouter, useMatches } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { ToastContainer } from 'react-toastify/unstyled';
 import NavBar from './components/NavBar';
 import 'react-toastify/ReactToastify.css';
 
+const LoginModal = lazy(() => import('components/user/LoginModal'));
+
 const Layout = () => {
+  const mainRef = useShowNewPage();
+  const isAskingToLogIn = useLoginPrompt((state) => state.prompt !== null);
   useTitle((useMatches().slice(-1)[0]?.handle as { title?: string })?.title);
 
   return (
     <>
+      <a
+        href="#main"
+        className="fixed top-2 left-2 z-100 rounded-full bg-ink px-5 py-3 font-bold text-page
+          not-focus:sr-only"
+      >
+        Skip to content
+      </a>
       <ToastContainer
         autoClose={4000}
         closeOnClick
@@ -25,7 +38,13 @@ const Layout = () => {
         limit={3}
       />
       <NavBar />
-      <main className="mt-nav-mobile w-full pb-(--bottom-nav) sm:mt-nav-larger">
+      <Suspense>{isAskingToLogIn && <LoginModal />}</Suspense>
+      <main
+        ref={mainRef}
+        id="main"
+        tabIndex={-1}
+        className="mt-(--top-nav) w-full pb-(--bottom-nav) outline-none"
+      >
         <Outlet />
       </main>
     </>

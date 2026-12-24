@@ -1,11 +1,13 @@
 import { SITE_KEY } from 'Global.d';
+import DiscordLoginButton from 'components/button/DiscordLoginButton';
 import { headingClassName } from 'components/styles';
 import { useIsDark } from 'hooks/useTheme';
 import { useState } from 'react';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
+import { toast } from 'react-toastify/unstyled';
 import { anonymous, send } from 'utils/api';
-import { Button, Field, FormPage, Redirecting } from './FormParts';
+import { Button, Field, FormPage, Or, Redirecting } from './FormParts';
 
 type FormData = {
   username: string;
@@ -36,8 +38,16 @@ const Register = () => {
   };
 
   const submitHandler: SubmitHandler<FormData> = async ({ username, password, email }) => {
+    if (!recaptcha) {
+      setError('recaptcha', { type: 'manual', message: 'Confirm that you’re not a robot first.' });
+      return;
+    }
     const body = { username, password, email, recaptcha };
-    const response = await send('POST', '/user/register', body, anonymous);
+    const response = await send('POST', '/user/register', body, anonymous).catch(() => undefined);
+    if (!response) {
+      toast.error('Unable to create your account. Please try again later.');
+      return;
+    }
     if (response.status === 422) {
       setError('recaptcha', { type: 'manual', message: 'Verify the recaptcha again.' });
     }
@@ -58,6 +68,8 @@ const Register = () => {
     <FormPage>
       <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
         <h1 className={`${headingClassName} text-center`}>Join kpoppop</h1>
+        <DiscordLoginButton />
+        <Or />
         <Field
           label="Username"
           type="text"
@@ -76,6 +88,7 @@ const Register = () => {
           label="Password"
           type="password"
           autoComplete="new-password"
+          hint="At least 8 characters."
           error={errors.password?.message}
           {...register('password', {
             required: true,
@@ -102,15 +115,21 @@ const Register = () => {
           sitekey={SITE_KEY}
           onChange={onVerify}
         />
-        {errors.recaptcha?.message && (
-          <span className="text-error">{errors.recaptcha.message}</span>
-        )}
+        <p role="alert" className="text-center text-sm text-error">
+          {errors.recaptcha?.message}
+        </p>
 
         <div className="pt-2">
-          <Button type="submit" disabled={isSubmitting || !recaptcha}>
+          <Button type="submit" disabled={isSubmitting}>
             Register
           </Button>
         </div>
+        <p className="text-center text-sm">
+          Already have an account?{' '}
+          <a className="font-semibold text-accent hover:underline" href="/login">
+            Log in
+          </a>
+        </p>
         {accountCreated && <Redirecting done="Account created successfully." to=" to login" />}
       </form>
     </FormPage>

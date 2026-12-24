@@ -1,16 +1,17 @@
 import { faCheck, faEye, faEyeSlash, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
-import { headingClassName } from 'components/styles';
 import { LoginFormData, useAuth } from 'contexts/AuthContext';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
-import { Button, Field } from './FormParts';
+import { Button, Field, Or } from './FormParts';
+
+const FAILED = 'Unable to log in. Please try again in a moment.';
 
 /** `returnTo` is the page that opens after logging in. */
 const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
   const {
-    formState: { errors },
+    formState: { errors, isSubmitting },
     register,
     handleSubmit,
     setError,
@@ -19,46 +20,55 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const { login, updateUser } = useAuth();
+  const isLoggingIn = useRef(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  // Its window can be closed before the API responds, and before the page opens
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      timers.current.forEach(clearTimeout);
+    };
+  }, []);
 
   const loginHandler: SubmitHandler<LoginFormData> = async (data) => {
-    if (!data.password || !data.username) return;
-    setLoginSuccess(false);
+    if (!data.password || !data.username || isLoggingIn.current) return;
+    if (loginSuccess) return;
+    isLoggingIn.current = true;
     try {
       const response = await login(data);
-      if (response.status === 401) {
-        setError('password', { type: 'manual', message: 'Incorrect username or password.' });
+      if (!response.ok) {
+        // 403 when the password is right, but the account is banned
+        const body = response.status === 403 ? await response.json() : undefined;
+        setError('password', {
+          type: 'manual',
+          message:
+            response.status === 401 ? 'Incorrect username or password.' : body?.message || FAILED,
+        });
       }
-      // The password is right, but the account is banned
-      if (response.status === 403) {
-        const body = await response.json();
-        setError('password', { type: 'manual', message: body?.message });
-      }
-      if (response.status === 201) {
+      if (response.status === 201 && isMounted.current) {
         setLoginSuccess(true);
-        setTimeout(() => setRedirecting(true), 500);
-        setTimeout(() => (window.location.href = returnTo), 1000);
+        timers.current = [
+          setTimeout(() => setRedirecting(true), 500),
+          setTimeout(() => (window.location.href = returnTo), 1000),
+        ];
       }
       // Error responses have a body too, but it isn't a user
       if (response.ok) updateUser(await response.json());
     } catch (error) {
       console.error(error);
+      setError('password', { type: 'manual', message: FAILED });
+    } finally {
+      isLoggingIn.current = false;
     }
   };
 
   return (
     <form className="space-y-5" id="loginForm" onSubmit={handleSubmit(loginHandler)}>
-      <h1 className={`${headingClassName} text-center`}>Login to kpoppop</h1>
-
-      {/* The button is inline, so it only gets a margin from inside of a block */}
-      <div>
-        <DiscordLoginButton />
-      </div>
-      <p
-        className="flex items-center gap-3 text-sm text-muted before:h-px before:flex-1
-          before:bg-line after:h-px after:flex-1 after:bg-line"
-      >
-        or
-      </p>
+      <DiscordLoginButton returnTo={returnTo} />
+      <Or />
 
       <Field label="Username" type="text" autoComplete="username" {...register('username')} />
       <Field
@@ -78,8 +88,8 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
         </button>
       </Field>
 
-      <Button type="submit">
-        {loginSuccess ? 'Login successful' : 'Login'}
+      <Button type="submit" aria-disabled={isSubmitting}>
+        {loginSuccess ? 'You’re logged in' : 'Log in'}
         {loginSuccess && !redirecting && <FontAwesomeIcon className="ml-2" icon={faCheck} />}
         {redirecting && <FontAwesomeIcon className="ml-2" icon={faSpinner} spin />}
       </Button>

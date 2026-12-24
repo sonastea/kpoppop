@@ -11,7 +11,8 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { Link, useLocation } from 'react-router';
 
 const itemClassName =
-  'flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium data-focus:bg-raised';
+  'flex min-h-10 w-full items-center rounded-lg px-3 py-2 text-sm font-medium ' +
+  '-outline-offset-2 outline-accent data-focus:bg-raised data-focus:outline-2';
 
 type NavBarLoggedInProps = { username: string; isModerator: boolean; logout: () => void };
 
@@ -43,6 +44,8 @@ const NavBarLoggedIn = ({ username, isModerator, logout }: NavBarLoggedInProps) 
           </MenuButton>
           <MenuItems
             transition
+            // Menus don't have to keep the page from scrolling
+            modal={false}
             className="absolute right-0 z-50 mt-2 w-44 origin-top-right rounded-xl border bg-card
               p-1 shadow-lg shadow-black/15 transition duration-100 ease-out focus:outline-hidden
               data-closed:scale-95 data-closed:opacity-0"
@@ -65,7 +68,7 @@ const NavBarLoggedIn = ({ username, isModerator, logout }: NavBarLoggedInProps) 
                   className="mr-3"
                   icon={faArrowRightFromBracket}
                 />
-                Logout
+                Log out
               </button>
             </MenuItem>
           </MenuItems>

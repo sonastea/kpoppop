@@ -9,7 +9,7 @@ import { Link, useLocation } from 'react-router';
 
 const itemClassName =
   'flex min-w-0 flex-col items-center justify-center gap-1 text-xs font-semibold ' +
-  '-outline-offset-2 transition-colors duration-150';
+  '-outline-offset-2 transition-[background-color,color] duration-150 active:bg-raised';
 
 /** The nav of phones, within reach of a thumb. Everything else is in the menu of the top bar. */
 const BottomNav = ({ username, onUpload }: { username?: string; onUpload: () => void }) => {
@@ -35,7 +35,7 @@ const BottomNav = ({ username, onUpload }: { username?: string; onUpload: () => 
     <nav
       aria-label="Main"
       className="bottom-nav fixed inset-x-0 bottom-0 z-9 grid h-(--bottom-nav) grid-cols-4 border-t
-        bg-card md:hidden"
+        bg-card px-[env(safe-area-inset-left)] pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {link('Home', '/', faHouse)}
       <button type="button" className={`${itemClassName} text-muted`} onClick={onUpload}>
@@ -43,7 +43,7 @@ const BottomNav = ({ username, onUpload }: { username?: string; onUpload: () => 
         Upload
       </button>
       {link('Messages', '/messages', faMessage)}
-      {username ? link('Profile', `/user/${username}`, faUser) : link('Login', '/login', faUser)}
+      {username ? link('Profile', `/user/${username}`, faUser) : link('Log in', '/login', faUser)}
     </nav>
   );
 };

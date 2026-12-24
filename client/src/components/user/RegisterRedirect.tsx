@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
+import { takeReturnTo } from 'utils/returnTo';
 import { Button, Field, FormPage, Redirecting } from './FormParts';
 
 type FormData = {
@@ -31,7 +32,8 @@ const RegisterRedirect = () => {
     setError,
   } = useForm<FormData>();
 
-  const goHome = (delay: number) => setTimeout(() => navigate('/'), delay);
+  // Loads the page, because the session has a username now
+  const goHome = (delay: number) => setTimeout(() => window.location.assign(takeReturnTo()), delay);
 
   useEffect(() => {
     const checkLinked = async () => {
@@ -63,10 +65,15 @@ const RegisterRedirect = () => {
 
   const linkAccount = async () => {
     setLinking(true);
-    const response = await linkDiscord({ username: data?.existing, email: data?.email });
-    if (response.linked) setFinished(true);
-    else toast.error('Failed to link accounts. Please try again later.');
-    goHome(2000);
+    try {
+      const response = await linkDiscord({ username: data?.existing, email: data?.email });
+      if (!response.linked) throw new Error(response.message);
+      setFinished(true);
+      goHome(2000);
+    } catch {
+      setLinking(false);
+      toast.error('Failed to link accounts. Please try again later.');
+    }
   };
 
   if (step === 'loading') return null;

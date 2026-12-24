@@ -29,12 +29,12 @@ describe('Render app according to authentication status', () => {
 
     expectLinks('Home', '/');
     expectLinks('Register', '/register');
-    expectLinks('Login', '/login');
+    expectLinks('Log in', '/login');
     expectLinks('Messages', '/messages');
     expect(screen.queryByText('mockUser')).not.toBeInTheDocument();
-    expect(screen.queryByText('Logout')).not.toBeInTheDocument();
+    expect(screen.queryByText('Log out')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getAllByRole('link', { name: 'Login' })[0]);
+    await userEvent.click(screen.getAllByRole('link', { name: 'Log in' })[0]);
     expect(await screen.findByText('login page')).toBeInTheDocument();
   });
 
@@ -43,7 +43,7 @@ describe('Render app according to authentication status', () => {
 
     expectLinks('Home', '/');
     expectLinks('Messages', '/messages');
-    expect(screen.queryByRole('link', { name: 'Login' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: 'mockUser' }));
     const profile = await screen.findByRole('menuitem', { name: 'Profile' });
@@ -57,7 +57,7 @@ describe('Render app according to authentication status', () => {
     renderApp({ Context: { logout } });
 
     await userEvent.click(await screen.findByRole('button', { name: 'mockUser' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Logout' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }));
     expect(logout).toHaveBeenCalledTimes(1);
   });
 });
