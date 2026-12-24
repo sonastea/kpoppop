@@ -61,3 +61,10 @@ Reference for creating [ssl certificate](https://stackoverflow.com/questions/101
         🔴 POSTGRES_PASSWORD            // Password to login postgresql db.
         🔴 POSTGRES_DB                  // Database name that stores the schemas.
 ```
+
+## nginx
+
+- `nginx/nginx.conf` is for development. https://localhost:8443 has the site, the messages and the
+  previews of links. It uses the containers of `docker compose up`, or whatever runs on your computer
+  after `docker compose up -d database redis private-detector nginx`.
+- `nginx/kpoppop_web.conf` is the one of the server, docker-compose.yml doesn't use it.

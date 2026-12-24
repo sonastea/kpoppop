@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 
@@ -10,7 +10,8 @@ ENV PORT=${PORT:-5000}
 
 RUN npm install -g pnpm@11
 
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .env .env.${NODE_ENV} ./
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY src/proto/package.json ./src/proto/
 
 RUN pnpm install
 
@@ -18,4 +19,5 @@ COPY . .
 
 EXPOSE $PORT
 
-CMD ["pnpm", "start", "--host"]
+# pnpm would ask whether to reinstall node_modules, as docker-compose.yml puts it in a volume
+CMD ["npm", "start"]

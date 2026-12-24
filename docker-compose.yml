@@ -15,6 +15,7 @@ services:
     env_file: ./server/.env
     environment:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - PRIVATE_DETECTOR_URL=http://private-detector:8501
       - NODE_ENV=${NODE_ENV:-development}
     build:
       context: ./server
@@ -30,6 +31,9 @@ services:
       - database
       - redis
       - private-detector
+    # In a container, localhost isn't where the database is
+    command: >-
+      sh -c 'export DATABASE_URL="$${DATABASE_URL/@localhost:/@database:}" && npm run start:docker'
 
   private-detector:
     container_name: kpoppop_private_detector
@@ -67,6 +71,7 @@ services:
       - ./client:/app
       - $HOME/.vite-plugin-mkcert:/root/.vite-plugin-mkcert
       - /app/node_modules
+      - /app/src/proto/node_modules
     depends_on:
       - server
 

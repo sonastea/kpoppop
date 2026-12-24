@@ -17,6 +17,8 @@ export default defineConfig(() => {
     },
     plugins: [mkcert(), react(), tailwindcss()],
     server: {
+      // Lets the nginx container reach it too
+      host: true,
       https: true,
       open: true,
       port: 3000,

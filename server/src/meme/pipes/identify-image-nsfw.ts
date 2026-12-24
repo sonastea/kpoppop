@@ -1,6 +1,8 @@
 const identifyImageNsfw = async (file: Express.Multer.File) => {
   const jpegBytes = file.buffer.toString('base64');
-  const ENDPOINT = 'http://localhost:8501/v1/models/private_detector:predict';
+  // docker-compose.yml sets this, there it's in another container
+  const host = process.env.PRIVATE_DETECTOR_URL ?? 'http://localhost:8501';
+  const ENDPOINT = `${host}/v1/models/private_detector:predict`;
   const predictRequest = { instances: [{ b64: jpegBytes }] };
 
   return await fetch(ENDPOINT, {
