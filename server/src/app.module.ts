@@ -16,6 +16,8 @@ import { PrismaService } from './database/prisma.service';
 import { BotModule } from './discord/bot.module';
 // import { MailController } from './mail/mail.controller';
 // import { MailModule } from './mail/mail.module';
+import { LimitsModule } from './limits/limits.module';
+import { LimitsService } from './limits/limits.service';
 import { LoggerModule } from './logger/my-logger.module';
 import { MemeController } from './meme/meme.controller';
 import { MemeService } from './meme/meme.service';
@@ -28,6 +30,7 @@ import { AppController } from './app.controller';
     AuthModule,
     BotModule,
     DiscordAuthModule,
+    LimitsModule,
     LoggerModule,
     // MailModule,
     ConfigModule.forRoot({
@@ -54,6 +57,7 @@ import { AppController } from './app.controller';
         THROTTLE_LIMIT: Joi.number().required(),
         PORT: Joi.number().required(),
         RECAPTCHA_SECRET: Joi.string().required(),
+        REDIS_URL: Joi.string().required(),
       }),
     }),
     MulterModule.registerAsync({
@@ -65,14 +69,17 @@ import { AppController } from './app.controller';
     PassportModule.register({ session: true }),
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => [
-        {
-          // In seconds, but the throttler wants milliseconds
-          ttl: seconds(config.get<number>('THROTTLE_TTL')),
-          limit: config.get('THROTTLE_LIMIT'),
-        },
-      ],
+      inject: [ConfigService, LimitsService],
+      useFactory: (config: ConfigService, storage: LimitsService) => ({
+        storage,
+        throttlers: [
+          {
+            // In seconds, but the throttler wants milliseconds
+            ttl: seconds(config.get<number>('THROTTLE_TTL')),
+            limit: config.get<number>('THROTTLE_LIMIT'),
+          },
+        ],
+      }),
     }),
   ],
   controllers: [
