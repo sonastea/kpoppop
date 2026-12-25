@@ -154,6 +154,7 @@ model Message {
   read        Boolean       @default(false)
 
   @@index([recipientId, read])
+  @@index([convId, createdAt])
 }
 
 model UserMemeLike {

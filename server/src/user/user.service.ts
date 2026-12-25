@@ -30,6 +30,28 @@ const ReportUserData: Prisma.ReportUserSelect = {
   description: true,
 };
 
+/** What is needed to message someone. */
+const UserCardData = {
+  id: true,
+  username: true,
+  displayname: true,
+  photo: true,
+  status: true,
+} satisfies Prisma.UserSelect;
+
+/** Enough to fill the screen. */
+const RECENT_MESSAGES = 30;
+
+type RecentMessage = {
+  convid: string;
+  to: number;
+  from: number;
+  content: string;
+  createdAt: Date;
+  fromSelf: boolean;
+  read: boolean;
+};
+
 const visibleMemes: Prisma.MemeWhereInput = { active: true, flagged: false };
 
 type UserIdentifier = {
@@ -154,11 +176,10 @@ export class UserService {
     }
   }
 
-  // What is needed to message someone
   async getUserCard(where: Prisma.UserWhereUniqueInput): Promise<any> {
     const user = await this.prisma.user.findUnique({
       where,
-      select: { id: true, username: true, displayname: true, photo: true, status: true },
+      select: UserCardData,
     });
     return user ?? { errors: { User: 'This user doesn’t exist' } };
   }
@@ -173,6 +194,52 @@ export class UserService {
         convId: { not: null },
       },
     });
+  }
+
+  /** Like the conversations of the chat server, but only with the latest messages of each. */
+  async getRecentConversations(sessionUser: UserIdentifier): Promise<any[]> {
+    const user = await this.prisma.user.findFirst({
+      where: whereSessionUser(sessionUser),
+      select: { id: true },
+    });
+    if (!user) return [];
+
+    const conversations = await this.prisma.conversation.findMany({
+      where: { users: { some: { id: user.id } } },
+      select: { convid: true, users: { select: UserCardData } },
+    });
+    const ids = conversations.map(({ convid }) => convid);
+    const [messages, unread] = await Promise.all([
+      // `take` would load every message first, and then leave most of them out
+      this.prisma.$queryRaw<RecentMessage[]>`
+        SELECT m."convId"::text AS convid, m."recipientId" AS "to", m."userId" AS "from",
+          m.content, m."createdAt", m."fromSelf", m.read
+        FROM unnest(${ids}::uuid[]) AS c(convid)
+        CROSS JOIN LATERAL (
+          SELECT * FROM "Message" WHERE "convId" = c.convid
+          ORDER BY "createdAt" DESC LIMIT ${RECENT_MESSAGES}
+        ) m
+        ORDER BY m."createdAt"`,
+      this.prisma.message.groupBy({
+        by: ['convId'],
+        where: { recipientId: user.id, read: false, fromSelf: false, convId: { in: ids } },
+        _count: true,
+      }),
+    ]);
+
+    const messagesOf = new Map<string, RecentMessage[]>(ids.map((id) => [id, []]));
+    for (const message of messages) messagesOf.get(message.convid).push(message);
+    const unreadOf = new Map(unread.map(({ convId, _count }) => [convId, _count]));
+
+    return conversations
+      .map(({ convid, users }) => ({
+        // Only you are in the one with notes to yourself
+        ...(users.find(({ id }) => id !== user.id) ?? users[0]),
+        convid,
+        messages: messagesOf.get(convid),
+        unread: unreadOf.get(convid) ?? 0,
+      }))
+      .filter(({ messages }) => messages.length > 0);
   }
 
   async getUserProfile(where: UserIdentifier): Promise<any> {

@@ -185,6 +185,14 @@ export class UserController {
     return { count: await this.userService.countUnreadMessages(session.passport.user) };
   }
 
+  /** Shows the inbox while it's still connecting to the chat server, which has all messages. */
+  @UseGuards(SessionGuard)
+  @SkipThrottle()
+  @Get('messages/recent')
+  async getRecentMessages(@Session() session: Record<string, any>): Promise<any> {
+    return this.userService.getRecentConversations(session.passport.user);
+  }
+
   @Get('exists-:name')
   @SkipThrottle()
   async getUserExists(@Res() res: Response, @Param('name') username: string): Promise<any> {

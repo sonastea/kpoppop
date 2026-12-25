@@ -191,9 +191,11 @@ describe('Moderating users', () => {
   });
 });
 
-describe('Unread messages', () => {
+describe('Messages', () => {
   const count = async (as?: { id?: number; discordId?: string }) =>
     (await app.send('get', '/user/messages/unread', { as })).body;
+  const recent = async (as?: { id?: number; discordId?: string }) =>
+    (await app.send('get', '/user/messages/recent', { as })).body;
 
   const setUp = async () => {
     const [korra, asami, bolin] = [
@@ -243,7 +245,60 @@ describe('Unread messages', () => {
     expect(await count({ discordId: 'nobody' })).toEqual({ count: 0 });
   });
 
-  test("Can't be seen when logged out", async () => {
+  test('List the latest messages of your own conversations', async () => {
+    const { korra, asami, bolin, talk, say } = await setUp();
+    const { convid } = await talk(korra.id, asami.id);
+    const { convid: other } = await talk(asami.id, bolin.id);
+    await talk(korra.id, bolin.id);
+    await say(other, asami.id, bolin.id, { content: 'secret' });
+    for (let i = 0; i < 40; i++) {
+      const createdAt = new Date(Date.UTC(2026, 0, 1, 0, i));
+      await say(convid, asami.id, korra.id, { content: `${i}`, createdAt, read: i < 5 });
+    }
+
+    const conversations = await recent(korra);
+    expect(conversations).toMatchObject([
+      { id: asami.id, convid, username: 'asami', status: 'ACTIVE', unread: 35 },
+    ]);
+    const { messages } = conversations[0];
+    expect(messages.map(({ content }) => content)).toEqual(
+      Array.from({ length: 30 }, (_, i) => `${i + 10}`)
+    );
+    expect(messages[29]).toEqual({
+      convid,
+      to: korra.id,
+      from: asami.id,
+      content: '39',
+      createdAt: '2026-01-01T00:39:00.000Z',
+      fromSelf: false,
+      read: false,
+    });
+
+    // From the other side, with a session of Discord
+    expect((await recent({ discordId: 'd1' })).map(({ id, unread }) => [id, unread])).toEqual(
+      expect.arrayContaining([
+        [korra.id, 0],
+        [bolin.id, 0],
+      ])
+    );
+    expect(await recent({ discordId: 'nobody' })).toEqual([]);
+  });
+
+  test('List notes to yourself', async () => {
+    const korra = await app.createUser('korra');
+    const { convid } = await app.prisma.conversation.create({
+      data: { users: { connect: { id: korra.id } } },
+    });
+    const note = { convId: convid, userId: korra.id, recipientId: korra.id, fromSelf: true };
+    await app.prisma.message.create({ data: { ...note, content: 'note' } });
+
+    expect(await recent(korra)).toMatchObject([{ id: korra.id, convid, unread: 0 }]);
+  });
+
+  test("Can't be seen when logged out or banned", async () => {
     expect(await count()).toMatchObject({ statusCode: 403 });
+    expect(await recent()).toMatchObject({ statusCode: 403 });
+    const banned = await app.createUser('banned', { status: 'BANNED' });
+    expect(await recent(banned)).toMatchObject({ statusCode: 403 });
   });
 });
