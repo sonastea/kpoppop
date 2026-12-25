@@ -1,5 +1,6 @@
 import type { MessageProps } from 'components/user/Messages';
 import { useEffect, useRef, useState } from 'react';
+import { INBOX_SIZE, hasUnknownIds } from './history';
 import type { UserCardProps } from './UserCard';
 
 export type Pending = {
@@ -18,11 +19,48 @@ export type Pending = {
 /** How long the server can take to respond, in milliseconds. */
 const TIMEOUT = 10000;
 
-/** How often something was said to somebody. */
-const count = (conversations: UserCardProps[], { to, content }: Pending) =>
-  conversations
-    .find(({ id }) => id === to)
-    ?.messages.filter((message) => message.to === to && message.content === content).length ?? 0;
+const messagesWith = (conversations: UserCardProps[], user: number) =>
+  conversations.find(({ id }) => id === user)?.messages ?? [];
+
+const isSame = (message: MessageProps, { to, content }: Pending) =>
+  message.to === to && message.content === content;
+
+/**
+ * What is new in a conversation. The chat server can leave out older messages, so `after` doesn't
+ * have to have everything that is in `before`.
+ */
+const compare = (before: MessageProps[], after: MessageProps[]) => {
+  // Without ids there is only how often something was said
+  if (hasUnknownIds(before) || hasUnknownIds(after)) {
+    const confirmed = new Map<string, number>();
+    return {
+      hasGap: false,
+      confirm: (pending: Pending) => {
+        const count = (messages: MessageProps[]) =>
+          messages.filter((message) => isSame(message, pending)).length;
+        const earlier = confirmed.get(pending.content) ?? 0;
+        const isSaved = count(after) - count(before) > earlier;
+        if (isSaved) confirmed.set(pending.content, earlier + 1);
+        return isSaved;
+      },
+    };
+  }
+
+  const known = new Set(before.map(({ id }) => id));
+  // `after` can also go back further than `before`, and those aren't new
+  const oldest = before[0]?.id ?? 0;
+  const added = after.filter(({ id }) => id > oldest && !known.has(id));
+  return {
+    /** Whether more was said than fits, so that some of it can be in neither one. */
+    hasGap: after.length >= INBOX_SIZE && added[0]?.id === after[0].id,
+    /** Whether a message was saved. Each new one only says so once. */
+    confirm: (pending: Pending) => {
+      const index = added.findIndex((message) => isSame(message, pending));
+      if (index >= 0) added.splice(index, 1);
+      return index >= 0;
+    },
+  };
+};
 
 type Connection = {
   /** Sends it, if there is a connection. */
@@ -32,8 +70,8 @@ type Connection = {
 };
 
 /**
- * Your messages from when you send them until the server has them. Messages don't have an id that
- * is known before then, so this goes by what they say and how many of them there are.
+ * Your messages from when you send them until the server has them. Messages don't have an id
+ * before then, so this goes by what they say and which ones are new.
  */
 const usePendingMessages = ({ transmit, refresh }: Connection) => {
   // Not only state, because responses can come in faster than it renders
@@ -85,13 +123,17 @@ const usePendingMessages = ({ transmit, refresh }: Connection) => {
 
   /** Some can have been saved without hearing about it, which are the ones that are new. */
   const reconcile = (before: UserCardProps[], after: UserCardProps[]) => {
-    const saved = new Map<string, number>();
+    const changes = new Map<number, ReturnType<typeof compare>>();
     for (const message of latest.current) {
-      const key = `${message.to} ${message.content}`;
-      const left = saved.get(key) ?? count(after, message) - count(before, message);
-      saved.set(key, left - 1);
-      if (left > 0) {
+      const { to } = message;
+      const change = changes.get(to) ?? compare(messagesWith(before, to), messagesWith(after, to));
+      changes.set(to, change);
+      if (change.confirm(message)) {
         remove(message);
+      } else if (change.hasGap) {
+        // It can have been saved in between. Sending it again could say it twice, so that is up to
+        // whoever wrote it.
+        setStatus(message.id, 'failed');
       } else if (message.status === 'checking') {
         setStatus(message.id, 'sending');
         // The conversation can have been started since then, on another device or by them

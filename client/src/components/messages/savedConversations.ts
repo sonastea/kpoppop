@@ -2,7 +2,7 @@ import type { UserCardProps } from './UserCard';
 
 const KEY = 'conversations';
 
-/** Enough to fill the screen until the chat server has sent all of them. */
+/** Enough to fill the screen until the chat server has sent the inbox. */
 const MESSAGES = 30;
 
 /**

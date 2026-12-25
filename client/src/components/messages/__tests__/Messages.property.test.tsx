@@ -1,5 +1,5 @@
 import Messages, { type MessageProps } from 'components/user/Messages';
-import { fetchRecentConversations } from 'components/messages/MessagesAPI';
+import { fetchOlderMessages, fetchRecentConversations } from 'components/messages/MessagesAPI';
 import { saveConversations } from 'components/messages/savedConversations';
 import * as fc from 'fast-check';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
@@ -38,8 +38,16 @@ class FakeSocket {
   }
 }
 
+/** The same message always has the same id. */
+const ids = new Map<string, number>();
+const idOf = (key: string) => {
+  if (!ids.has(key)) ids.set(key, ids.size + 1);
+  return ids.get(key)!;
+};
+
 const message = (user: number, fromSelf: boolean, content: string, day: number) =>
   ({
+    id: idOf([user, fromSelf, content, day].join()),
     convid: `c${user}`,
     from: fromSelf ? ME : user,
     to: fromSelf ? user : ME,
@@ -68,11 +76,24 @@ const markedAsRead = () =>
     .filter(({ event }) => event === EventType.MARK_AS_READ)
     .map(({ reqRead }) => reqRead);
 
+// jsdom has no layout: every message is as high as this, and ten of them fit in the list
+const HEIGHT = 50;
+Object.defineProperties(HTMLUListElement.prototype, {
+  scrollHeight: {
+    get(this: HTMLElement) {
+      return this.children.length * HEIGHT;
+    },
+  },
+  clientHeight: { value: 10 * HEIGHT },
+});
+
 beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket);
   Element.prototype.scrollIntoView = () => {};
   // Tests that need these say so, it's the chat server that has all of them
   vi.mocked(fetchRecentConversations).mockReset().mockResolvedValue({ statusCode: 403 });
+  // Tests with older messages say so
+  vi.mocked(fetchOlderMessages).mockReset().mockResolvedValue([]);
 });
 
 test('Cards show the latest message, and only the open chat is marked as read', async () => {
@@ -212,8 +233,8 @@ test('Say so when the chat keeps failing, and let people try again', () => {
 
 describe('A message that the server did not confirm', () => {
   const now = () => new Date().toISOString();
-  const saved = { ...message(2, true, 'hi', 1), createdAt: now() };
   const history = conversation(2).messages;
+  const saved = { ...message(2, true, 'hi', 1), createdAt: now() };
   const chats = (after: number) =>
     FakeSocket.latest.raw.slice(after).filter((data) => {
       try {
@@ -372,6 +393,20 @@ test('Stays on the screen while reconnecting', () => {
   }
 });
 
+const listOf = (user: number) =>
+  screen.getByRole('list', { name: `Conversation with user${user}` });
+/** Without what is above and below the messages. */
+const shownIn = (list: HTMLElement) =>
+  [...list.querySelectorAll('li:not([aria-hidden])')].filter(
+    (item) => !item.querySelector('[role=status]')
+  );
+const scrollTo = (list: HTMLElement, top: number) => {
+  // Browsers also say so when it was a script that scrolled
+  fireEvent.scroll(list);
+  list.scrollTop = top;
+  fireEvent.scroll(list);
+};
+
 test('Only shows the latest messages of a long conversation, until scrolling up', () => {
   localStorage.setItem('userID', `${ME}`);
   render(<Messages />);
@@ -379,18 +414,399 @@ test('Only shows the latest messages of a long conversation, until scrolling up'
   receiveConversations([{ ...conversation(2), messages }]);
   fireEvent.click(card(2));
   const list = screen.getByRole('list', { name: 'Conversation with user2' });
-  const shown = () => list.querySelectorAll('li:not([aria-hidden])').length;
+  const shown = () => shownIn(list).length;
   expect(shown()).toBe(50);
   expect(list).toHaveTextContent('number 119.');
   expect(list).not.toHaveTextContent('number 69.');
 
-  fireEvent.scroll(list);
+  scrollTo(list, 0);
   expect(shown()).toBe(100);
   expect(list).toHaveTextContent('number 20.');
-  fireEvent.scroll(list);
+  scrollTo(list, 0);
   expect(shown()).toBe(120);
 
   // The oldest ones stay when a new one comes in
   FakeSocket.latest.receive(Message.encode(message(2, false, 'new', 2)).finish());
   expect(shown()).toBe(121);
+});
+
+describe('Older messages', () => {
+  /** Messages with these ids, up to and including the last one. */
+  const range = (from: number, to: number): MessageProps[] =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({
+      ...message(2, false, `number ${from + i}.`, 1),
+      id: from + i,
+    }));
+  const inbox = (messages: MessageProps[], unread = 0) =>
+    receiveConversations([{ ...conversation(2), messages, unread }]);
+  const open = (messages: MessageProps[]) => {
+    localStorage.setItem('userID', `${ME}`);
+    render(<Messages />);
+    inbox(messages);
+    fireEvent.click(card(2));
+  };
+  const list = () => listOf(2);
+  const numbers = () =>
+    shownIn(list()).map((item) => Number(/number (\d+)\./.exec(item.textContent!)?.[1]));
+  const numbersFrom = (from: number, to: number) => range(from, to).map(({ id }) => id);
+
+  /** Responds when the test says so. */
+  const defer = () => {
+    let respond = (_: MessageProps[]) => {};
+    let fail = () => {};
+    vi.mocked(fetchOlderMessages).mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        respond = resolve;
+        fail = () => reject(new Error());
+      })
+    );
+    return {
+      respond: (messages: MessageProps[]) => act(async () => respond(messages)),
+      fail: () => act(async () => fail()),
+    };
+  };
+
+  test('Load when scrolling up, until there are no more', async () => {
+    open(range(101, 150));
+    expect(fetchOlderMessages).not.toHaveBeenCalled();
+
+    const first = defer();
+    // Before it renders
+    act(() => {
+      scrollTo(list(), 100);
+      scrollTo(list(), 90);
+    });
+    expect(fetchOlderMessages).toHaveBeenCalledExactlyOnceWith('c2', 101);
+    expect(screen.getByText('Loading older messages')).toBeInTheDocument();
+    expect(list().scrollTop).toBe(90);
+
+    const oldest = screen.getByText('number 101.');
+    await first.respond(range(51, 100));
+    expect(numbers()).toEqual(numbersFrom(51, 150));
+    expect(screen.queryByText('Loading older messages')).not.toBeInTheDocument();
+    // What somebody was reading is still in the same place, in the same element
+    expect(list().scrollTop).toBe(90 + 50 * HEIGHT);
+    expect(screen.getByText('number 101.')).toBe(oldest);
+
+    const second = defer();
+    scrollTo(list(), 0);
+    expect(fetchOlderMessages).toHaveBeenLastCalledWith('c2', 51);
+    await second.respond(range(41, 50));
+    expect(numbers()).toEqual(numbersFrom(41, 150));
+    expect(list().scrollTop).toBe(10 * HEIGHT);
+
+    scrollTo(list(), 0);
+    expect(fetchOlderMessages).toHaveBeenCalledTimes(2);
+  });
+
+  test('Do not move the messages when there turn out to be none', async () => {
+    open(range(1, 50));
+    const { respond } = defer();
+    scrollTo(list(), 200);
+    const height = list().scrollHeight;
+    await respond([]);
+    expect(list().scrollTop).toBe(200);
+    expect(list().scrollHeight).toBe(height);
+    scrollTo(list(), 0);
+    expect(fetchOlderMessages).toHaveBeenCalledOnce();
+  });
+
+  test('Are not asked for when the inbox has fewer than it can have', () => {
+    open(range(1, 49));
+    scrollTo(list(), 0);
+    expect(fetchOlderMessages).not.toHaveBeenCalled();
+  });
+
+  test('Are shown from the inbox first when that has all of them', async () => {
+    open(range(1, 120));
+    scrollTo(list(), 0);
+    expect(numbers()).toEqual(numbersFrom(21, 120));
+    expect(fetchOlderMessages).not.toHaveBeenCalled();
+
+    scrollTo(list(), 0);
+    expect(numbers()).toEqual(numbersFrom(1, 120));
+    await act(async () => scrollTo(list(), 0));
+    expect(fetchOlderMessages).toHaveBeenCalledExactlyOnceWith('c2', 1);
+    await act(async () => scrollTo(list(), 0));
+    expect(fetchOlderMessages).toHaveBeenCalledOnce();
+    expect(numbers()).toEqual(numbersFrom(1, 120));
+  });
+
+  test('Are not asked for while their ids are unknown', () => {
+    open(range(1, 60).map((message) => ({ ...message, id: 0 })));
+    scrollTo(list(), 0);
+    scrollTo(list(), 0);
+    expect(numbers()).toEqual(numbersFrom(1, 60));
+    expect(fetchOlderMessages).not.toHaveBeenCalled();
+  });
+
+  test('Load without scrolling when the messages do not fill the list', async () => {
+    const { respond } = defer();
+    openInbox([3]);
+    // The first one of a conversation that wasn't in the inbox
+    FakeSocket.latest.receive(Message.encode({ ...range(9, 9)[0], fromUser: 'user2' }).finish());
+    fireEvent.click(card(2));
+    expect(fetchOlderMessages).toHaveBeenCalledExactlyOnceWith('c2', 9);
+    await respond(range(1, 8));
+    expect(numbers()).toEqual(numbersFrom(1, 9));
+    expect(fetchOlderMessages).toHaveBeenCalledOnce();
+  });
+
+  test('Stay after reconnecting when nothing is missing in between', async () => {
+    vi.mocked(fetchOlderMessages).mockResolvedValueOnce(range(41, 50));
+    open(range(51, 100));
+    await act(async () => scrollTo(list(), 0));
+    scrollTo(list(), 300);
+    inbox(range(61, 110));
+    expect(numbers()).toEqual(numbersFrom(41, 110));
+    expect(list().scrollTop).toBe(300);
+
+    // It's still known that there is nothing before them
+    scrollTo(list(), 0);
+    expect(fetchOlderMessages).toHaveBeenCalledOnce();
+  });
+
+  test('Are replaced after reconnecting when something can be missing in between', async () => {
+    vi.mocked(fetchOlderMessages).mockResolvedValueOnce(range(41, 50));
+    open(range(51, 100));
+    await act(async () => scrollTo(list(), 0));
+    inbox(range(201, 250));
+    expect(numbers()).toEqual(numbersFrom(201, 250));
+    // Instead of somewhere in between messages that weren't there before
+    expect(list().scrollTop).toBe(list().scrollHeight);
+
+    vi.mocked(fetchOlderMessages).mockResolvedValueOnce(range(151, 200));
+    await act(async () => scrollTo(list(), 0));
+    expect(fetchOlderMessages).toHaveBeenLastCalledWith('c2', 201);
+    expect(numbers()).toEqual(numbersFrom(151, 250));
+  });
+
+  test('Only show the latest messages of an inbox that replaced another one', () => {
+    open(range(1, 200));
+    inbox(range(301, 350));
+    expect(numbers()).toEqual(numbersFrom(301, 350));
+    inbox(range(341, 345));
+    expect(numbers()).toEqual(numbersFrom(341, 345));
+    inbox(range(401, 600));
+    expect(numbers()).toEqual(numbersFrom(551, 600));
+  });
+
+  test('Are ignored when the inbox was replaced meanwhile, and asked for again', async () => {
+    open(range(101, 150));
+    const outdated = defer();
+    scrollTo(list(), 0);
+    inbox(range(201, 250));
+    scrollTo(list(), 0);
+    // Only one at a time
+    expect(fetchOlderMessages).toHaveBeenCalledOnce();
+
+    const next = defer();
+    await outdated.respond(range(51, 100));
+    expect(numbers()).toEqual(numbersFrom(201, 250));
+    expect(fetchOlderMessages).toHaveBeenLastCalledWith('c2', 201);
+    await next.respond(range(151, 200));
+    expect(numbers()).toEqual(numbersFrom(151, 250));
+  });
+
+  test('Offer to try again when it fails, instead of doing so while scrolling', async () => {
+    open(range(101, 150));
+    const { fail } = defer();
+    scrollTo(list(), 0);
+    const height = list().scrollHeight;
+    await fail();
+    expect(list().scrollTop).toBe(0);
+    expect(list().scrollHeight).toBe(height);
+    scrollTo(list(), 20);
+    scrollTo(list(), 0);
+    expect(fetchOlderMessages).toHaveBeenCalledOnce();
+
+    const { respond } = defer();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(fetchOlderMessages).toHaveBeenCalledTimes(2);
+    expect(list()).toHaveFocus();
+    await respond(range(91, 100));
+    expect(numbers()).toEqual(numbersFrom(91, 150));
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  test('Do not offer to try again when there turn out to be none meanwhile', async () => {
+    open(range(101, 150));
+    const { fail } = defer();
+    scrollTo(list(), 0);
+    inbox(range(148, 150));
+    await fail();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  test('Do not scroll down, and neither does a new message while reading them', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    open(range(101, 150));
+    const { respond } = defer();
+    scrollTo(list(), 100);
+    await respond(range(51, 100));
+    FakeSocket.latest.receive(Message.encode(range(151, 151)[0]).finish());
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(scroll).not.toHaveBeenCalled();
+    expect(list().scrollTop).toBe(100 + 50 * HEIGHT);
+    expect(numbers()).toEqual(numbersFrom(51, 151));
+  });
+
+  test('What this tab had does not say that there are none before it', async () => {
+    localStorage.setItem('userID', `${ME}`);
+    saveConversations(ME, [{ ...conversation(2), messages: range(41, 100) }]);
+    render(<Messages />);
+    fireEvent.click(card(2));
+    scrollTo(list(), 0);
+    expect(numbers()).toEqual(numbersFrom(71, 100));
+    expect(fetchOlderMessages).not.toHaveBeenCalled();
+
+    inbox(range(61, 110));
+    expect(numbers()).toEqual(numbersFrom(61, 110));
+    await act(async () => scrollTo(list(), 0));
+    expect(fetchOlderMessages).toHaveBeenCalledExactlyOnceWith('c2', 61);
+  });
+
+  test('A message that comes in twice is shown and counted once', () => {
+    localStorage.setItem('userID', `${ME}`);
+    render(<Messages />);
+    inbox(range(1, 10), 1);
+    const receive = (message: MessageProps) =>
+      FakeSocket.latest.receive(Message.encode(message).finish());
+    receive(range(10, 10)[0]);
+    expect(card(2)).toHaveTextContent('1 unread');
+    receive(range(11, 11)[0]);
+    receive(range(11, 11)[0]);
+    expect(card(2)).toHaveTextContent('2 unread');
+
+    // These can be different ones
+    receive({ ...range(12, 12)[0], id: 0 });
+    receive({ ...range(12, 12)[0], id: 0 });
+    expect(card(2)).toHaveTextContent('4 unread');
+    fireEvent.click(card(2));
+    expect(numbers()).toEqual([...numbersFrom(1, 12), 12]);
+  });
+
+  describe('and a message that was not confirmed', () => {
+    const mine = (id: number): MessageProps => ({ ...message(2, true, 'hi', 1), id });
+    const say = (times = 1) => {
+      for (let i = 0; i < times; i++) {
+        write('hi');
+        pressEnter();
+      }
+    };
+    const sent = () =>
+      FakeSocket.latest.raw.filter((data) => {
+        try {
+          return Message.decode(data).content === 'hi';
+        } catch {
+          return false;
+        }
+      }).length;
+    /** Without a connection, so it's sent once there is an inbox to compare with. */
+    const sayOffline = (times?: number) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      act(() => FakeSocket.latest.onclose?.({ code: 1006 }));
+      say(times);
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const reconnect = () => {
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      act(() => vi.advanceTimersByTime(1000));
+      act(() => FakeSocket.latest.onopen?.());
+    };
+
+    test('is not sent again when an older one that says the same dropped out', () => {
+      open([mine(1), ...range(2, 50)]);
+      say();
+      expect(sent()).toBe(1);
+      act(() => vi.advanceTimersByTime(10000));
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      // Counting them would find one before and after
+      inbox([...range(2, 50), mine(51)]);
+      expect(sent()).toBe(1);
+      expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+    });
+
+    test('is sent exactly once when it was not saved', () => {
+      open([mine(1), ...range(2, 50)]);
+      sayOffline();
+      reconnect();
+      expect(sent()).toBe(0);
+      inbox(range(2, 51));
+      expect(sent()).toBe(1);
+      inbox(range(2, 51));
+      expect(sent()).toBe(1);
+      expect(screen.getByText('Sending…')).toBeInTheDocument();
+    });
+
+    test('is only confirmed by one that is new', () => {
+      open(range(1, 50));
+      sayOffline(2);
+      reconnect();
+      inbox([...range(2, 50), mine(51)]);
+      expect(sent()).toBe(1);
+      expect(screen.getAllByText('Sending…')).toHaveLength(1);
+    });
+
+    test('is not confirmed by an old one that was not loaded', () => {
+      open(range(51, 100));
+      sayOffline();
+      reconnect();
+      // From a chat server that sends everything again
+      inbox([mine(1), ...range(2, 100)]);
+      expect(sent()).toBe(1);
+      expect(screen.getByText('Sending…')).toBeInTheDocument();
+    });
+
+    test('is up to you when more was said than fits in the inbox', () => {
+      open(range(1, 50));
+      sayOffline();
+      reconnect();
+      inbox(range(101, 150));
+      expect(sent()).toBe(0);
+      expect(screen.getByText(/Not sent/)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      inbox(range(101, 150));
+      expect(sent()).toBe(1);
+    });
+
+    test('is still counted while ids are unknown', () => {
+      const unknown = (messages: MessageProps[]) => messages.map((m) => ({ ...m, id: 0 }));
+      open(unknown([mine(1), ...range(2, 60)]));
+      sayOffline(2);
+      reconnect();
+      inbox([mine(1), ...range(2, 60), mine(61)]);
+      expect(sent()).toBe(1);
+      expect(screen.getAllByText('Sending…')).toHaveLength(1);
+    });
+
+    test('is not lost when hearing twice about another one that says the same', () => {
+      open(range(1, 10));
+      say(2);
+      const saved = Message.encode(mine(11)).finish();
+      // Before it renders
+      act(() => {
+        FakeSocket.latest.onmessage?.({ data: saved });
+        FakeSocket.latest.onmessage?.({
+          data: EventMessage.encode({
+            event: EventType.CONVERSATIONS,
+            respConvos: {
+              conversations: [{ ...conversation(2), messages: [...range(1, 10), mine(11)] }],
+            },
+          }).finish(),
+        });
+        FakeSocket.latest.onmessage?.({ data: saved });
+      });
+      expect(screen.getAllByText('Sending…')).toHaveLength(1);
+    });
+  });
 });

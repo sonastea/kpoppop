@@ -1,7 +1,8 @@
 import { faArrowLeft, faPenToSquare, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
-import { fetchRecentConversations } from 'components/messages/MessagesAPI';
+import { mergeHistory, PAGE_SIZE } from 'components/messages/history';
+import { fetchOlderMessages, fetchRecentConversations } from 'components/messages/MessagesAPI';
 import MessageInputBox from 'components/messages/MessageInputBox';
 import MessagesList from 'components/messages/MessagesList';
 import MessagesSkeleton, {
@@ -24,7 +25,7 @@ import {
 import { useAuth } from 'contexts/AuthContext';
 import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 export type MessageProps = Message;
@@ -34,17 +35,26 @@ type MessagesState = {
   conversations: UserCardProps[];
   /**
    * How much there is to show: `recent` only has the latest messages, which can be out of date.
-   * After losing the connection it's still `all`.
+   * `all` is what the chat server sent, also after losing the connection. That can still leave out
+   * older messages.
    */
   loaded: 'nothing' | 'recent' | 'all';
+  /** Which conversations have no messages before the ones that are loaded, by `convid`. */
+  complete: Record<string, boolean>;
+  /** What is going on with loading older messages, by `convid`. */
+  older: Record<string, OlderStatus | undefined>;
 };
+
+export type OlderStatus = 'loading' | 'failed';
 
 type MessagesAction =
   | { type: 'SET_RECENT_CONVERSATIONS'; conversations: UserCardProps[] }
   | { type: 'SET_INITIAL_CONVERSATIONS'; conversations: UserCardProps[] }
   | { type: 'SET_RECIPIENT'; recipient: UserCardProps | null }
   | { type: 'FROM_SELF' | 'FROM_USER'; message: MessageProps }
-  | { type: 'MARK_READ_MESSAGES'; convid: string; unread?: number };
+  | { type: 'MARK_READ_MESSAGES'; convid: string; unread?: number }
+  | { type: 'SET_OLDER_STATUS'; convid: string; status: OlderStatus }
+  | { type: 'PREPEND_MESSAGES'; convid: string; before: number; messages: MessageProps[] };
 
 /** A chat message is sent as is, so trying is the only way to tell it apart from an event. */
 const tryDecode = <T,>(decoder: { decode: (data: Uint8Array) => T }, data: Uint8Array) => {
@@ -67,10 +77,20 @@ const NO_MESSAGES: MessageProps[] = [];
 const getInitialState = (userId?: number): MessagesState => {
   const saved = getSavedConversations(userId);
   // Without any, somebody can have written to you since
-  return saved?.length
-    ? { recipient: null, conversations: saved, loaded: 'recent' }
-    : { recipient: null, conversations: [], loaded: 'nothing' };
+  return {
+    recipient: null,
+    conversations: saved ?? [],
+    loaded: saved?.length ? 'recent' : 'nothing',
+    complete: {},
+    older: {},
+  };
 };
+
+const findConversation = ({ conversations, recipient }: MessagesState) =>
+  recipient
+    ? (conversations.find(({ convid }) => convid === recipient.convid) ??
+      conversations.find(({ username }) => username === recipient.username))
+    : undefined;
 
 const Messages = () => {
   const { user, session } = useAuth();
@@ -120,10 +140,14 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const [isLive, setLive] = useState(false);
   const { ws, connect, close, reconnect, resetAttempts, reconnectAttempts, reconnectNow } =
     MessagesSocket();
-  const [state, dispatch] = useReducer(messagesReducer, userId, getInitialState);
+  const [state, setState] = useState(() => getInitialState(userId));
   const { recipient, conversations, loaded } = state;
+  // Not only state, because messages can come in faster than it renders
   const latest = useRef(state);
-  latest.current = state;
+  const dispatch = useCallback((action: MessagesAction) => {
+    latest.current = messagesReducer(latest.current, action);
+    setState(latest.current);
+  }, []);
 
   const [draft, setDrafting] = useState(false);
   /** What is being written, by the id of who it's for. */
@@ -137,7 +161,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     const from = user.id;
     const fromSelf = to === from;
     const createdAt = new Date().toISOString();
-    const message = { convid, to, from, content, fromSelf, createdAt, read: false };
+    // The server is what gives it an id
+    const message = { id: 0, convid, to, from, content, fromSelf, createdAt, read: false };
     ws.send(Message.encode(message).finish() as Uint8Array<ArrayBuffer>);
   };
   const refresh = () => {
@@ -148,22 +173,37 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const latestPending = useRef(pendingMessages);
   latestPending.current = pendingMessages;
 
-  const messages = useMemo(() => {
-    if (!recipient) return NO_MESSAGES;
-    const conversation =
-      conversations.find(({ convid }) => convid === recipient.convid) ??
-      conversations.find(({ username }) => username === recipient.username);
-    return conversation?.messages ?? NO_MESSAGES;
-  }, [conversations, recipient]);
+  const conversation = useMemo(() => findConversation(state), [state]);
+  const messages = conversation?.messages ?? NO_MESSAGES;
+  const convid = conversation?.convid ?? '';
+  const hasOlder = loaded === 'all' && !state.complete[convid] && !!messages[0]?.id;
   const pendingHere = useMemo(
     () => pending.filter(({ to }) => to === recipient?.id),
     [pending, recipient?.id]
   );
 
-  const setRecipient = useCallback((recipient: UserCardProps | null) => {
-    setDrafting(false);
-    dispatch({ type: 'SET_RECIPIENT', recipient });
-  }, []);
+  const setRecipient = useCallback(
+    (recipient: UserCardProps | null) => {
+      setDrafting(false);
+      dispatch({ type: 'SET_RECIPIENT', recipient });
+    },
+    [dispatch]
+  );
+
+  const loadOlder = useCallback(() => {
+    const { loaded, complete, older } = latest.current;
+    const { convid, messages } = findConversation(latest.current) ?? {};
+    const before = messages?.[0]?.id;
+    if (!convid || !before || loaded !== 'all' || complete[convid]) return;
+    // Also when that response isn't of use anymore
+    if (older[convid] === 'loading') return;
+
+    dispatch({ type: 'SET_OLDER_STATUS', convid, status: 'loading' });
+    fetchOlderMessages(convid, before).then(
+      (messages) => dispatch({ type: 'PREPEND_MESSAGES', convid, before, messages }),
+      () => dispatch({ type: 'SET_OLDER_STATUS', convid, status: 'failed' })
+    );
+  }, [dispatch]);
 
   useEffect(() => {
     if (latest.current.loaded !== 'nothing') return;
@@ -175,7 +215,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       },
       () => {}
     );
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     if (!canConnect) return;
@@ -194,11 +234,15 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       });
 
     const handleMessage = (message: MessageProps) => {
+      const { recipient, conversations } = latest.current;
+      const conversation = conversations.find(({ convid }) => convid === message.convid);
+      // The inbox can already have it. Confirming it again would be about another message that says
+      // the same, which would be lost.
+      if (message.id && conversation?.messages.some(({ id }) => id === message.id)) return;
+
       if (message.from === parseInt(localStorage.getItem('userID')!))
         latestPending.current.confirm(message);
       dispatch({ type: message.fromSelf ? 'FROM_SELF' : 'FROM_USER', message });
-      const { recipient, conversations } = latest.current;
-      const conversation = conversations.find(({ convid }) => convid === message.convid);
       if (message.to === parseInt(localStorage.getItem('userID')!)) {
         const name = conversation?.displayname || conversation?.username || message.fromUser;
         setAnnouncement(`${name}: ${message.content}`);
@@ -255,7 +299,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       setLive(false);
       reconnect();
     };
-  }, [ws, reconnect, resetAttempts]);
+  }, [ws, dispatch, reconnect, resetAttempts]);
 
   useEffect(() => {
     if (!isLive || !userId) return;
@@ -418,6 +462,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
                 messages={messages}
                 pending={pendingHere}
                 isPartial={loaded !== 'all'}
+                hasOlder={hasOlder}
+                olderStatus={hasOlder ? state.older[convid] : undefined}
+                onLoadOlder={loadOlder}
                 name={recipient.displayname || recipient.username}
                 onRetry={retry}
               />
@@ -451,14 +498,31 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
       // The chat server was faster
       if (loaded !== 'nothing') return state;
       return {
-        recipient,
+        ...state,
         conversations: [...action.conversations].sort(byLatest),
         loaded: 'recent',
       };
 
-    case 'SET_INITIAL_CONVERSATIONS':
-      // It's also what comes after reconnecting, which shouldn't close the conversation
-      return { recipient, conversations: action.conversations, loaded: 'all' };
+    case 'SET_INITIAL_CONVERSATIONS': {
+      // It's also what comes after reconnecting, which shouldn't close the conversation or lose
+      // older messages
+      const complete: MessagesState['complete'] = {};
+      const merged = action.conversations.map((conversation) => {
+        const { convid } = conversation;
+        const { messages = NO_MESSAGES } = conversations.find((c) => c.convid === convid) ?? {};
+        const history = mergeHistory(
+          { messages, isComplete: !!state.complete[convid] },
+          conversation.messages
+        );
+        complete[convid] = history.isComplete;
+        return { ...conversation, messages: history.messages };
+      });
+      // What failed can work now, but what is loading still is
+      const older = Object.fromEntries(
+        Object.entries(state.older).filter(([, status]) => status === 'loading')
+      );
+      return { recipient, conversations: merged, loaded: 'all', complete, older };
+    }
 
     case 'SET_RECIPIENT':
       return { ...state, recipient: action.recipient };
@@ -535,5 +599,29 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
           conv.convid === action.convid ? { ...conv, unread: action.unread ?? conv.unread } : conv
         ),
       };
+
+    case 'SET_OLDER_STATUS':
+      return { ...state, older: { ...state.older, [action.convid]: action.status } };
+
+    case 'PREPEND_MESSAGES': {
+      const { convid, before, messages } = action;
+      const older = { ...state.older, [convid]: undefined };
+      const existing = conversations.find((conv) => conv.convid === convid);
+      // The inbox was replaced meanwhile, so these can be from before messages that aren't loaded
+      if (existing?.messages[0]?.id !== before) return { ...state, older };
+
+      const ids = new Set(existing.messages.map(({ id }) => id));
+      const added = messages.filter(({ id }) => !ids.has(id));
+      return {
+        ...state,
+        older,
+        complete: { ...state.complete, [convid]: messages.length < PAGE_SIZE },
+        conversations: added.length
+          ? conversations.map((conv) =>
+              conv === existing ? { ...conv, messages: [...added, ...conv.messages] } : conv
+            )
+          : conversations,
+      };
+    }
   }
 }
