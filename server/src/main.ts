@@ -1,3 +1,5 @@
+// Has to come first, other imports use these variables
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';

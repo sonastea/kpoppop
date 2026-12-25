@@ -27,13 +27,7 @@ type SessionUser = { id?: number; discordId?: string };
 /** The real controllers, guards and queries on an in-memory Postgres. */
 export const createApp = async ({ limit = 10000 } = {}) => {
   const database = new PGlite();
-  const schema = [
-    'migrate',
-    'diff',
-    '--from-empty',
-    '--to-schema-datamodel',
-    'prisma/schema.prisma',
-  ];
+  const schema = ['migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma'];
   await database.exec(execFileSync('npx', ['prisma', ...schema, '--script'], { encoding: 'utf8' }));
   const prisma = new PrismaClient({ adapter: new PrismaPGlite(database) });
 
