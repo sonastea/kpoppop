@@ -60,6 +60,14 @@ jobs:
         working-directory: client
         run: pnpm install
 
+      - name: Check types
+        working-directory: client
+        run: pnpm check-types
+
+      - name: Test
+        working-directory: client
+        run: pnpm test
+
       - name: Build production client
         working-directory: client
         run: pnpm build

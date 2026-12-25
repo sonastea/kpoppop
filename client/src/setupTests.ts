@@ -5,6 +5,11 @@ import { afterEach, vi } from 'vitest';
 
 // Property tests render components on each run, so do fewer than the default 100 and unmount after
 // each one. New inputs are tried every time.
+declare global {
+  // The types of Node aren't here, because the site doesn't have the rest of it
+  function setImmediate(callback: (value: unknown) => void): void;
+}
+
 fc.configureGlobal({ numRuns: 25 });
 fc.installGlobalPlugin(fc.afterEach(cleanup));
 
@@ -42,10 +47,11 @@ vi.stubGlobal('ResizeObserver', ObserverStub);
 Element.prototype.getAnimations = () => [];
 Element.prototype.animate = () => ({ cancel() {}, addEventListener() {} }) as unknown as Animation;
 
-// Reduced motion also turns off auto-animate, which needs the Web Animations API
+// Reduced motion also turns off auto-animate, which needs the Web Animations API. The mouse makes
+// it a computer instead of a phone.
 window.matchMedia = (query: string) =>
   ({
-    matches: query.includes('prefers-reduced-motion'),
+    matches: /prefers-reduced-motion|pointer: fine/.test(query),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},

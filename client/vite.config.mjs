@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   return {
     build: {
       outDir: 'build',
@@ -15,7 +15,8 @@ export default defineConfig(() => {
     resolve: {
       tsconfigPaths: true,
     },
-    plugins: [mkcert(), react(), tailwindcss()],
+    // Tests don't need a certificate, and CI can't install one
+    plugins: [mode !== 'test' && mkcert(), react(), tailwindcss()],
     server: {
       // Lets the nginx container reach it too
       host: true,
