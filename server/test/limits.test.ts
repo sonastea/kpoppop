@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { LimitsService } from 'src/limits/limits.service';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createApp } from './app';
 
 const url = process.env.TEST_REDIS_URL;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -76,4 +77,15 @@ test('Keeps counting without Redis, and only reports it once', async () => {
   expect(hits).toEqual([false, false, true]);
   expect(report).toHaveBeenCalledOnce();
   expect(Date.now() - start).toBeLessThan(1000);
+});
+
+test('Logging in with Discord is limited', async () => {
+  const app = await createApp({ limit: 2 });
+  const statuses = [];
+  for (let i = 0; i < 3; i++) {
+    statuses.push((await app.send('get', '/auth/discord/redirect')).status);
+  }
+  await app.close();
+  expect(statuses[1]).not.toBe(429);
+  expect(statuses[2]).toBe(429);
 });

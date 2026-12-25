@@ -24,7 +24,7 @@ import request from 'supertest';
 type SessionUser = { id?: number; discordId?: string };
 
 /** The real controllers, guards and queries on an in-memory Postgres. */
-export const createApp = async () => {
+export const createApp = async ({ limit = 10000 } = {}) => {
   const database = new PGlite();
   const schema = [
     'migrate',
@@ -39,7 +39,7 @@ export const createApp = async () => {
   const module = await Test.createTestingModule({
     imports: [
       PassportModule.register({ session: true }),
-      ThrottlerModule.forRoot([{ ttl: 1000, limit: 10000 }]),
+      ThrottlerModule.forRoot([{ ttl: 1000, limit }]),
     ],
     controllers: [AuthController, DiscordController, MemeController, UserController],
     providers: [

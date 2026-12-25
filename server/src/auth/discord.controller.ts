@@ -1,10 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { DiscordAuthService } from './discord.service';
 import { DiscordGuard } from './guards/discord.guard';
 import { SessionGuard } from './guards/session.guard';
 
 @Controller('auth/discord')
+@UseGuards(ThrottlerGuard)
 export class DiscordController {
   constructor(private readonly discordService: DiscordAuthService) {}
 
