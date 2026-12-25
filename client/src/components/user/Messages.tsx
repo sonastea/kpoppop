@@ -55,6 +55,9 @@ const tryDecode = <T,>(decoder: { decode: (data: Uint8Array) => T }, data: Uint8
   }
 };
 
+/** The first byte of an `EventMessage`, a `Message` starts with another one. */
+const EVENT_TAG = 8;
+
 const latestTime = ({ messages }: UserCardProps) => Date.parse(messages.slice(-1)[0].createdAt);
 
 const byLatest = (a: UserCardProps, b: UserCardProps) => latestTime(b) - latestTime(a);
@@ -206,14 +209,15 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     };
 
     ws.onopen = () => {
-      resetAttempts();
       sendEvent(ws, EventType.CONNECT);
       sendEvent(ws, EventType.CONVERSATIONS);
     };
 
     ws.onmessage = ({ data }) => {
       const bytes = new Uint8Array(data);
-      const event = tryDecode(EventMessage, bytes);
+      // Events start with their type. Without checking, somebody could write a message that decodes
+      // as an event with conversations that don't exist.
+      const event = bytes[0] === EVENT_TAG ? tryDecode(EventMessage, bytes) : null;
 
       if (!event?.event || event.event === EventType.UNRECOGNIZED) {
         const message = tryDecode(Message, bytes);
@@ -221,6 +225,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       } else if (event.event === EventType.CONVERSATIONS && event.respConvos) {
         const conversations = event.respConvos.conversations as UserCardProps[];
         conversations.sort(byLatest);
+        // Not when it opens, it can still close without sending any
+        resetAttempts();
         setLive(true);
         // Nothing was sent before the first time, and what was on the screen until then can miss
         // messages that aren't new

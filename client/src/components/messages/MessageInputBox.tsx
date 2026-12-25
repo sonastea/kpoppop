@@ -40,6 +40,8 @@ const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) 
           outline-accent placeholder:text-muted focus:outline-2"
         placeholder="Write a message"
         rows={1}
+        // The chat server closes the connection for more than 16 KB
+        maxLength={5000}
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         onKeyDown={handleKeyDown}
