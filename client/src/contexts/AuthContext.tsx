@@ -1,3 +1,4 @@
+import { forgetConversations } from 'components/messages/savedConversations';
 import {
   createContext,
   ReactNode,
@@ -42,6 +43,7 @@ const forgetUser = () => {
   localStorage.removeItem('userID');
   localStorage.removeItem('notifiedUserToLogin');
   sessionStorage.removeItem('current-user');
+  forgetConversations();
 };
 
 export const AuthContext = createContext<IAuthContext>({

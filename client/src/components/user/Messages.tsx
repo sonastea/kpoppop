@@ -1,14 +1,17 @@
 import { faArrowLeft, faPenToSquare, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
-import Lightstick from 'components/Lightstick';
+import { fetchRecentConversations } from 'components/messages/MessagesAPI';
 import MessageInputBox from 'components/messages/MessageInputBox';
 import MessagesList from 'components/messages/MessagesList';
+import MessagesSkeleton, {
+  NoConversation,
+  pageClassName,
+} from 'components/messages/MessagesSkeleton';
 import NewConversation from 'components/messages/NewConversation';
-import PendingMessage from 'components/messages/PendingMessage';
+import { getSavedConversations, saveConversations } from 'components/messages/savedConversations';
 import MessagesSocket, { ATTEMPTS_UNTIL_NOTICE, sendEvent } from 'components/messages/socket';
 import UserCard, { UserCardProps } from 'components/messages/UserCard';
-import UserCardSkeletonLoader from 'components/messages/UserCardSkeletonLoader';
 import usePendingMessages, { type Pending } from 'components/messages/usePendingMessages';
 import Notice from 'components/Notice';
 import {
@@ -21,21 +24,23 @@ import {
 import { useAuth } from 'contexts/AuthContext';
 import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
-import { type UIEvent, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { smoothly } from 'utils/motion';
 
 export type MessageProps = Message;
-
-const pageClassName =
-  'mx-auto flex h-screen-mobile w-full max-w-6xl flex-col px-3 pt-2 pb-3 ' + 'md:px-4 md:pb-4';
 
 type MessagesState = {
   recipient: UserCardProps | null;
   conversations: UserCardProps[];
+  /**
+   * How much there is to show: `recent` only has the latest messages, which can be out of date.
+   * After losing the connection it's still `all`.
+   */
+  loaded: 'nothing' | 'recent' | 'all';
 };
 
 type MessagesAction =
+  | { type: 'SET_RECENT_CONVERSATIONS'; conversations: UserCardProps[] }
   | { type: 'SET_INITIAL_CONVERSATIONS'; conversations: UserCardProps[] }
   | { type: 'SET_RECIPIENT'; recipient: UserCardProps | null }
   | { type: 'FROM_SELF' | 'FROM_USER'; message: MessageProps }
@@ -52,26 +57,24 @@ const tryDecode = <T,>(decoder: { decode: (data: Uint8Array) => T }, data: Uint8
 
 const latestTime = ({ messages }: UserCardProps) => Date.parse(messages.slice(-1)[0].createdAt);
 
-const groupByDay = (messages: MessageProps[] = []) => {
-  const days: Record<string, MessageProps[]> = {};
-  for (const message of messages) (days[message.createdAt.split('T')[0]] ??= []).push(message);
-  return days;
-};
+const byLatest = (a: UserCardProps, b: UserCardProps) => latestTime(b) - latestTime(a);
 
-const Loading = () => (
-  <div className={pageClassName} aria-busy>
-    <div className="flex h-12 items-center">
-      <h1 className={headingClassName}>Messages</h1>
-    </div>
-    <UserCardSkeletonLoader />
-  </div>
-);
+const NO_MESSAGES: MessageProps[] = [];
+
+const getInitialState = (userId?: number): MessagesState => {
+  const saved = getSavedConversations(userId);
+  // Without any, somebody can have written to you since
+  return saved?.length
+    ? { recipient: null, conversations: saved, loaded: 'recent' }
+    : { recipient: null, conversations: [], loaded: 'nothing' };
+};
 
 const Messages = () => {
   const { user, session } = useAuth();
 
-  // Also waits when a user is remembered, so that a banned one never connects to the chat
-  if (session === 'checking') return <Loading />;
+  // What this tab already had shows right away. It isn't there after logging out.
+  const isChecking = session === 'checking';
+  if (isChecking && !getSavedConversations(user?.id)?.length) return <MessagesSkeleton />;
 
   if (session === 'banned') {
     return (
@@ -103,16 +106,19 @@ const Messages = () => {
     );
   }
 
-  return <Inbox />;
+  // Waits to connect when a user is remembered, so that a banned one never connects to the chat
+  return <Inbox key={user.id} canConnect={!isChecking} />;
 };
 
-const Inbox = () => {
+const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
+  const userId = user?.id;
+  /** Whether what is on the screen keeps up with the chat server. */
+  const [isLive, setLive] = useState(false);
   const { ws, connect, close, reconnect, resetAttempts, reconnectAttempts, reconnectNow } =
     MessagesSocket();
-  const [state, dispatch] = useReducer(messagesReducer, { recipient: null, conversations: [] });
-  const { recipient, conversations } = state;
+  const [state, dispatch] = useReducer(messagesReducer, userId, getInitialState);
+  const { recipient, conversations, loaded } = state;
   const latest = useRef(state);
   latest.current = state;
 
@@ -122,10 +128,6 @@ const Inbox = () => {
   const newConversationRef = useRef<HTMLButtonElement>(null);
   /** What screen readers say about a new message. */
   const [announcement, setAnnouncement] = useState('');
-  const scrollBottomRef = useRef<HTMLLIElement | null>(null);
-  /** Whether to follow new messages, or somebody is reading what was said before. */
-  const isAtBottom = useRef(true);
-  const previousTop = useRef(0);
 
   const transmit = ({ convid, to, content }: Pending) => {
     if (ws?.readyState !== 1 || !user?.id) return;
@@ -143,27 +145,40 @@ const Inbox = () => {
   const latestPending = useRef(pendingMessages);
   latestPending.current = pendingMessages;
 
-  const messagesByDay = useMemo(() => {
-    const { recipient, conversations } = state;
+  const messages = useMemo(() => {
+    if (!recipient) return NO_MESSAGES;
     const conversation =
-      conversations.find(({ convid }) => convid === recipient?.convid) ??
-      conversations.find(({ username }) => username === recipient?.username);
-    return groupByDay(conversation?.messages);
-  }, [state]);
+      conversations.find(({ convid }) => convid === recipient.convid) ??
+      conversations.find(({ username }) => username === recipient.username);
+    return conversation?.messages ?? NO_MESSAGES;
+  }, [conversations, recipient]);
+  const pendingHere = useMemo(
+    () => pending.filter(({ to }) => to === recipient?.id),
+    [pending, recipient?.id]
+  );
 
-  const scrollToBottom = (behavior: ScrollBehavior) => {
-    requestAnimationFrame(() => scrollBottomRef.current?.scrollIntoView({ behavior }));
-  };
-
-  const setRecipient = (recipient: UserCardProps | null) => {
+  const setRecipient = useCallback((recipient: UserCardProps | null) => {
     setDrafting(false);
     dispatch({ type: 'SET_RECIPIENT', recipient });
-  };
+  }, []);
 
   useEffect(() => {
+    if (latest.current.loaded !== 'nothing') return;
+    fetchRecentConversations().then(
+      (conversations) => {
+        // When it isn't a list, the chat server is the one to say what is wrong
+        if (Array.isArray(conversations))
+          dispatch({ type: 'SET_RECENT_CONVERSATIONS', conversations });
+      },
+      () => {}
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!canConnect) return;
     connect();
     return close;
-  }, [connect, close]);
+  }, [canConnect, connect, close]);
 
   useEffect(() => {
     if (!ws) return;
@@ -205,9 +220,13 @@ const Inbox = () => {
         if (message) handleMessage(message);
       } else if (event.event === EventType.CONVERSATIONS && event.respConvos) {
         const conversations = event.respConvos.conversations as UserCardProps[];
-        conversations.sort((a, b) => latestTime(b) - latestTime(a));
-        setLoading(false);
-        latestPending.current.reconcile(latest.current.conversations, conversations);
+        conversations.sort(byLatest);
+        setLive(true);
+        // Nothing was sent before the first time, and what was on the screen until then can miss
+        // messages that aren't new
+        const before =
+          latest.current.loaded === 'all' ? latest.current.conversations : conversations;
+        latestPending.current.reconcile(before, conversations);
         dispatch({ type: 'SET_INITIAL_CONVERSATIONS', conversations });
         // What came in while there was no connection is on the screen now
         const open = conversations.find(({ id }) => id === latest.current.recipient?.id);
@@ -220,37 +239,23 @@ const Inbox = () => {
     ws.onclose = (event) => {
       console.error('WebSocket onclose: ', event);
       if (event.code !== 1000) {
-        setLoading(true);
+        setLive(false);
         reconnect();
       }
     };
 
     ws.onerror = (event) => {
       console.error('WebSocket error: ', event);
-      setLoading(true);
+      setLive(false);
       reconnect();
     };
   }, [ws, reconnect, resetAttempts]);
 
   useEffect(() => {
-    isAtBottom.current = true;
-    scrollToBottom('instant');
-  }, [recipient?.id, loading]);
-  useEffect(() => {
-    if (isAtBottom.current) scrollToBottom(smoothly());
-  }, [conversations, pending]);
-
-  useEffect(() => {
-    if (!loading) setUnreadCount(conversations.reduce((sum, { unread }) => sum + unread, 0));
-  }, [conversations, loading]);
-
-  const handleScroll = ({ currentTarget: list }: UIEvent<HTMLUListElement>) => {
-    const gap = list.scrollHeight - list.scrollTop - list.clientHeight;
-    if (gap < 80) isAtBottom.current = true;
-    // It also moves on its own, but only down
-    else if (list.scrollTop < previousTop.current) isAtBottom.current = false;
-    previousTop.current = list.scrollTop;
-  };
+    if (!isLive || !userId) return;
+    setUnreadCount(conversations.reduce((sum, { unread }) => sum + unread, 0));
+    saveConversations(userId, conversations);
+  }, [conversations, isLive, userId]);
 
   const write = (text: string) => {
     if (recipient) setDrafts((drafts) => ({ ...drafts, [recipient.id]: text }));
@@ -262,16 +267,15 @@ const Inbox = () => {
     const convid =
       conversations.find(({ id }) => id === recipient.id)?.convid ?? recipient.convid ?? '';
     write('');
-    isAtBottom.current = true;
-    pendingMessages.send({ to: recipient.id, convid, content });
+    pendingMessages.send({ to: recipient.id, convid, content }, isLive);
   };
 
-  const retry = (id: number) => {
+  const retry = useCallback((id: number) => {
     // Instead of the button, which goes away
     document.getElementById('message-input')?.focus();
     setAnnouncement('Sending your message again');
-    pendingMessages.retry(id);
-  };
+    latestPending.current.retry(id);
+  }, []);
 
   const goBack = () => {
     const id = recipient?.id;
@@ -289,7 +293,7 @@ const Inbox = () => {
     requestAnimationFrame(() => newConversationRef.current?.focus());
   };
 
-  if (loading && reconnectAttempts >= ATTEMPTS_UNTIL_NOTICE) {
+  if (!isLive && reconnectAttempts >= ATTEMPTS_UNTIL_NOTICE) {
     return (
       <div role="status">
         <Notice
@@ -303,7 +307,7 @@ const Inbox = () => {
       </div>
     );
   }
-  if (loading) return <Loading />;
+  if (loaded === 'nothing') return <MessagesSkeleton />;
 
   const profile = `/user/${recipient?.username}`;
   const isEmpty = conversations.length === 0 && !recipient;
@@ -403,48 +407,27 @@ const Inbox = () => {
                   </h2>
                 </a>
               </div>
-              <ul
-                className="messages-scroll-bar min-h-0 w-full flex-1 overflow-auto py-3
-                  -outline-offset-2"
-                aria-label={`Conversation with ${recipient.displayname || recipient.username}`}
-                // Not every browser lets the keyboard scroll it otherwise
-                tabIndex={0}
-                onScroll={handleScroll}
-              >
-                <MessagesList
-                  messages={messagesByDay}
-                  name={recipient.displayname || recipient.username}
-                />
-                {pending
-                  .filter(({ to }) => to === recipient.id)
-                  .map((message) => (
-                    <PendingMessage
-                      key={message.id}
-                      message={message}
-                      onRetry={() => retry(message.id)}
-                    />
-                  ))}
-                <li ref={scrollBottomRef} aria-hidden />
-              </ul>
-              <MessageInputBox
+              <MessagesList
                 key={recipient.id}
+                messages={messages}
+                pending={pendingHere}
+                isPartial={loaded !== 'all'}
+                name={recipient.displayname || recipient.username}
+                onRetry={retry}
+              />
+              <MessageInputBox
+                key={`input-${recipient.id}`}
                 message={drafts[recipient.id] ?? ''}
                 setMessage={write}
                 onSend={send}
               />
             </div>
           ) : (
-            <div
-              className="hidden flex-1 place-content-center justify-items-center gap-4 rounded-2xl
-                border-2 border-dashed text-muted md:grid"
-            >
-              <Lightstick className="h-40 rotate-6" />
-              <p>
-                {isEmpty
-                  ? 'Your conversation will be here.'
-                  : 'Pick a conversation to read it here.'}
-              </p>
-            </div>
+            <NoConversation
+              text={
+                isEmpty ? 'Your conversation will be here.' : 'Pick a conversation to read it here.'
+              }
+            />
           )}
         </div>
       </div>
@@ -455,15 +438,24 @@ const Inbox = () => {
 export default Messages;
 
 function messagesReducer(state: MessagesState, action: MessagesAction): MessagesState {
-  const { recipient, conversations } = state;
+  const { recipient, conversations, loaded } = state;
 
   switch (action.type) {
+    case 'SET_RECENT_CONVERSATIONS':
+      // The chat server was faster
+      if (loaded !== 'nothing') return state;
+      return {
+        recipient,
+        conversations: [...action.conversations].sort(byLatest),
+        loaded: 'recent',
+      };
+
     case 'SET_INITIAL_CONVERSATIONS':
       // It's also what comes after reconnecting, which shouldn't close the conversation
-      return { recipient, conversations: action.conversations };
+      return { recipient, conversations: action.conversations, loaded: 'all' };
 
     case 'SET_RECIPIENT':
-      return { recipient: action.recipient, conversations };
+      return { ...state, recipient: action.recipient };
 
     case 'FROM_SELF': {
       const { message } = action;
@@ -483,7 +475,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
       conversation.convid = message.convid;
 
       return {
-        recipient,
+        ...state,
         conversations: [conversation, ...conversations.filter((conv) => conv !== existing)],
       };
     }
@@ -501,7 +493,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
           unread: isRead ? existing.unread : existing.unread + 1,
         };
         return {
-          recipient,
+          ...state,
           conversations: [conversation, ...conversations.filter((conv) => conv !== existing)],
         };
       }
@@ -520,6 +512,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         unread: isOpen || isAuthor ? 0 : 1,
       };
       return {
+        ...state,
         // The first message is what gives a new conversation its id
         recipient:
           recipient && isOpen && !recipient.convid
@@ -531,7 +524,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
 
     case 'MARK_READ_MESSAGES':
       return {
-        recipient,
+        ...state,
         conversations: conversations.map((conv) =>
           conv.convid === action.convid ? { ...conv, unread: action.unread ?? conv.unread } : conv
         ),

@@ -1,18 +1,29 @@
-import { MessageModalProps } from './MessagesList';
+import type { MessageProps } from 'components/user/Messages';
+import { memo } from 'react';
 
-const Message = ({ daysFromNow, message, mostRecent, showDate, name }: MessageModalProps) => {
+type MessageModalProps = {
+  daysFromNow: number;
+  message: MessageProps;
+  name: string;
+  mostRecent: boolean;
+  showDate: boolean;
+};
+
+// `toLocaleTimeString` makes a new one of these for each message, which takes longer than the rest
+const formatter = (options?: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', ...options });
+const time = formatter();
+const weekdayAndTime = formatter({ weekday: 'short' });
+const dateAndTime = formatter({ year: 'numeric', month: 'short', day: 'numeric' });
+
+const Message = memo(({ daysFromNow, message, mostRecent, showDate, name }: MessageModalProps) => {
   const userID = Number(localStorage.getItem('userID'));
   const isAuthor = message.from === userID && !message.fromSelf;
 
-  const format = (options?: Intl.DateTimeFormatOptions) =>
-    new Date(message.createdAt).toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-      ...options,
-    });
-  const date =
-    daysFromNow < 7 ? format() : format({ year: 'numeric', month: 'short', day: 'numeric' });
-  const latestDate = daysFromNow !== 0 && daysFromNow < 7 ? format({ weekday: 'short' }) : date;
+  const isThisWeek = daysFromNow < 7;
+  const sentAt = new Date(message.createdAt);
+  const date = (isThisWeek ? time : dateAndTime).format(sentAt);
+  const latestDate = daysFromNow !== 0 && isThisWeek ? weekdayAndTime.format(sentAt) : date;
 
   return (
     <li
@@ -53,6 +64,6 @@ const Message = ({ daysFromNow, message, mostRecent, showDate, name }: MessageMo
       )}
     </li>
   );
-};
+});
 
 export default Message;

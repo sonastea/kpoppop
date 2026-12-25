@@ -2,6 +2,7 @@ import Avatar from 'components/Avatar';
 import { cardClassName } from 'components/styles';
 import { MessageProps } from 'components/user/Messages';
 import { Conversation, EventType } from 'proto/ipc/ts/messages';
+import { memo } from 'react';
 import { shortDate } from 'utils/format';
 import MessagesSocket, { sendEvent } from './socket';
 
@@ -9,23 +10,22 @@ export interface UserCardProps extends Conversation {
   messages: MessageProps[];
 }
 
-const UserCard = ({
-  convid,
-  user,
-  isOpen,
-  setRecipient,
-}: {
+type UserCardComponentProps = {
   convid: string;
   user: UserCardProps;
   isOpen: boolean;
   setRecipient: (u: UserCardProps | null) => void;
-}) => {
+};
+
+// Memoized so that a message only renders the card of its own conversation
+const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponentProps) => {
   const latest = user.messages?.slice(-1)[0];
-  const ws = MessagesSocket((socket) => socket.ws);
 
   const openConversation = () => {
     setRecipient(user);
-    if (ws) {
+    // Once there is a connection, the inbox does this for the one that is open
+    const { ws } = MessagesSocket.getState();
+    if (ws?.readyState === 1) {
       sendEvent(ws, EventType.MARK_AS_READ, {
         convid,
         to: parseInt(localStorage.getItem('userID')!),
@@ -83,6 +83,6 @@ const UserCard = ({
       </div>
     </li>
   );
-};
+});
 
 export default UserCard;

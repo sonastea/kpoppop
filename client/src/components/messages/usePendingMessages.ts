@@ -8,7 +8,10 @@ export type Pending = {
   to: number;
   convid: string;
   content: string;
-  /** `checking` is before sending it again, because it can have been saved the first time. */
+  /**
+   * `checking` is before sending it again, because it can have been saved the first time. Also what
+   * it is without a connection, `reconcile` sends it once there is one.
+   */
   status: 'sending' | 'checking' | 'failed';
 };
 
@@ -61,11 +64,12 @@ const usePendingMessages = ({ transmit, refresh }: Connection) => {
     update(latest.current.filter(({ id }) => id !== message.id));
   };
 
-  const send = (message: Pick<Pending, 'to' | 'convid' | 'content'>) => {
-    const added: Pending = { ...message, id: nextId.current++, status: 'sending' };
+  const send = (message: Pick<Pending, 'to' | 'convid' | 'content'>, isConnected: boolean) => {
+    const status = isConnected ? 'sending' : 'checking';
+    const added: Pending = { ...message, id: nextId.current++, status };
     update([...latest.current, added]);
-    setStatus(added.id, 'sending');
-    transmit(added);
+    setStatus(added.id, status);
+    if (isConnected) transmit(added);
   };
 
   const retry = (id: number) => {
@@ -90,7 +94,9 @@ const usePendingMessages = ({ transmit, refresh }: Connection) => {
         remove(message);
       } else if (message.status === 'checking') {
         setStatus(message.id, 'sending');
-        transmit(message);
+        // The conversation can have been started since then, on another device or by them
+        const convid = after.find(({ id }) => id === message.to)?.convid ?? message.convid;
+        transmit({ ...message, convid });
       }
     }
   };

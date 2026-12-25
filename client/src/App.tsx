@@ -1,12 +1,14 @@
 import ErrorPage from 'components/ErrorPage';
 import { NotFound } from 'components/Notice';
 import { prefetchMeme, prefetchMemes } from 'components/meme/MemeAPI';
+import { prefetchRecentConversations } from 'components/messages/MessagesAPI';
+import MessagesSkeleton from 'components/messages/MessagesSkeleton';
 import { prefetchUser, prefetchUserSettings } from 'components/user/UserAPI';
 import { AuthProvider } from 'contexts/AuthContext';
 import useLoginPrompt from 'hooks/useLoginPrompt';
 import useShowNewPage from 'hooks/useShowNewPage';
 import useTitle from 'hooks/useTitle';
-import { ComponentType, lazy, Suspense } from 'react';
+import { ComponentType, lazy, ReactElement, Suspense } from 'react';
 import { Outlet, Params, createBrowserRouter, useMatches } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { ToastContainer } from 'react-toastify/unstyled';
@@ -58,11 +60,14 @@ const Layout = () => {
  * Pages without a `title` set their own, with `useTitle`.
  *
  * `prefetch` requests what the page needs at the same time, instead of once it has downloaded.
+ *
+ * `skeleton` shows while downloading it, when the page is the first one that somebody opens.
  */
 const page = (
   title: string | undefined,
   load: () => Promise<{ default: ComponentType }>,
-  prefetch?: (params: Params) => void
+  prefetch?: (params: Params) => void,
+  skeleton: ReactElement = <></>
 ) => ({
   handle: { title },
   lazy: async () => ({ Component: (await load()).default }),
@@ -73,7 +78,7 @@ const page = (
     },
   }),
   // Without this, the nav waits for the page as well
-  hydrateFallbackElement: <></>,
+  hydrateFallbackElement: skeleton,
 });
 
 const memes = page(
@@ -95,6 +100,12 @@ const settings = page(
   'Edit profile',
   () => import('components/user/EditProfile'),
   () => prefetchUserSettings()
+);
+const messages = page(
+  'Messages',
+  () => import('components/user/Messages'),
+  prefetchRecentConversations,
+  <MessagesSkeleton />
 );
 
 const router = createBrowserRouter([
@@ -119,7 +130,7 @@ const router = createBrowserRouter([
         ...page('Verify your email', () => import('components/user/VerifyEmail')),
       },
       { path: 'user/:username', ...profile },
-      { path: 'messages', ...page('Messages', () => import('components/user/Messages')) },
+      { path: 'messages', ...messages },
       { path: 'profile/settings', ...settings },
       {
         path: 'employees-only-do-not-enter',

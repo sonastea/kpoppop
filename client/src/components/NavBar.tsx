@@ -24,11 +24,19 @@ const LOGGED_OUT = [
   { name: 'Register', to: '/register' },
 ];
 
-const linkClassName = 'rounded-full px-4 py-2 font-semibold transition-colors duration-150';
+const linkClassName =
+  'relative rounded-full px-4 py-2 font-semibold transition-colors duration-150';
 const currentClassName = 'bg-tint text-accent';
 
 const Logo = ({ className }: { className: string }) => (
-  <img src="/images/header_logo.png" alt="Kpoppop Logo" className={`${className} object-contain`} />
+  <img
+    src="/images/header_logo.png"
+    alt="Kpoppop Logo"
+    // Saves space for it, otherwise the links next to it move once it has loaded
+    width={480}
+    height={320}
+    className={`${className} w-auto object-contain`}
+  />
 );
 
 const NavBar = () => {
@@ -68,7 +76,8 @@ const NavBar = () => {
       className={`${linkClassName} ${pathname === to ? currentClassName : 'hover:bg-raised'}`}
     >
       {name}
-      {to === MESSAGES.to && <UnreadBadge count={unread} className="ml-2 inline-block" />}
+      {/* In the corner, so that the other links don't move when it shows up */}
+      {to === MESSAGES.to && <UnreadBadge count={unread} className="absolute -top-1 right-0" />}
     </Link>
   );
 

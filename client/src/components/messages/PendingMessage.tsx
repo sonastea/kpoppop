@@ -1,7 +1,13 @@
 import type { Pending } from './usePendingMessages';
 
 /** One of your messages that the server hasn't confirmed yet. */
-const PendingMessage = ({ message, onRetry }: { message: Pending; onRetry: () => void }) => (
+const PendingMessage = ({
+  message,
+  onRetry,
+}: {
+  message: Pending;
+  onRetry: (id: number) => void;
+}) => (
   <li className="flex flex-row-reverse pr-4 pb-1 wrap-anywhere whitespace-break-spaces">
     <div className="flex max-w-[85%] flex-col items-end">
       <p
@@ -15,7 +21,11 @@ const PendingMessage = ({ message, onRetry }: { message: Pending; onRetry: () =>
       {message.status === 'failed' ? (
         <p role="alert" className="mx-1 mt-1 text-xs text-error">
           Not sent.{' '}
-          <button type="button" className="min-h-6 font-bold underline" onClick={onRetry}>
+          <button
+            type="button"
+            className="min-h-6 font-bold underline"
+            onClick={() => onRetry(message.id)}
+          >
             Try again
           </button>
         </p>

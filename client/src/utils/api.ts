@@ -37,7 +37,7 @@ export const prefetchable = <Arg, T>(request: (arg: Arg) => Promise<T>) => {
       early = { arg, response };
     },
     load: (arg: Arg) => {
-      const response = early?.arg === arg ? early.response : request(arg);
+      const response = early && early.arg === arg ? early.response : request(arg);
       early = undefined;
       return response;
     },
