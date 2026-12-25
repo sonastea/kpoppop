@@ -73,6 +73,83 @@ describe('Logging in', () => {
   ])('Fails with %s', async (_reason, body) => {
     expect((await app.send('post', '/user/login', { body })).status).toBe(401);
   });
+
+  test('Fails when they are not text', async () => {
+    const body = { username: { contains: 'k' }, password: ['password'] };
+    expect((await app.send('post', '/user/login', { body })).status).toBe(401);
+  });
+});
+
+describe('Guessing a password', () => {
+  // The count is kept between tests, so every test has its own account
+  const login = (username: string, password: string, recaptcha?: string) =>
+    app.send('post', '/user/login', { body: { username, password, recaptcha } });
+
+  const guess = async (username: string, times: number) => {
+    const responses = [];
+    for (let i = 0; i < times; i++) responses.push(await login(username, 'wrong'));
+    return responses;
+  };
+
+  const createAccount = (username: string) =>
+    app.createUser(username, { password: bcrypt.hashSync('password', 4) });
+
+  test('Needs a captcha after five times, and says so on the fifth', async () => {
+    await createAccount('asami');
+    const responses = await guess('asami', 6);
+
+    expect(responses.map(({ status }) => status)).toEqual([401, 401, 401, 401, 401, 422]);
+    expect(responses.map(({ body }) => body.captcha)).toEqual([
+      ...Array(4).fill(false),
+      true,
+      true,
+    ]);
+  });
+
+  test("Doesn't tell if the password is right without a solved captcha", async () => {
+    await createAccount('bolin');
+    await guess('bolin', 5);
+
+    expect((await login('bolin', 'password')).status).toBe(422);
+    expect((await login('bolin', 'password', 'wrong')).status).toBe(422);
+    expect((await login('bolin', 'wrong', 'solved')).body).toMatchObject({ captcha: true });
+  });
+
+  test('Never locks out the owner, and starts over when they log in', async () => {
+    await createAccount('mako');
+    await guess('mako', 20);
+
+    expect((await login('mako', 'password', 'solved')).status).toBe(201);
+    expect((await login('mako', 'wrong')).body.captcha).toBe(false);
+    expect((await login('mako', 'password')).status).toBe(201);
+  });
+
+  test('Is counted per account', async () => {
+    await createAccount('tenzin');
+    await guess('jinora', 6);
+
+    expect((await login('tenzin', 'password')).status).toBe(201);
+  });
+
+  test('Is the same for usernames that do not exist', async () => {
+    const statuses = (await guess('ghost', 6)).map(({ status }) => status);
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 422]);
+  });
+
+  test('Is counted when it is all at once', async () => {
+    await createAccount('lin');
+    const responses = await Promise.all(Array.from({ length: 20 }, () => login('lin', 'wrong')));
+
+    expect(responses.filter(({ status }) => status === 401)).toHaveLength(5);
+  });
+
+  test('Is counted when the username is in the URL', async () => {
+    await createAccount('suyin');
+    await guess('suyin', 5);
+    const { status } = await app.send('post', '/user/login?username=suyin&password=password');
+
+    expect(status).toBe(422);
+  });
 });
 
 describe('The session', () => {

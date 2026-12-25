@@ -17,7 +17,7 @@ export class AuthService {
       return null;
     }
 
-    if (bcrypt.compareSync(password, <string>user.password)) {
+    if (await bcrypt.compare(password, <string>user.password)) {
       const { password, refreshtoken, ...strippedUser } = user;
       return strippedUser;
     }

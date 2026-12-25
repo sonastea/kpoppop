@@ -15,6 +15,7 @@ import { DiscordAuthService } from 'src/auth/discord.service';
 import { LocalSerializer } from 'src/auth/serializers/local.serializer';
 import { LocalStrategy } from 'src/auth/strategies/local.strategy';
 import { PrismaService } from 'src/database/prisma.service';
+import { LimitsService } from 'src/limits/limits.service';
 import { MemeController } from 'src/meme/meme.controller';
 import { MemeService } from 'src/meme/meme.service';
 import { UserController } from 'src/user/user.controller';
@@ -50,6 +51,7 @@ export const createApp = async ({ limit = 10000 } = {}) => {
       MemeService,
       UserService,
       { provide: PrismaService, useValue: prisma },
+      { provide: LimitsService, useValue: new LimitsService() },
       {
         provide: CaptchaService,
         useValue: { verify: async (token: unknown) => token === 'solved' },
