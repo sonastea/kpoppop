@@ -2,9 +2,12 @@ import { faCheck, faEye, faEyeSlash, faSpinner } from '@fortawesome/free-solid-s
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
 import { LoginFormData, useAuth } from 'contexts/AuthContext';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
-import { Button, Field, Or } from './FormParts';
+import { Button, CAPTCHA_FAILED, Field, Or } from './FormParts';
+
+const Captcha = lazy(() => import('./Captcha'));
 
 const FAILED = 'Unable to log in. Please try again in a moment.';
 
@@ -15,10 +18,15 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
     register,
     handleSubmit,
     setError,
+    clearErrors,
   } = useForm<LoginFormData>();
   const [loginSuccess, setLoginSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  // Once the API asks for it, after too many wrong passwords
+  const [needsCaptcha, setNeedsCaptcha] = useState(false);
+  const [recaptcha, setRecaptcha] = useState<string | null>(null);
+  const captcha = useRef<ReCAPTCHA>(null);
   const { login, updateUser } = useAuth();
   const isLoggingIn = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -36,17 +44,36 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
   const loginHandler: SubmitHandler<LoginFormData> = async (data) => {
     if (!data.password || !data.username || isLoggingIn.current) return;
     if (loginSuccess) return;
+    if (needsCaptcha && !recaptcha) {
+      setError('recaptcha', { type: 'manual', message: 'Confirm that you’re not a robot first.' });
+      return;
+    }
     isLoggingIn.current = true;
     try {
-      const response = await login(data);
+      const response = await login(recaptcha ? { ...data, recaptcha } : data);
       if (!response.ok) {
-        // 403 when the password is right, but the account is banned
-        const body = response.status === 403 ? await response.json() : undefined;
-        setError('password', {
-          type: 'manual',
-          message:
-            response.status === 401 ? 'Incorrect username or password.' : body?.message || FAILED,
-        });
+        // Each verification only works once
+        setRecaptcha(null);
+        captcha.current?.reset();
+
+        const { status } = response;
+        const body = [401, 403, 422].includes(status)
+          ? await response.json().catch(() => undefined)
+          : undefined;
+        if (body?.captcha) setNeedsCaptcha(true);
+
+        if (status === 422) {
+          const message = 'Confirm that you’re not a robot to log in.';
+          setError('recaptcha', { type: 'manual', message });
+        } else {
+          // 403 when the password is right, but the account is banned
+          const messages: Record<number, string | undefined> = {
+            401: 'Incorrect username or password.',
+            403: body?.message,
+            429: 'That’s too many tries. Please wait a minute.',
+          };
+          setError('password', { type: 'manual', message: messages[status] || FAILED });
+        }
       }
       if (response.status === 201 && isMounted.current) {
         setLoginSuccess(true);
@@ -87,6 +114,20 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
           <FontAwesomeIcon icon={showPassword ? faEye : faEyeSlash} />
         </button>
       </Field>
+
+      {needsCaptcha && (
+        <Suspense>
+          <Captcha
+            ref={captcha}
+            onChange={(token) => {
+              if (token) clearErrors('recaptcha');
+              setRecaptcha(token);
+            }}
+            onError={() => setError('recaptcha', { type: 'manual', message: CAPTCHA_FAILED })}
+            error={errors.recaptcha?.message}
+          />
+        </Suspense>
+      )}
 
       <Button type="submit" aria-disabled={isSubmitting}>
         {loginSuccess ? 'You’re logged in' : 'Log in'}

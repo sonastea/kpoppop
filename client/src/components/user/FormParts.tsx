@@ -4,6 +4,8 @@ import Crowd from 'components/Crowd';
 import { cardClassName, inputClassName, primaryClassName } from 'components/styles';
 import { ComponentProps, ReactNode, useId } from 'react';
 
+export const CAPTCHA_FAILED = 'Unable to check that you’re not a robot. Please reload the page.';
+
 /** A page that is only a form. */
 export const FormPage = ({ children }: { children: ReactNode }) => (
   <>

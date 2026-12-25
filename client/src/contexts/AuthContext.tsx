@@ -24,6 +24,8 @@ export type User = {
 export type LoginFormData = {
   username: string;
   password: string;
+  /** Only needed when the API asks for it, after too many wrong passwords. */
+  recaptcha?: string;
 };
 
 export interface IAuthContext {

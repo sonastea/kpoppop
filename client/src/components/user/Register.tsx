@@ -1,13 +1,12 @@
-import { SITE_KEY } from 'Global.d';
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
 import { headingClassName } from 'components/styles';
-import { useIsDark } from 'hooks/useTheme';
-import { useState } from 'react';
-import ReCAPTCHA from 'react-google-recaptcha';
+import { useRef, useState } from 'react';
+import type ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
 import { anonymous, send } from 'utils/api';
-import { Button, Field, FormPage, Or, Redirecting } from './FormParts';
+import Captcha from './Captcha';
+import { Button, CAPTCHA_FAILED, Field, FormPage, Or, Redirecting } from './FormParts';
 
 type FormData = {
   username: string;
@@ -17,12 +16,10 @@ type FormData = {
   recaptcha: string | null;
 };
 
-declare const grecaptcha: ReCAPTCHA;
-
 const Register = () => {
   const [accountCreated, setAccountCreated] = useState(false);
   const [recaptcha, setRecaptcha] = useState<string | null>(null);
-  const isDark = useIsDark();
+  const captcha = useRef<ReCAPTCHA>(null);
   const {
     formState: { errors, isSubmitting },
     register,
@@ -48,20 +45,28 @@ const Register = () => {
       toast.error('Unable to create your account. Please try again later.');
       return;
     }
-    if (response.status === 422) {
-      setError('recaptcha', { type: 'manual', message: 'Verify the recaptcha again.' });
-    }
-
-    const data = await response.json();
-    if (data.id) {
-      setAccountCreated(true);
-      setTimeout(() => (window.location.href = '/login'), 2000);
-    }
-    if (data.errors) setError('username', { type: 'manual', message: data.errors.User });
-
     // Each verification only works once
     setRecaptcha(null);
-    grecaptcha.reset();
+    captcha.current?.reset();
+
+    if (response.status === 422) {
+      setError('recaptcha', { type: 'manual', message: 'Confirm that you’re not a robot again.' });
+      return;
+    }
+    if (response.status === 429) {
+      toast.error('That’s too many tries. Please wait a minute.');
+      return;
+    }
+
+    const data = await response.json().catch(() => undefined);
+    if (data?.id) {
+      setAccountCreated(true);
+      setTimeout(() => (window.location.href = '/login'), 2000);
+    } else if (data?.errors) {
+      setError('username', { type: 'manual', message: data.errors.User });
+    } else {
+      toast.error('Unable to create your account. Please try again later.');
+    }
   };
 
   return (
@@ -106,18 +111,14 @@ const Register = () => {
           })}
         />
 
-        <ReCAPTCHA
-          className="overflow-auto pt-3"
-          id="recaptcha"
-          theme={isDark ? 'dark' : 'light'}
-          // It only reads the theme once
-          key={`${isDark}`}
-          sitekey={SITE_KEY}
-          onChange={onVerify}
-        />
-        <p role="alert" className="text-center text-sm text-error">
-          {errors.recaptcha?.message}
-        </p>
+        <div className="pt-3">
+          <Captcha
+            ref={captcha}
+            onChange={onVerify}
+            onError={() => setError('recaptcha', { type: 'manual', message: CAPTCHA_FAILED })}
+            error={errors.recaptcha?.message}
+          />
+        </div>
 
         <div className="pt-2">
           <Button type="submit" disabled={isSubmitting}>
