@@ -32,7 +32,7 @@ const You = ({ user }: { user: User & { username: string } }) => {
           aria-label="Profile settings"
           title="Profile settings"
           className="absolute top-0 right-3 grid size-10 place-items-center rounded-full text-muted
-            hover:bg-raised hover:text-ink"
+            transition-colors duration-150 hover:bg-raised hover:text-ink"
         >
           <FontAwesomeIcon icon={faGear} />
         </Link>
@@ -92,7 +92,7 @@ const LightsSwitch = () => {
         className="h-40 shrink-0 origin-bottom rotate-6 transition-[rotate] duration-200 ease-out
           motion-safe:group-hover:-rotate-6"
       />
-      <span className="text-balance group-hover:text-accent">
+      <span className="text-balance transition-colors duration-150 group-hover:text-accent">
         Turn the lights {isDark ? 'back on' : 'off'}
       </span>
     </button>

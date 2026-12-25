@@ -67,6 +67,7 @@ const MessagesList = memo((props: MessagesListProps) => {
     isPartial: boolean;
     pending: number;
     first?: MessageProps;
+    last?: MessageProps;
   }>(undefined);
 
   // Before it's painted, so that the conversation never shows up in the wrong place first
@@ -74,7 +75,14 @@ const MessagesList = memo((props: MessagesListProps) => {
     const list = listRef.current!;
     const before = previous.current;
     const height = list.scrollHeight;
-    previous.current = { height, hidden, isPartial, pending: pending.length, first: messages[0] };
+    previous.current = {
+      height,
+      hidden,
+      isPartial,
+      pending: pending.length,
+      first: messages[0],
+      last: messages[messages.length - 1],
+    };
 
     const added = countAdded(before?.first, messages);
     // What somebody was reading isn't there anymore when it's less than 0
@@ -119,6 +127,13 @@ const MessagesList = memo((props: MessagesListProps) => {
     showOlder(list);
   };
 
+  /** Your messages that the server just confirmed are the last ones. */
+  const confirmed = Math.max(0, (previous.current?.pending ?? 0) - pending.length);
+
+  // Not what comes with the inbox, and not without ids because those can't be told apart
+  const lastId = previous.current?.isPartial ? 0 : previous.current?.last?.id;
+  const newFrom = lastId ? messages.findIndex(({ id }) => id === lastId) + 1 : 0;
+
   const today = Date.parse(new Date().toISOString().split('T')[0]);
 
   return (
@@ -126,7 +141,7 @@ const MessagesList = memo((props: MessagesListProps) => {
       ref={listRef}
       // Keeps its own place when older messages are added, not every browser does
       className="messages-scroll-bar min-h-0 w-full flex-1 overflow-auto py-3 -outline-offset-2
-        [overflow-anchor:none]"
+        [overflow-anchor:none] md:animate-fade"
       aria-label={`Conversation with ${name}`}
       // Not every browser lets the keyboard scroll it otherwise
       tabIndex={0}
@@ -160,7 +175,10 @@ const MessagesList = memo((props: MessagesListProps) => {
         const day = dayOf(message);
         const next = messages[hidden + index + 1];
         const daysFromNow = (today - Date.parse(day)) / DAY;
-        const mostRecent = !next || dayOf(next) !== day;
+        // What you're sending is from today too. It would move up once it's sent if this one still
+        // had its time below it until then.
+        const isBeforePending = pending.length > 0 && daysFromNow === 0;
+        const mostRecent = next ? dayOf(next) !== day : !isBeforePending;
 
         return (
           <Message
@@ -170,6 +188,10 @@ const MessagesList = memo((props: MessagesListProps) => {
             mostRecent={mostRecent}
             showDate={mostRecent && daysFromNow === 0}
             name={name}
+            // Yours were already here while they were sending
+            isNew={!confirmed && newFrom > 0 && hidden + index >= newFrom}
+            // Notes to yourself end up on the other side
+            crossesOver={message.fromSelf && hidden + index >= messages.length - confirmed}
           />
         );
       })}

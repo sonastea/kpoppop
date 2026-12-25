@@ -94,7 +94,13 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
           className={liked ? `liked text-lg ${hasChanged ? 'just-liked' : ''}` : 'text-lg'}
           icon={liked ? fasHeart : faHeart}
         />
-        <span>{shortForm(likes)}</span>
+        <span
+          key={shortForm(likes)}
+          // Goes up with one more, and down with one less
+          className={hasChanged ? `animate-appear ${liked ? '' : '[--from:-0.375rem]'}` : ''}
+        >
+          {shortForm(likes)}
+        </span>
       </button>
       <a
         aria-label={counted(comments, 'comment')}

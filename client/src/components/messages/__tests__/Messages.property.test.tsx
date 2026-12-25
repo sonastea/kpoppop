@@ -4,7 +4,7 @@ import { saveConversations } from 'components/messages/savedConversations';
 import * as fc from 'fast-check';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { shortDate } from 'utils/format';
-import { act, fireEvent, render, screen } from 'utils/test-utils';
+import { act, fireEvent, render, screen, within } from 'utils/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { UserCardProps } from '../UserCard';
 
@@ -177,6 +177,53 @@ test('A message shows right away, is sent once, and keeps what is written after 
   FakeSocket.latest.receive(Message.encode(message(2, true, 'hi', 2)).finish());
   expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
   expect(box()).toHaveValue('next');
+});
+
+test.each([true, false])('Notes to yourself slide over once, reduced motion: %s', (matches) => {
+  const matchMedia = vi.spyOn(window, 'matchMedia');
+  matchMedia.mockReturnValue({ matches } as MediaQueryList);
+  const animate = vi.spyOn(Element.prototype, 'animate');
+  try {
+    openInbox([ME, 2]);
+    fireEvent.click(card(ME));
+    // From another device, so it was never on the other side
+    FakeSocket.latest.receive(Message.encode(message(ME, true, 'elsewhere', 2)).finish());
+    expect(animate).not.toHaveBeenCalled();
+
+    write('note');
+    pressEnter();
+    FakeSocket.latest.receive(Message.encode(message(ME, true, 'note', 3)).finish());
+    expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+    expect(animate).toHaveBeenCalledOnce();
+    expect(animate.mock.contexts[0]).toHaveTextContent('note');
+    const [keyframe] = animate.mock.calls[0][0] as Keyframe[];
+    expect('transform' in keyframe).toBe(!matches);
+
+    fireEvent.click(card(2));
+    write('hi');
+    pressEnter();
+    const saved = { ...message(2, true, 'hi', 4), fromSelf: false };
+    FakeSocket.latest.receive(Message.encode(saved).finish());
+    expect(animate).toHaveBeenCalledOnce();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+test('Only a message that just came in is animated', () => {
+  openInbox([2]);
+  fireEvent.click(card(2));
+  const list = screen.getByRole('list', { name: 'Conversation with user2' });
+  const bubble = (text: string) => within(list).getByText(text).closest('li');
+  const receive = (content: string, day: number) =>
+    FakeSocket.latest.receive(Message.encode(message(2, false, content, day)).finish());
+
+  receive('first', 2);
+  receive('second', 3);
+  // Also once there is another one, which would stop it halfway
+  expect(bubble('first')).toHaveClass('animate-appear');
+  expect(bubble('second')).toHaveClass('animate-appear');
+  expect(bubble('hello from 2')).not.toHaveClass('animate-appear');
 });
 
 test('An answer to somebody new goes to them', () => {

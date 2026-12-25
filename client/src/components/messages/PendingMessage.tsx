@@ -8,7 +8,9 @@ const PendingMessage = ({
   message: Pending;
   onRetry: (id: number) => void;
 }) => (
-  <li className="flex flex-row-reverse pr-4 pb-1 wrap-anywhere whitespace-break-spaces">
+  <li
+    className="flex animate-appear flex-row-reverse pr-4 pb-2 wrap-anywhere whitespace-break-spaces"
+  >
     <div className="flex max-w-[85%] flex-col items-end">
       <p
         className={`rounded-2xl rounded-br-sm px-4 py-2 font-semibold ${

@@ -108,7 +108,7 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
       <p
         role="status"
         // Not hidden while it's empty, because screen readers would miss what appears in it
-        className={`font-semibold wrap-anywhere not-empty:mt-4
+        className={`font-semibold wrap-anywhere not-empty:mt-4 not-empty:animate-appear
           ${result?.isError ? 'text-error' : ''}`}
       >
         {result?.text}

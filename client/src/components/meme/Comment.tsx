@@ -17,7 +17,15 @@ const nameBackground = ({ id, role }: CommentProps['user'], memeOwnerId: number)
   return role === 'MODERATOR' ? 'bg-sky-300 px-1.5 text-sky-950' : '';
 };
 
-const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: () => void }) => {
+type CommentComponentProps = {
+  props: CommentProps;
+  memeOwnerId: number;
+  /** Whether it was just posted. */
+  isNew?: boolean;
+  onDelete: () => void;
+};
+
+const Comment = (props: CommentComponentProps) => {
   const [comment, setComment] = useState<CommentProps>(props.props);
   const [newComment, setNewComment] = useState(comment.text);
   const [isEditing, setEditing] = useState(false);
@@ -57,7 +65,13 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
   };
 
   return (
-    <div className="comment-container p-4" data-comment={comment.id}>
+    <div
+      // Once the ones below it are out of the way
+      className={`comment-container p-4 ${
+        props.isNew ? 'animate-fade motion-safe:[animation-delay:80ms]' : ''
+      }`}
+      data-comment={comment.id}
+    >
       <div className="mb-2 flex items-center gap-3 font-bold">
         <Avatar
           photo={comment.user.photo}
@@ -85,7 +99,7 @@ const Comment = (props: { props: CommentProps; memeOwnerId: number; onDelete: ()
           <p className="mt-1 text-xs text-muted">Edited {shortDate(comment.updatedAt)}</p>
         )}
       </div>
-      <div role="group" aria-label="Edit comment" className={isEditing ? '' : 'hidden'}>
+      <div role="group" aria-label="Edit comment" className={isEditing ? 'animate-fade' : 'hidden'}>
         <textarea
           ref={editorRef}
           className={`${inputClassName} field-sizing-content max-h-60 min-h-11 resize-none`}

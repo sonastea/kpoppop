@@ -89,7 +89,7 @@ const RegisterRedirect = () => {
 
   return (
     <FormPage>
-      <form className="space-y-4" onSubmit={handleSubmit(createAccount)}>
+      <form key={step} className="animate-appear space-y-4" onSubmit={handleSubmit(createAccount)}>
         {step === 'choose' && (
           <>
             {data?.existing && (

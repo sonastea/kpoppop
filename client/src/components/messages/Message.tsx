@@ -1,5 +1,6 @@
 import type { MessageProps } from 'components/user/Messages';
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { slideAcross } from 'utils/motion';
 
 type MessageModalProps = {
   daysFromNow: number;
@@ -7,6 +8,10 @@ type MessageModalProps = {
   name: string;
   mostRecent: boolean;
   showDate: boolean;
+  /** Whether it was on your side until now, while it was sending. Only matters when it's added. */
+  crossesOver?: boolean;
+  /** Whether somebody just wrote it. Only matters when it's added. */
+  isNew?: boolean;
 };
 
 // `toLocaleTimeString` makes a new one of these for each message, which takes longer than the rest
@@ -16,7 +21,11 @@ const time = formatter();
 const weekdayAndTime = formatter({ weekday: 'short' });
 const dateAndTime = formatter({ year: 'numeric', month: 'short', day: 'numeric' });
 
-const Message = memo(({ daysFromNow, message, mostRecent, showDate, name }: MessageModalProps) => {
+const Message = memo((props: MessageModalProps) => {
+  const { daysFromNow, message, mostRecent, showDate, name, crossesOver, isNew } = props;
+  // The next message would stop the animation otherwise
+  const [appears] = useState(isNew);
+  const bubbleRef = useRef<HTMLDivElement>(null);
   const userID = Number(localStorage.getItem('userID'));
   const isAuthor = message.from === userID && !message.fromSelf;
 
@@ -25,13 +34,21 @@ const Message = memo(({ daysFromNow, message, mostRecent, showDate, name }: Mess
   const date = (isThisWeek ? time : dateAndTime).format(sentAt);
   const latestDate = daysFromNow !== 0 && isThisWeek ? weekdayAndTime.format(sentAt) : date;
 
+  // Before it's painted, so that it never shows up on the other side first
+  useLayoutEffect(() => {
+    if (!crossesOver) return;
+    const animation = slideAcross(bubbleRef.current!);
+    return () => animation.cancel();
+  }, []);
+
   return (
     <li
-      className={`${mostRecent ? 'pb-2' : 'pb-1'} group flex wrap-anywhere whitespace-break-spaces
-        ${isAuthor ? 'flex-row-reverse' : 'flex-row'}`}
+      className={`${mostRecent ? 'pb-2' : 'pb-1'} ${appears ? 'animate-appear' : ''} group flex
+        wrap-anywhere whitespace-break-spaces ${isAuthor ? 'flex-row-reverse' : 'flex-row'}`}
     >
       <div className={`flex max-w-[85%] flex-col text-right ${isAuthor ? 'pr-4' : 'pl-4'}`}>
         <div
+          ref={bubbleRef}
           className={`inline-block rounded-2xl px-4 py-2 text-left ${
             isAuthor
               ? 'ml-auto self-end rounded-br-sm bg-primary font-semibold text-on-primary'

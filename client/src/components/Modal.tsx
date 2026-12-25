@@ -66,8 +66,7 @@ const Modal = ({
                 sheet
                   ? `max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0
                     max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]
-                    max-sm:data-enter:duration-300
-                    max-sm:data-enter:ease-[cubic-bezier(0.32,0.72,0,1)]
+                    max-sm:data-enter:duration-300 max-sm:data-enter:ease-drawer
                     motion-safe:max-sm:data-closed:translate-y-full`
                   : 'max-sm:data-closed:opacity-0 motion-safe:max-sm:data-closed:scale-95'
               } ${className}`}

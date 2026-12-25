@@ -22,15 +22,16 @@ const scrollToTop = () => {
 const ScrollToTopButton = () => {
   const visible = useSyncExternalStore(subscribe, isScrolled);
 
-  if (!visible) return null;
-
   return (
     <button
       type="button"
       aria-label="Scroll to top"
-      className="fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-5 grid size-9
-        place-items-center rounded-full bg-primary text-xl text-on-primary transition-[scale]
-        duration-150 hover:bg-primary-hover motion-safe:active:scale-95 md:right-8 md:bottom-8"
+      inert={!visible}
+      className={`fixed right-4 bottom-[calc(var(--bottom-nav)+1rem)] z-5 grid size-9
+        place-items-center rounded-full bg-primary text-xl text-on-primary
+        transition-[scale,opacity,background-color] duration-150 ease-out hover:bg-primary-hover
+        motion-safe:active:scale-95 md:right-8 md:bottom-8
+        ${visible ? '' : 'opacity-0 motion-safe:scale-90'}`}
       onClick={scrollToTop}
     >
       <FontAwesomeIcon icon={faArrowUp} />

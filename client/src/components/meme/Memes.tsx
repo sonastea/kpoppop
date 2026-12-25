@@ -7,6 +7,7 @@ import throttle from 'lodash/throttle';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { memePath } from 'utils/meme';
+import { listMotion } from 'utils/motion';
 import type { MemeAction } from './ConfirmationDialog';
 import { rememberLikes } from './hooks/useLikes';
 import useUploadMemeStore from './hooks/useUploadMeme';
@@ -60,7 +61,9 @@ const FeedStatus = (props: FeedStatusProps) => {
       {loading && !isEmpty && !hasFailed && (
         <FontAwesomeIcon icon={faSpinner} spin title="Loading" />
       )}
-      {isEmpty && (!loading || hasFailed) && <Lightstick className="mx-auto mb-5 h-36 rotate-6" />}
+      {isEmpty && (!loading || hasFailed) && (
+        <Lightstick className="mx-auto mb-5 h-36 origin-bottom rotate-6 animate-wave" />
+      )}
       {hasFailed && (
         <>
           <p className={isEmpty ? 'font-display text-2xl text-ink' : ''}>
@@ -118,7 +121,11 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
   const [hasFailed, setFailed] = useState(false);
   const [hasReachedEnd, setReachedEnd] = useState(restored?.hasReachedEnd ?? false);
   const loadMore = useRef(() => {});
-  const [postsRef] = useAutoAnimate<HTMLUListElement>();
+  const [postsRef] = useAutoAnimate<HTMLUListElement>({
+    ...listMotion,
+    // Posts are as high as the screen
+    duration: 300,
+  });
   const animatedRef = useCallback((list: HTMLUListElement | null) => {
     listRef.current = list;
     postsRef(list);

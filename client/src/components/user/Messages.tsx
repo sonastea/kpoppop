@@ -1,3 +1,4 @@
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { faArrowLeft, faPenToSquare, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
@@ -27,6 +28,7 @@ import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { listMotion } from 'utils/motion';
 
 export type MessageProps = Message;
 
@@ -153,6 +155,12 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   /** What is being written, by the id of who it's for. */
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const newConversationRef = useRef<HTMLButtonElement>(null);
+  // The one with the latest message goes to the top
+  const [conversationsRef] = useAutoAnimate<HTMLUListElement>(listMotion);
+  // They move down for starting another one
+  const [columnRef] = useAutoAnimate<HTMLDivElement>(listMotion);
+  /** Whether the list takes the place of a conversation on phones, instead of being there first. */
+  const [isBack, setBack] = useState(false);
   /** What screen readers say about a new message. */
   const [announcement, setAnnouncement] = useState('');
 
@@ -329,6 +337,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
 
   const goBack = () => {
     const id = recipient?.id;
+    setBack(true);
     setRecipient(null);
     // The button that was used is gone now
     requestAnimationFrame(() => {
@@ -412,10 +421,15 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
 
         <div className="flex min-h-0 flex-1 gap-4">
           <div
-            className={`${recipient ? 'hidden w-1/3 md:flex' : 'flex w-full md:w-1/3'} flex-col`}
+            ref={columnRef}
+            className={`${recipient ? 'hidden w-1/3 md:flex' : 'flex w-full md:w-1/3'} flex-col
+              ${isBack ? 'max-md:animate-back' : ''}`}
           >
             {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
-            <ul className="conversations-scroll-bar min-h-0 w-full space-y-2 overflow-auto">
+            <ul
+              ref={conversationsRef}
+              className="conversations-scroll-bar min-h-0 w-full space-y-2 overflow-auto"
+            >
               {conversations.map((user) => (
                 <UserCard
                   convid={user.convid ?? ''}
@@ -428,7 +442,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
             </ul>
           </div>
           {recipient ? (
-            <div className={`${cardClassName} flex min-w-0 flex-1 flex-col overflow-hidden`}>
+            <div
+              className={`${cardClassName} flex min-w-0 flex-1 flex-col overflow-hidden
+                max-md:animate-forward`}
+            >
               <div className="flex items-center gap-1 border-b px-4 py-3 max-md:pl-2">
                 <button
                   type="button"

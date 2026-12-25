@@ -112,7 +112,7 @@ const Post = () => {
 
   if (removed?.id === meme.id) {
     return (
-      <div className="mx-auto mt-16 px-4 text-center">
+      <div className="mx-auto mt-16 animate-appear px-4 text-center">
         <h1 role="status" className={headingClassName}>
           {removed.action === 'hide' ? `Meme #${meme.id} hidden` : 'Meme removed'}
         </h1>

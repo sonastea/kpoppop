@@ -72,10 +72,12 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
           </div>
           {user.unread > 0 && (
             <small
-              className="ml-2 h-5 min-w-5 shrink-0 self-center rounded-full bg-primary px-1
-                text-center text-xs leading-5 font-bold text-on-primary"
+              className="ml-2 h-5 min-w-5 shrink-0 animate-pop self-center rounded-full bg-primary
+                px-1 text-center text-xs leading-5 font-bold text-on-primary"
             >
-              {user.unread}
+              <span key={user.unread} className="inline-block animate-appear">
+                {user.unread}
+              </span>
               <span className="sr-only"> unread</span>
             </small>
           )}

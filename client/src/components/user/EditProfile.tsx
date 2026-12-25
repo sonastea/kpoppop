@@ -1,4 +1,6 @@
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons';
+import { faCheck } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
 import { primaryClassName, secondaryClassName } from 'components/styles';
@@ -6,6 +8,7 @@ import useDataUrl from 'hooks/useDataUrl';
 import { FormEvent, useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
+import { listMotion, smoothly } from 'utils/motion';
 import { Card, ImageField, TextField } from './EditProfileParts';
 import EditProfilePhoto from './EditProfilePhoto';
 import ProfileHeader from './ProfileHeader';
@@ -28,6 +31,8 @@ type EditProfileData = {
   displayname?: string | null;
   banner?: string | null;
   photo?: string | null;
+  /** The ones it had when this page opened. */
+  socialMedias?: SocialMediaLink[] | null;
 };
 
 const EditProfile = () => {
@@ -47,6 +52,7 @@ const EditProfile = () => {
     watch,
     formState: { errors },
   } = useForm<EditSocialLinkFormData>({ defaultValues: { title: '', url: '' } });
+  const [socialsRef] = useAutoAnimate<HTMLUListElement>(listMotion);
   const bannerUrl = useDataUrl(banner);
   const photoUrl = useDataUrl(photo);
 
@@ -77,8 +83,7 @@ const EditProfile = () => {
   useEffect(() => {
     if (!bannerUrl && !photoUrl) return;
     // The preview can be out of sight on a phone
-    const { matches } = window.matchMedia('(prefers-reduced-motion: reduce)');
-    window.scrollTo({ top: 0, behavior: matches ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: smoothly() });
   }, [bannerUrl, photoUrl]);
 
   const addSocial: SubmitHandler<EditSocialLinkFormData> = async ({ title, url }) => {
@@ -196,6 +201,9 @@ const EditProfile = () => {
                   </button>
                   <button className={primaryClassName} type="submit">
                     {{ editing: 'Save', saving: 'Saving…', saved: 'Saved!' }[status]}
+                    {status === 'saved' && (
+                      <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
+                    )}
                   </button>
                 </div>
               </fieldset>
@@ -207,11 +215,12 @@ const EditProfile = () => {
             description={`Add up to ${MAX_LINKS} links to your profile. These save right away.`}
           >
             {socials.length > 0 && (
-              <ul className="mb-5 space-y-2">
+              <ul ref={socialsRef} className="mb-5 space-y-2">
                 {socials.map(({ uuid, title, url }) => (
                   <li
-                    className="flex items-center justify-between gap-2 rounded-lg bg-raised py-2
-                      pr-2 pl-3"
+                    className={`flex items-center justify-between gap-2 rounded-lg bg-raised py-2
+                    pr-2 pl-3
+                    ${data.socialMedias?.some((s) => s.uuid === uuid) ? '' : 'animate-fade'}`}
                     key={uuid}
                   >
                     <div className="min-w-0">
@@ -223,7 +232,8 @@ const EditProfile = () => {
                     <button
                       type="button"
                       aria-label={`Remove ${title || url}`}
-                      className="shrink-0 rounded-full px-3 py-2 text-error hover:bg-card"
+                      className="shrink-0 rounded-full px-3 py-2 text-error transition-colors
+                        duration-150 hover:bg-card"
                       onClick={() => deleteSocial(uuid)}
                     >
                       <FontAwesomeIcon icon={faTrashCan} />

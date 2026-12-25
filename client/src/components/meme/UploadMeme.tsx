@@ -1,5 +1,5 @@
 import { faImage } from '@fortawesome/free-regular-svg-icons';
-import { faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faCheck, faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Modal from 'components/Modal';
 import { inputClassName, primaryClassName } from 'components/styles';
@@ -187,7 +187,7 @@ const UploadMeme = () => {
         />
 
         {preview && (
-          <div className="relative overflow-hidden rounded-xl bg-raised">
+          <div className="relative animate-appear overflow-hidden rounded-xl bg-raised">
             <img className="mx-auto max-h-[45vh]" src={preview} alt="Preview" />
             {detecting && (
               <p
@@ -203,7 +203,7 @@ const UploadMeme = () => {
               type="button"
               aria-label="Remove photo"
               className="absolute top-3 right-3 grid size-10 place-items-center rounded-full
-                bg-black/75 text-white hover:bg-black"
+                bg-black/75 text-white transition-colors duration-150 hover:bg-black"
               onClick={() => {
                 change();
                 // Instead of this button, which goes away
@@ -224,7 +224,11 @@ const UploadMeme = () => {
             peer-focus-visible:outline-accent hover:border-primary hover:bg-tint
             ${dragging ? 'border-primary bg-tint' : 'border-edge'}`}
           >
-            <FontAwesomeIcon className="mb-2 text-4xl text-accent" icon={faImage} />
+            <FontAwesomeIcon
+              className={`mb-2 text-4xl text-accent transition-[translate] duration-200 ease-out
+              ${dragging ? 'motion-safe:-translate-y-2' : ''}`}
+              icon={faImage}
+            />
             <span className="font-semibold">
               <span className="pointer-coarse:hidden">Drop a photo here, or click to choose</span>
               <span className="pointer-fine:hidden">Choose a photo</span>
@@ -275,6 +279,7 @@ const UploadMeme = () => {
           aria-disabled={status !== 'editing'}
         >
           {{ editing: 'Post', uploading: 'Posting…', uploaded: 'Posted!' }[status]}
+          {status === 'uploaded' && <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />}
         </button>
       </form>
     </Modal>

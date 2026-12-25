@@ -2,7 +2,8 @@ import Lightstick from 'components/Lightstick';
 import { cardClassName, headingClassName } from 'components/styles';
 
 export const pageClassName =
-  'mx-auto flex h-screen-mobile w-full max-w-6xl flex-col px-3 pt-2 pb-3 md:px-4 md:pb-4';
+  'mx-auto flex h-screen-mobile w-full max-w-6xl flex-col overflow-x-clip px-3 pt-2 pb-3 ' +
+  'md:px-4 md:pb-4';
 
 /** Takes the place of a conversation until one is opened. Phones only show the list. */
 export const NoConversation = ({ text }: { text?: string }) => (

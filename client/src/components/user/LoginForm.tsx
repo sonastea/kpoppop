@@ -107,7 +107,8 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
       >
         <button
           type="button"
-          className="grid h-10 w-10 place-items-center text-muted hover:text-ink"
+          className="grid h-10 w-10 place-items-center text-muted transition-colors duration-150
+            hover:text-ink"
           aria-label={showPassword ? 'Hide what you typed' : 'Show what you typed'}
           onClick={() => setShowPassword((toggle) => !toggle)}
         >
@@ -131,7 +132,9 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
 
       <Button type="submit" aria-disabled={isSubmitting}>
         {loginSuccess ? 'You’re logged in' : 'Log in'}
-        {loginSuccess && !redirecting && <FontAwesomeIcon className="ml-2" icon={faCheck} />}
+        {loginSuccess && !redirecting && (
+          <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
+        )}
         {redirecting && <FontAwesomeIcon className="ml-2" icon={faSpinner} spin />}
       </Button>
       <p className="text-center text-sm">

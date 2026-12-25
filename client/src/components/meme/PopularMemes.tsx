@@ -11,6 +11,7 @@ export type PopularMeme = { id: number; title: string; url: string; likes: numbe
 
 const Photocard = ({ meme: { id, title, url, likes } }: { meme: PopularMeme }) => {
   const [hasFailed, setFailed] = useState(false);
+  const [hasLoaded, setLoaded] = useState(false);
   const image = isVideo(url) ? videoPoster(url) : resized(url, 320);
 
   return (
@@ -20,9 +21,11 @@ const Photocard = ({ meme: { id, title, url, likes } }: { meme: PopularMeme }) =
         {image && !hasFailed ? (
           <img
             loading="lazy"
-            className="h-full w-full object-cover"
+            className={`h-full w-full object-cover transition-opacity duration-200 ease-out
+              ${hasLoaded ? '' : 'opacity-0'}`}
             src={image}
             alt={title}
+            onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
           />
         ) : (

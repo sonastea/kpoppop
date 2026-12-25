@@ -40,6 +40,7 @@ vi.stubGlobal('ResizeObserver', ObserverStub);
 
 // There are none to wait for
 Element.prototype.getAnimations = () => [];
+Element.prototype.animate = () => ({ cancel() {}, addEventListener() {} }) as unknown as Animation;
 
 // Reduced motion also turns off auto-animate, which needs the Web Animations API
 window.matchMedia = (query: string) =>

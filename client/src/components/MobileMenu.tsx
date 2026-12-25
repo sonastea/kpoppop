@@ -39,7 +39,7 @@ const MobileMenu = ({ open, onClose, items, logout }: MobileMenuProps) => {
           className="fixed inset-y-0 right-0 flex w-3/4 max-w-xs flex-col gap-4 overflow-auto
             rounded-l-2xl bg-card p-5 pr-[max(1.25rem,env(safe-area-inset-right))]
             pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-[translate,opacity]
-            duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] data-leave:duration-200
+            duration-300 ease-drawer data-leave:duration-200
             motion-safe:data-closed:translate-x-full motion-reduce:data-closed:opacity-0"
         >
           <button

@@ -79,6 +79,22 @@
   --font-display: 'Bagel Fat One', 'Figtree Variable', system-ui, sans-serif;
 }
 
+/* Stronger than the ones of Tailwind, which `ease-out` and `ease-in-out` would be otherwise */
+@theme static {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* For what shows up on a page that is already there. Use `backwards` for a delay. */
+  --animate-fade: fade 200ms var(--ease-out) backwards;
+  --animate-appear: appear 200ms var(--ease-out) backwards;
+  --animate-pop: pop 200ms var(--ease-out) backwards;
+  /* Into something, and back out of it */
+  --animate-forward: forward 250ms var(--ease-drawer) backwards;
+  --animate-back: back 250ms var(--ease-drawer) backwards;
+  --animate-wave: wave 2.8s ease-in-out 300ms;
+}
+
 @layer base {
   *,
   ::after,
@@ -125,6 +141,11 @@
     word-spacing: 0.12em;
   }
 
+  /* These are always there, and only have text once something went wrong */
+  [role='alert']:not(:empty, .Toastify *) {
+    animation: var(--animate-appear);
+  }
+
   :focus-visible {
     outline-color: var(--accent);
   }
@@ -149,7 +170,7 @@
 
 ::view-transition-group(meme) {
   animation-duration: 300ms;
-  animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+  animation-timing-function: var(--ease-in-out);
 }
 
 /* The thumbnail and the post can have a different shape, so both fill the one in between */
@@ -206,6 +227,17 @@
   @apply rounded-xl border border-line bg-card font-sans font-semibold text-ink;
 }
 
+/* They take half a second otherwise. Two classes, to go before its own styles. */
+.Toastify__toast[class*='slide-enter'] {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-drawer);
+}
+
+.Toastify__toast[class*='slide-exit'] {
+  animation-duration: 200ms;
+  animation-timing-function: var(--ease-out);
+}
+
 /* Below the nav on phones, instead of on top of it */
 @media (width <= 480px) {
   .Toastify__toast-container--top-right {
@@ -215,7 +247,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* They're removed when it ends, so there has to be one */
-  .Toastify--animate {
+  .Toastify__toast.Toastify--animate {
     animation-duration: 1ms;
   }
 
@@ -242,8 +274,8 @@
 /* A photocard that catches the light. Follows the hover of its link. */
 .photocard {
   transition:
-    rotate 200ms ease-out,
-    scale 200ms ease-out;
+    rotate 200ms var(--ease-out),
+    scale 200ms var(--ease-out);
 }
 
 .photocard::after {
@@ -280,12 +312,99 @@
   }
 
   .just-liked {
-    animation: like 300ms ease-out;
+    animation: like 300ms var(--ease-out);
   }
 }
 
 @keyframes like {
   40% {
     scale: 1.35;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    /* Set `--from` to come from somewhere else */
+    translate: 0 var(--from, 0.375rem);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+@keyframes forward {
+  from {
+    opacity: 0;
+    translate: 1.5rem 0;
+  }
+}
+
+@keyframes back {
+  from {
+    opacity: 0;
+    translate: -1.5rem 0;
+  }
+}
+
+/* Swings less each time until it rests, for a lightstick with `rotate-6` */
+@keyframes wave {
+  18% {
+    rotate: -10deg;
+  }
+
+  40% {
+    rotate: 16deg;
+  }
+
+  60% {
+    rotate: 0deg;
+  }
+
+  80% {
+    rotate: 9deg;
+  }
+}
+
+/* The same without moving. These replace the ones above, so they have to be below them. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes forward {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes back {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes wave {
+    50% {
+      opacity: 1;
+    }
   }
 }

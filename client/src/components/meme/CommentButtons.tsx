@@ -21,8 +21,8 @@ const CommentButton = ({ ref, icon, highlighted, onClick, children }: CommentBut
     ref={ref}
     type="button"
     className={`${highlighted ? 'text-error' : 'text-muted'} flex min-h-8 items-center gap-1.5
-      rounded-full px-2 text-sm font-medium whitespace-nowrap hover:bg-raised hover:text-error
-      active:bg-line`}
+      rounded-full px-2 text-sm font-medium whitespace-nowrap transition-colors duration-150
+      hover:bg-raised hover:text-error active:bg-line`}
     onClick={onClick}
   >
     <FontAwesomeIcon icon={icon} />

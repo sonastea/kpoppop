@@ -9,8 +9,10 @@ import { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import UnreadBadge from './UnreadBadge';
 
+const iconClassName =
+  'text-xl transition-[scale] duration-150 ease-out motion-safe:group-active:scale-90';
 const itemClassName =
-  'flex min-w-0 flex-col items-center justify-center gap-1 text-xs font-semibold ' +
+  'group flex min-w-0 flex-col items-center justify-center gap-1 text-xs font-semibold ' +
   '-outline-offset-2 transition-[background-color,color] duration-150 active:bg-raised';
 
 type BottomNavProps = { username?: string; unread: number; onUpload: () => void };
@@ -29,7 +31,7 @@ const BottomNav = ({ username, unread, onUpload }: BottomNavProps) => {
         // Gets the latest posts, like the logo
         reloadDocument={to === '/'}
       >
-        <FontAwesomeIcon className="text-xl" icon={icon} />
+        <FontAwesomeIcon className={iconClassName} icon={icon} />
         {name}
         {badge}
       </Link>
@@ -44,7 +46,7 @@ const BottomNav = ({ username, unread, onUpload }: BottomNavProps) => {
     >
       {link('Home', '/', faHouse)}
       <button type="button" className={`${itemClassName} text-muted`} onClick={onUpload}>
-        <FontAwesomeIcon className="text-xl" icon={faArrowUpFromBracket} />
+        <FontAwesomeIcon className={iconClassName} icon={faArrowUpFromBracket} />
         Upload
       </button>
       {link(

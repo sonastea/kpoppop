@@ -67,7 +67,7 @@ export const Button = ({ className, ...props }: ComponentProps<'button'>) => (
 );
 
 export const Redirecting = ({ done, to = '' }: { done: string; to?: string }) => (
-  <div role="status" className="text-center">
+  <div role="status" className="animate-appear text-center">
     {done}
     <br />
     <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />

@@ -92,8 +92,10 @@ const VerifyEmail = () => {
         />
         <Button type="submit" disabled={!!isResend}>
           Resend verification link
-          {isFailResend === true && <FontAwesomeIcon className="ml-2" icon={faX} />}
-          {isFailResend === false && <FontAwesomeIcon className="ml-2" icon={faCheck} />}
+          {isFailResend === true && <FontAwesomeIcon className="ml-2 animate-pop" icon={faX} />}
+          {isFailResend === false && (
+            <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
+          )}
         </Button>
       </form>
     </FormPage>

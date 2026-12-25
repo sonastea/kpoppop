@@ -74,10 +74,10 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
       {/* Always here, because screen readers only read what changes in it */}
       <div role="status">
         {status === 'sent' && (
-          <>
+          <div className="animate-appear">
             <p className="font-bold">{message}</p>
             <p className="mt-1 text-muted">Thanks for helping to keep kpoppop fun and safe.</p>
-          </>
+          </div>
         )}
       </div>
 

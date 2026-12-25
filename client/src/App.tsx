@@ -11,7 +11,7 @@ import useTitle from 'hooks/useTitle';
 import { ComponentType, lazy, ReactElement, Suspense } from 'react';
 import { Outlet, Params, createBrowserRouter, useMatches } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { ToastContainer } from 'react-toastify/unstyled';
+import { Slide, ToastContainer } from 'react-toastify/unstyled';
 import NavBar from './components/NavBar';
 import 'react-toastify/ReactToastify.css';
 
@@ -38,6 +38,7 @@ const Layout = () => {
         hideProgressBar
         position="top-right"
         limit={3}
+        transition={Slide}
       />
       <NavBar />
       <Suspense>{isAskingToLogIn && <LoginModal />}</Suspense>

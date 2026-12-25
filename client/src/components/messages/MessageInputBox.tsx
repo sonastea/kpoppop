@@ -50,7 +50,7 @@ const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) 
         type="button"
         aria-label="Send"
         className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary
-          text-on-primary transition-[background-color,scale] duration-150 ease-out
+          text-on-primary transition-[background-color,color,scale] duration-150 ease-out
           hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted
           disabled:active:scale-100 motion-safe:active:scale-95"
         disabled={isBlank}

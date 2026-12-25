@@ -1,10 +1,12 @@
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import Avatar from 'components/Avatar';
 import { inputClassName, primaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
-import { ChangeEvent, FormEvent, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useCallback, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { request } from 'utils/api';
+import { listMotion } from 'utils/motion';
 import Comment from './Comment';
 
 export const MAX_COMMENT_CHAR_LENGTH = 640;
@@ -57,6 +59,11 @@ const InteractiveComments = ({
   const [comment, setComment] = useState('');
   const { user, session } = useAuth();
   const sectionRef = useRef<HTMLElement>(null);
+  const [animate] = useAutoAnimate<HTMLElement>(listMotion);
+  const animatedRef = useCallback((section: HTMLElement | null) => {
+    sectionRef.current = section;
+    animate(section);
+  }, []);
 
   const submitComment = async (e: FormEvent) => {
     e.preventDefault();
@@ -88,6 +95,8 @@ const InteractiveComments = ({
   };
 
   const removeComment = (id: number) => {
+    // It's still there while it fades out, and its dialog would give the focus back to its button
+    sectionRef.current?.querySelector(`[data-comment="${id}"]`)?.setAttribute('inert', '');
     setComments((prev) => prev.filter((comment) => comment.id !== id));
     onCountChange?.(-1);
     // It has the focus, or its dialog that is closing. When that was closed before the API
@@ -105,7 +114,7 @@ const InteractiveComments = ({
 
   return (
     <section
-      ref={sectionRef}
+      ref={animatedRef}
       id="comments"
       tabIndex={-1}
       aria-label="Comments"
@@ -170,6 +179,7 @@ const InteractiveComments = ({
         <Comment
           props={comment}
           memeOwnerId={ownerId}
+          isNew={!c.includes(comment)}
           onDelete={() => removeComment(comment.id)}
           key={comment.id}
         />

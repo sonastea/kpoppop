@@ -38,7 +38,7 @@ const MemeMenu = ({ authorId, memeId, title, standalone, onRemoved }: MemeMenuPr
         <button
           type="button"
           className="flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted
-            hover:bg-raised hover:text-ink active:bg-line"
+            transition-colors duration-150 hover:bg-raised hover:text-ink active:bg-line"
           onClick={() => setAction('hide')}
         >
           <FontAwesomeIcon icon={faEyeSlash} />

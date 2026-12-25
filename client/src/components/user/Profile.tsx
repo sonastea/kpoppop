@@ -192,7 +192,7 @@ const Profile = () => {
         )}
         {data?._count?.memes === 0 ? (
           <div className="px-4 pt-4 pb-12 text-center">
-            <Lightstick className="mx-auto mb-5 h-36 rotate-6" />
+            <Lightstick className="mx-auto mb-5 h-36 origin-bottom rotate-6 animate-wave" />
             <p className="text-muted">
               {isOwn ? 'You haven’t' : `${data.username} hasn’t`} posted yet.
             </p>
