@@ -1,0 +1,6 @@
+# Generated
+pnpm-lock.yaml
+client/src/proto
+
+# Not ours to change
+OpenFont-LICENSE.md
