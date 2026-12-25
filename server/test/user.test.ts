@@ -265,6 +265,7 @@ describe('Messages', () => {
       Array.from({ length: 30 }, (_, i) => `${i + 10}`)
     );
     expect(messages[29]).toEqual({
+      id: expect.any(Number),
       convid,
       to: korra.id,
       from: asami.id,
@@ -293,6 +294,127 @@ describe('Messages', () => {
     await app.prisma.message.create({ data: { ...note, content: 'note' } });
 
     expect(await recent(korra)).toMatchObject([{ id: korra.id, convid, unread: 0 }]);
+  });
+
+  describe('Older ones', () => {
+    const older = (convid: string, before: unknown, as?: { id?: number; discordId?: string }) =>
+      app.send('get', `/user/messages/${convid}?before=${before}`, { as });
+
+    /** A conversation with this many messages, a few of them at a time in the same second. */
+    const setUpHistory = async (length: number, sameTime = 1) => {
+      const { korra, asami, bolin, talk } = await setUp();
+      const { convid } = await talk(korra.id, asami.id);
+      await app.prisma.message.createMany({
+        data: Array.from({ length }, (_, i) => ({
+          convId: convid,
+          userId: asami.id,
+          recipientId: korra.id,
+          content: `${i}`,
+          createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, Math.floor(i / sameTime))),
+        })),
+      });
+      const messages = await app.prisma.message.findMany({
+        where: { convId: convid },
+        orderBy: { id: 'asc' },
+      });
+      return { korra, asami, bolin, talk, convid, ids: messages.map(({ id }) => Number(id)) };
+    };
+
+    test.each([
+      ['at different times', 1],
+      ['at the same time', 130],
+      ['of which some are at the same time', 40],
+    ])('Page through all messages %s', async (_, sameTime) => {
+      const { korra, convid, ids } = await setUpHistory(130, sameTime);
+      const { messages } = (await recent(korra))[0];
+      expect(messages.map(({ id }) => id)).toEqual(ids.slice(-30));
+
+      const seen = messages.map(({ id }) => id);
+      const sizes = [];
+      do {
+        const { status, body } = await older(convid, seen[0], korra);
+        expect(status).toBe(200);
+        sizes.push(body.length);
+        seen.unshift(...body.map(({ id }) => id));
+      } while (sizes[sizes.length - 1] === 50);
+
+      expect(sizes).toEqual([50, 50, 0]);
+      expect(seen).toEqual(ids);
+    });
+
+    test('Has fewer on the last page, which look like the latest ones', async () => {
+      const { korra, asami, convid, ids } = await setUpHistory(60);
+      const { body } = await older(convid, ids[8], korra);
+
+      expect(body.map(({ content }) => content)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7']);
+      expect(body[7]).toEqual({
+        id: ids[7],
+        convid,
+        to: korra.id,
+        from: asami.id,
+        content: '7',
+        createdAt: '2026-01-01T00:00:07.000Z',
+        fromSelf: false,
+        read: false,
+      });
+      expect(Object.keys(body[7])).toEqual(Object.keys((await recent(korra))[0].messages[0]));
+    });
+
+    test('Order by time first, also when the ids are in another order', async () => {
+      const { korra, asami, convid, ids } = await setUpHistory(3);
+      const { id } = await app.prisma.message.create({
+        data: {
+          convId: convid,
+          userId: asami.id,
+          recipientId: korra.id,
+          content: 'late',
+          createdAt: new Date(Date.UTC(2025, 0, 1)),
+        },
+      });
+      const { body } = await older(convid, ids[1], korra);
+      expect(body.map(({ id }) => id)).toEqual([Number(id), ids[0]]);
+    });
+
+    test('Also work for a session of Discord', async () => {
+      const { convid, ids } = await setUpHistory(3);
+
+      const { status, body } = await older(convid, ids[2], { discordId: 'd1' });
+      expect(status).toBe(200);
+      expect(body.map(({ id }) => id)).toEqual(ids.slice(0, 2));
+      expect((await older(convid, ids[2], { discordId: 'nobody' })).status).toBe(404);
+    });
+
+    test("Can't be seen by others, who can't find out that it exists either", async () => {
+      const { bolin, convid, ids } = await setUpHistory(3);
+      const outsider = await older(convid, ids[2], bolin);
+      const missing = await older('00000000-0000-4000-8000-000000000000', ids[2], bolin);
+
+      expect(outsider.status).toBe(404);
+      expect(missing.status).toBe(404);
+      expect(outsider.body).toEqual(missing.body);
+    });
+
+    test('Say so when the message is not in that conversation', async () => {
+      const { korra, bolin, talk, convid, ids } = await setUpHistory(3);
+      const { convid: other } = await talk(korra.id, bolin.id);
+      expect((await older(other, ids[2], korra)).status).toBe(404);
+      expect((await older(convid, 999999, korra)).status).toBe(404);
+    });
+
+    test('Need a valid conversation and message', async () => {
+      const { korra, convid, ids } = await setUpHistory(3);
+      for (const before of ['', '0', '-1', '1.5', 'abc', '9'.repeat(30), `1&before=2`])
+        expect((await older(convid, before, korra)).status, before).toBe(400);
+      expect((await app.send('get', `/user/messages/${convid}`, { as: korra })).status).toBe(400);
+      expect((await older('not-a-uuid', ids[2], korra)).status).toBe(400);
+    });
+
+    test("Can't be seen when logged out or banned", async () => {
+      const { korra, convid, ids } = await setUpHistory(3);
+      expect((await older(convid, ids[2])).status).toBe(403);
+      await app.prisma.user.update({ where: { id: korra.id }, data: { status: 'BANNED' } });
+      expect((await older(convid, ids[2], korra)).status).toBe(403);
+    });
   });
 
   test("Can't be seen when logged out or banned", async () => {

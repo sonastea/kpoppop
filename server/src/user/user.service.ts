@@ -42,7 +42,11 @@ const UserCardData = {
 /** Enough to fill the screen. */
 const RECENT_MESSAGES = 30;
 
-type RecentMessage = {
+/** How many older messages to send at a time. Fewer tell the client that there are no more. */
+const OLDER_MESSAGES = 50;
+
+type ChatMessage = {
+  id: number;
   convid: string;
   to: number;
   from: number;
@@ -51,6 +55,15 @@ type RecentMessage = {
   fromSelf: boolean;
   read: boolean;
 };
+
+const messageColumns = Prisma.sql`m.id, m."convId"::text AS convid, m."recipientId" AS "to",
+  m."userId" AS "from", m.content, m."createdAt", m."fromSelf", m.read`;
+
+/** The database has a bigint, which can't be sent as JSON. */
+const withNumericId = (message: ChatMessage): ChatMessage => ({
+  ...message,
+  id: Number(message.id),
+});
 
 const visibleMemes: Prisma.MemeWhereInput = { active: true, flagged: false };
 
@@ -211,15 +224,14 @@ export class UserService {
     const ids = conversations.map(({ convid }) => convid);
     const [messages, unread] = await Promise.all([
       // `take` would load every message first, and then leave most of them out
-      this.prisma.$queryRaw<RecentMessage[]>`
-        SELECT m."convId"::text AS convid, m."recipientId" AS "to", m."userId" AS "from",
-          m.content, m."createdAt", m."fromSelf", m.read
+      this.prisma.$queryRaw<ChatMessage[]>`
+        SELECT ${messageColumns}
         FROM unnest(${ids}::uuid[]) AS c(convid)
         CROSS JOIN LATERAL (
           SELECT * FROM "Message" WHERE "convId" = c.convid
-          ORDER BY "createdAt" DESC LIMIT ${RECENT_MESSAGES}
+          ORDER BY "createdAt" DESC, id DESC LIMIT ${RECENT_MESSAGES}
         ) m
-        ORDER BY m."createdAt"`,
+        ORDER BY m."createdAt", m.id`,
       this.prisma.message.groupBy({
         by: ['convId'],
         where: { recipientId: user.id, read: false, fromSelf: false, convId: { in: ids } },
@@ -227,8 +239,8 @@ export class UserService {
       }),
     ]);
 
-    const messagesOf = new Map<string, RecentMessage[]>(ids.map((id) => [id, []]));
-    for (const message of messages) messagesOf.get(message.convid).push(message);
+    const messagesOf = new Map<string, ChatMessage[]>(ids.map((id) => [id, []]));
+    for (const message of messages) messagesOf.get(message.convid).push(withNumericId(message));
     const unreadOf = new Map(unread.map(({ convId, _count }) => [convId, _count]));
 
     return conversations
@@ -240,6 +252,36 @@ export class UserService {
         unread: unreadOf.get(convid) ?? 0,
       }))
       .filter(({ messages }) => messages.length > 0);
+  }
+
+  /**
+   * The messages before another one, oldest first. There is nothing to return when that one doesn't
+   * exist, or when it isn't in this conversation or the user isn't.
+   */
+  async getMessagesBefore(
+    sessionUser: UserIdentifier,
+    convid: string,
+    before: number
+  ): Promise<ChatMessage[] | undefined> {
+    const found = await this.prisma.message.findFirst({
+      where: {
+        id: before,
+        convId: convid,
+        convid: { users: { some: whereSessionUser(sessionUser) } },
+      },
+      select: { id: true },
+    });
+    if (!found) return;
+
+    // Many can have the same time, so that isn't enough to continue from
+    const messages = await this.prisma.$queryRaw<ChatMessage[]>`
+      SELECT ${messageColumns} FROM "Message" m
+      WHERE m."convId" = ${convid}::uuid AND (m."createdAt", m.id) < (
+        SELECT "createdAt", id FROM "Message"
+        WHERE id = ${found.id} AND "convId" = ${convid}::uuid
+      )
+      ORDER BY m."createdAt" DESC, m.id DESC LIMIT ${OLDER_MESSAGES}`;
+    return messages.reverse().map(withNumericId);
   }
 
   async getUserProfile(where: UserIdentifier): Promise<any> {

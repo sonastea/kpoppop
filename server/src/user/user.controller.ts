@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,8 +9,11 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  ParseIntPipe,
+  ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Req,
   Res,
   Session,
@@ -19,7 +23,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
-import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
+import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Prisma, Role, User } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
@@ -191,6 +195,25 @@ export class UserController {
   @Get('messages/recent')
   async getRecentMessages(@Session() session: Record<string, any>): Promise<any> {
     return this.userService.getRecentConversations(session.passport.user);
+  }
+
+  /** For scrolling up in a conversation, the chat server only sends the latest messages. */
+  @UseGuards(SessionGuard)
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
+  @Get('messages/:convid')
+  async getOlderMessages(
+    @Session() session: Record<string, any>,
+    @Param('convid', ParseUUIDPipe) convid: string,
+    @Query('before', ParseIntPipe) before: number
+  ): Promise<any> {
+    if (before < 1 || !Number.isSafeInteger(before))
+      throw new BadRequestException('Validation failed (positive integer is expected)');
+
+    const user = session.passport.user;
+    const messages = await this.userService.getMessagesBefore(user, convid, before);
+    // Also when it's a conversation of others, so that nobody can find out which ones exist
+    if (!messages) throw new NotFoundException('Message not found.');
+    return messages;
   }
 
   @Get('exists-:name')
