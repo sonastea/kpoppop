@@ -11,7 +11,12 @@ beforeEach(() => app.reset());
 afterAll(() => app.close());
 
 describe('Registering', () => {
-  const account = { username: 'korra', email: 'korra@example.com', password: 'password' };
+  const account = {
+    username: 'korra',
+    email: 'korra@example.com',
+    password: 'password',
+    recaptcha: 'solved',
+  };
 
   test('Creates a user without sending back their password', async () => {
     const { status, body } = await app.send('post', '/user/register', { body: account });
@@ -21,6 +26,14 @@ describe('Registering', () => {
     expect(body).not.toHaveProperty('password');
     const { password } = await app.prisma.user.findUnique({ where: { username: 'korra' } });
     expect(bcrypt.compareSync('password', password)).toBe(true);
+  });
+
+  test('Needs a solved captcha', async () => {
+    for (const recaptcha of [undefined, 'wrong']) {
+      const body = { ...account, recaptcha };
+      expect((await app.send('post', '/user/register', { body })).status).toBe(422);
+    }
+    expect(await app.prisma.user.count()).toBe(0);
   });
 
   test('Says when the username is taken', async () => {

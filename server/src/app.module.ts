@@ -1,4 +1,3 @@
-import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
@@ -8,6 +7,7 @@ import * as Joi from 'joi';
 import { memoryStorage } from 'multer';
 import { AuthController } from './auth/auth.controller';
 import { AuthModule } from './auth/auth.module';
+import { CaptchaService } from './auth/captcha.service';
 import { DiscordController } from './auth/discord.controller';
 import { DiscordAuthModule } from './auth/discord.module';
 import { LocalSerializer } from './auth/serializers/local.serializer';
@@ -28,7 +28,6 @@ import { AppController } from './app.controller';
     AuthModule,
     BotModule,
     DiscordAuthModule,
-    HttpModule,
     LoggerModule,
     // MailModule,
     ConfigModule.forRoot({
@@ -54,6 +53,7 @@ import { AppController } from './app.controller';
         THROTTLE_TTL: Joi.number().required(),
         THROTTLE_LIMIT: Joi.number().required(),
         PORT: Joi.number().required(),
+        RECAPTCHA_SECRET: Joi.string().required(),
       }),
     }),
     MulterModule.registerAsync({
@@ -83,6 +83,13 @@ import { AppController } from './app.controller';
     MemeController,
     UserController,
   ],
-  providers: [PrismaService, MemeService, UserService, LocalStrategy, LocalSerializer],
+  providers: [
+    CaptchaService,
+    PrismaService,
+    MemeService,
+    UserService,
+    LocalStrategy,
+    LocalSerializer,
+  ],
 })
 export class AppModule {}

@@ -9,9 +9,9 @@ import { NextFunction, Request, Response } from 'express';
 import { PrismaPGlite } from 'pglite-prisma-adapter';
 import { AuthController } from 'src/auth/auth.controller';
 import { AuthService } from 'src/auth/auth.service';
+import { CaptchaService } from 'src/auth/captcha.service';
 import { DiscordController } from 'src/auth/discord.controller';
 import { DiscordAuthService } from 'src/auth/discord.service';
-import { RecaptchaGuard } from 'src/auth/guards/recaptcha.guard';
 import { LocalSerializer } from 'src/auth/serializers/local.serializer';
 import { LocalStrategy } from 'src/auth/strategies/local.strategy';
 import { PrismaService } from 'src/database/prisma.service';
@@ -50,11 +50,12 @@ export const createApp = async () => {
       MemeService,
       UserService,
       { provide: PrismaService, useValue: prisma },
+      {
+        provide: CaptchaService,
+        useValue: { verify: async (token: unknown) => token === 'solved' },
+      },
     ],
-  })
-    .overrideGuard(RecaptchaGuard)
-    .useValue({ canActivate: () => true })
-    .compile();
+  }).compile();
 
   const app: INestApplication = module.createNestApplication({ logger: false });
   // Stands in for express-session: the `session` header says who is logged in

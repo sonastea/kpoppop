@@ -1,29 +1,18 @@
 import {
   CanActivate,
   ExecutionContext,
-  UnprocessableEntityException,
   Injectable,
+  UnprocessableEntityException,
 } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { lastValueFrom, map } from 'rxjs';
+import { CaptchaService } from '../captcha.service';
 
 @Injectable()
 export class RecaptchaGuard implements CanActivate {
-  constructor(private readonly httpService: HttpService) {}
+  constructor(private readonly captcha: CaptchaService) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const { body } = ctx.switchToHttp().getRequest();
-    const url = `https://www.google.com/recaptcha/api/siteverify?response=${body.recaptcha}\
-      &secret=${process.env.RECAPTCHA_SECRET}`;
-
-    const data = await lastValueFrom(
-      this.httpService.post(url).pipe(map((response) => response.data))
-    );
-
-    if (!data.success) {
-      throw new UnprocessableEntityException();
-    }
-
+    if (!(await this.captcha.verify(body?.recaptcha))) throw new UnprocessableEntityException();
     return true;
   }
 }
