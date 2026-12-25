@@ -105,6 +105,17 @@ describe('Social links', () => {
     expect(await app.prisma.socialMedia.count()).toBe(0);
   });
 
+  test.each(['javascript:alert(1)//https://x.com', 'x.com', undefined])(
+    "Can't be %s",
+    async (url) => {
+      const korra = await app.createUser('korra');
+      const body = { title: 'X', url };
+
+      expect((await app.send('put', '/user/add_social', { as: korra, body })).status).toBe(400);
+      expect(await app.prisma.socialMedia.count()).toBe(0);
+    }
+  );
+
   test("Can't be deleted by someone else", async () => {
     const korra = await app.createUser('korra');
     const other = await app.createUser('other');

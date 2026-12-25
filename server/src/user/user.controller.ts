@@ -251,6 +251,9 @@ export class UserController {
     @UploadedFile() _file: Express.Multer.File
   ): Promise<any> {
     const { id, discordId } = req.session.passport.user;
+    // Others click on it, so it can't be something like `javascript:`
+    if (!/^https?:$/.test(URL.parse(req.body.url)?.protocol))
+      throw new BadRequestException('Links have to start with http:// or https://');
     const data: SocialMediaLinkData = { title: req.body.title, url: req.body.url };
     if (id) {
       return await this.userService.addSocialMediaLink({
