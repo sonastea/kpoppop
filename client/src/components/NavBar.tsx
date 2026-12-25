@@ -72,6 +72,8 @@ const NavBar = () => {
     <Link
       key={to}
       to={to}
+      // Gets the latest posts, like the logo
+      reloadDocument={to === '/' && pathname === to}
       aria-current={pathname === to ? 'page' : undefined}
       className={`${linkClassName} ${pathname === to ? currentClassName : 'hover:bg-raised'}`}
     >

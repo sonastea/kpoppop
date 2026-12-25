@@ -4,7 +4,7 @@ import { hasSavedConversations } from './savedConversations';
 import type { UserCardProps } from './UserCard';
 
 export const findUserIfExists = (username: string) =>
-  request('GET', `/user/exists-${username}`, undefined, anonymous);
+  request('GET', `/user/exists-${encodeURIComponent(username)}`, undefined, anonymous);
 
 export const fetchUnreadCount = () => request('GET', '/user/messages/unread');
 

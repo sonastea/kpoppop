@@ -20,6 +20,8 @@ type MemeFormData = { title: string };
 const MAX_TITLE_CHAR_LENGTH = 320;
 const COMPRESSIBLE = ['image/png', 'image/jpg', 'image/jpeg'];
 const SUPPORTED = ['image/gif', ...COMPRESSIBLE];
+// The API refuses anything larger, and only the others get compressed
+const MAX_GIF_SIZE = 2_000_000;
 
 const moderate = ({ className, probability }: PredictionType) => ({
   postable: className !== 'Porn' || probability <= 0.5,
@@ -44,7 +46,7 @@ const useObjectUrl = (file?: File) => {
 };
 
 const UploadMeme = () => {
-  const [status, setStatus] = useState<'editing' | 'uploading' | 'uploaded'>('editing');
+  const [status, setStatus] = useState<'editing' | 'uploading' | 'uploaded' | 'held'>('editing');
   const [file, setFile] = useState<File>();
   const [verdict, setVerdict] = useState({ postable: false, flagged: false });
   const [detecting, setDetecting] = useState(false);
@@ -58,6 +60,7 @@ const UploadMeme = () => {
     formState: { errors },
     register,
     handleSubmit,
+    reset,
   } = useForm<MemeFormData>();
   const preview = useObjectUrl(file);
 
@@ -70,7 +73,7 @@ const UploadMeme = () => {
   };
 
   const pick = async (files: File[]) => {
-    if (files.length === 0) return;
+    if (files.length === 0 || status === 'held') return;
     setProblem('');
     if (files.length > 1) {
       setProblem('Cannot post more than 1 photo.');
@@ -79,6 +82,11 @@ const UploadMeme = () => {
     const [picked] = files;
     if (!SUPPORTED.includes(picked.type)) {
       setProblem(`We do not support ${picked.type || 'these'} files`);
+      return;
+    }
+
+    if (picked.type === 'image/gif' && picked.size > MAX_GIF_SIZE) {
+      setProblem(`That GIF is ${(picked.size / 1e6).toFixed(1)} MB. It can be at most 2 MB.`);
       return;
     }
 
@@ -95,6 +103,16 @@ const UploadMeme = () => {
     } finally {
       if (current === latestChange.current) setDetecting(false);
     }
+  };
+
+  const close = () => setShowUploadMeme(false);
+
+  /** It stays mounted, so the next post would start with this one. */
+  const startOver = () => {
+    if (status !== 'held') return;
+    change();
+    reset();
+    setStatus('editing');
   };
 
   const drop = (e: DragEvent) => {
@@ -134,6 +152,11 @@ const UploadMeme = () => {
 
       const response = await submitMeme(formData);
       if (response.status === 201) {
+        const meme = await response.json().catch(() => undefined);
+        if (meme?.flagged) {
+          setStatus('held');
+          return;
+        }
         setStatus('uploaded');
         setTimeout(() => window.location.reload(), 1500);
         return;
@@ -155,7 +178,8 @@ const UploadMeme = () => {
     <Modal
       sheet
       open={showUploadMeme}
-      onClose={() => setShowUploadMeme(false)}
+      onClose={close}
+      afterClose={startOver}
       title="Upload a meme"
       className="max-w-xl"
       onPaste={(e) => pick([...e.clipboardData.files])}
@@ -166,122 +190,144 @@ const UploadMeme = () => {
       onDragLeave={() => setDragging(false)}
       onDrop={drop}
     >
-      <form onSubmit={handleSubmit(memeHandler)} className="space-y-5">
-        {/* Always here, so that it can be used by keyboards and screen readers */}
-        <input
-          ref={fileInputRef}
-          id="file-input"
-          type="file"
-          accept={SUPPORTED.join()}
-          // The label is only there without a photo
-          aria-label={preview && 'Choose a photo'}
-          className="peer sr-only"
-          tabIndex={preview ? -1 : 0}
-          onClick={preloadModel}
-          onInput={(e) => {
-            const files = [...(e.currentTarget.files ?? [])];
-            // Allows picking the same one again after removing it
-            e.currentTarget.value = '';
-            pick(files);
-          }}
-        />
-
-        {preview && (
-          <div className="relative animate-appear overflow-hidden rounded-xl bg-raised">
-            <img className="mx-auto max-h-[45vh]" src={preview} alt="Preview" />
-            {detecting && (
-              <p
-                role="status"
-                className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 text-sm
-                  font-semibold text-white"
-              >
-                <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />
-                Checking your photo…
-              </p>
-            )}
-            <button
-              type="button"
-              aria-label="Remove photo"
-              className="absolute top-3 right-3 grid size-10 place-items-center rounded-full
-                bg-black/75 text-white transition-colors duration-150 hover:bg-black"
-              onClick={() => {
-                change();
-                // Instead of this button, which goes away
-                fileInputRef.current?.focus();
-              }}
-            >
-              <FontAwesomeIcon icon={faXmark} />
-            </button>
+      {/* Always here, because screen readers only read what changes in it */}
+      <div role="status">
+        {status === 'held' && (
+          <div className="animate-appear">
+            <p className="font-bold">Thanks! Your meme is waiting for approval.</p>
+            <p className="mt-1 text-muted">
+              A moderator looks at every GIF and some photos before they show up.
+            </p>
           </div>
         )}
+      </div>
 
-        {!preview && (
-          <label
-            htmlFor="file-input"
-            className={`grid min-h-56 cursor-pointer place-content-center justify-items-center gap-1
-            rounded-xl border-2 border-dashed p-6 text-center transition-colors duration-150
-            peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
-            peer-focus-visible:outline-accent hover:border-primary hover:bg-tint
-            ${dragging ? 'border-primary bg-tint' : 'border-edge'}`}
-          >
-            <FontAwesomeIcon
-              className={`mb-2 text-4xl text-accent transition-[translate] duration-200 ease-out
-              ${dragging ? 'motion-safe:-translate-y-2' : ''}`}
-              icon={faImage}
-            />
-            <span className="font-semibold">
-              <span className="pointer-coarse:hidden">Drop a photo here, or click to choose</span>
-              <span className="pointer-fine:hidden">Choose a photo</span>
-            </span>
-            <span className="text-sm text-muted">PNG, JPG or GIF</span>
-          </label>
-        )}
-
-        <div>
-          <label className="mb-1 block font-semibold" htmlFor="title-input">
-            Title
-          </label>
+      {status === 'held' ? (
+        <div className="mt-5 flex justify-end">
+          <button autoFocus className={primaryClassName} type="button" onClick={close}>
+            Done
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit(memeHandler)} className="space-y-5">
+          {/* Always here, so that it can be used by keyboards and screen readers */}
           <input
-            id="title-input"
-            required
-            className={inputClassName}
-            type="text"
-            aria-invalid={!!errors.title}
-            aria-describedby="title-error"
-            {...register('title', {
-              required: true,
-              minLength: 3,
-              maxLength: MAX_TITLE_CHAR_LENGTH,
-              validate: profanityFilter,
-            })}
+            ref={fileInputRef}
+            id="file-input"
+            type="file"
+            accept={SUPPORTED.join()}
+            // The label is only there without a photo
+            aria-label={preview && 'Choose a photo'}
+            className="peer sr-only"
+            tabIndex={preview ? -1 : 0}
+            onClick={preloadModel}
+            onInput={(e) => {
+              const files = [...(e.currentTarget.files ?? [])];
+              // Allows picking the same one again after removing it
+              e.currentTarget.value = '';
+              pick(files);
+            }}
           />
-          <p id="title-error" role="alert" className="text-sm text-error not-empty:mt-1">
-            {errors.title?.type === 'minLength' && 'Use at least 3 characters.'}
-            {errors.title?.type === 'maxLength' &&
-              `Use at most ${MAX_TITLE_CHAR_LENGTH} characters.`}
-            {errors.title?.type === 'validate' && 'Leave out the swear word.'}
-          </p>
-        </div>
 
-        {/* Not hidden while it's empty, because screen readers would miss what appears in it */}
-        <div className="not-has-[[role=alert]:not(:empty)]:sr-only">
-          <p role="alert" className="font-semibold text-error">
-            {problem}
-          </p>
-          <p role="status" className="sr-only">
-            {status === 'uploaded' && 'Your meme is posted.'}
-          </p>
-        </div>
-        <button
-          type="submit"
-          className={`${primaryClassName} w-full`}
-          // Not `disabled`, which would drop the focus out of the dialog
-          aria-disabled={status !== 'editing'}
-        >
-          {{ editing: 'Post', uploading: 'Posting…', uploaded: 'Posted!' }[status]}
-          {status === 'uploaded' && <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />}
-        </button>
-      </form>
+          {preview && (
+            <div className="relative animate-appear overflow-hidden rounded-xl bg-raised">
+              <img className="mx-auto max-h-[45vh]" src={preview} alt="Preview" />
+              {detecting && (
+                <p
+                  role="status"
+                  className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 text-sm
+                    font-semibold text-white"
+                >
+                  <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />
+                  Checking your photo…
+                </p>
+              )}
+              <button
+                type="button"
+                aria-label="Remove photo"
+                className="absolute top-3 right-3 grid size-10 place-items-center rounded-full
+                  bg-black/75 text-white transition-colors duration-150 hover:bg-black"
+                onClick={() => {
+                  change();
+                  // Instead of this button, which goes away
+                  fileInputRef.current?.focus();
+                }}
+              >
+                <FontAwesomeIcon icon={faXmark} />
+              </button>
+            </div>
+          )}
+
+          {!preview && (
+            <label
+              htmlFor="file-input"
+              className={`grid min-h-56 cursor-pointer place-content-center justify-items-center
+                gap-1 rounded-xl border-2 border-dashed p-6 text-center transition-colors
+                duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
+                peer-focus-visible:outline-accent hover:border-primary hover:bg-tint
+                ${dragging ? 'border-primary bg-tint' : 'border-edge'}`}
+            >
+              <FontAwesomeIcon
+                className={`mb-2 text-4xl text-accent transition-[translate] duration-200 ease-out
+                  ${dragging ? 'motion-safe:-translate-y-2' : ''}`}
+                icon={faImage}
+              />
+              <span className="font-semibold">
+                <span className="pointer-coarse:hidden">Drop a photo here, or click to choose</span>
+                <span className="pointer-fine:hidden">Choose a photo</span>
+              </span>
+              <span className="text-sm text-muted">PNG, JPG, or a GIF up to 2 MB</span>
+            </label>
+          )}
+
+          <div>
+            <label className="mb-1 block font-semibold" htmlFor="title-input">
+              Title
+            </label>
+            <input
+              id="title-input"
+              required
+              className={inputClassName}
+              type="text"
+              aria-invalid={!!errors.title}
+              aria-describedby="title-error"
+              {...register('title', {
+                required: true,
+                minLength: 3,
+                maxLength: MAX_TITLE_CHAR_LENGTH,
+                validate: profanityFilter,
+              })}
+            />
+            <p id="title-error" role="alert" className="text-sm text-error not-empty:mt-1">
+              {errors.title?.type === 'minLength' && 'Use at least 3 characters.'}
+              {errors.title?.type === 'maxLength' &&
+                `Use at most ${MAX_TITLE_CHAR_LENGTH} characters.`}
+              {errors.title?.type === 'validate' && 'Leave out the swear word.'}
+            </p>
+          </div>
+
+          {/* Not hidden while it's empty, because screen readers would miss what appears in it */}
+          <div className="not-has-[[role=alert]:not(:empty)]:sr-only">
+            <p role="alert" className="font-semibold text-error">
+              {problem}
+            </p>
+            <p role="status" className="sr-only">
+              {status === 'uploaded' && 'Your meme is posted.'}
+            </p>
+          </div>
+          <button
+            type="submit"
+            className={`${primaryClassName} w-full`}
+            // Not `disabled`, which would drop the focus out of the dialog
+            aria-disabled={status !== 'editing'}
+          >
+            {{ editing: 'Post', uploading: 'Posting…', uploaded: 'Posted!' }[status]}
+            {status === 'uploaded' && (
+              <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
+            )}
+          </button>
+        </form>
+      )}
     </Modal>
   );
 };

@@ -1,8 +1,15 @@
-import { lazy, Suspense } from 'react';
+import { ComponentType, lazy, Suspense } from 'react';
+import type { SocialIconProps } from 'react-social-icons';
+
+const IconPlaceholder = () => <span className="size-6 rounded-full bg-line" />;
 
 // Has the icons of every network, which is more than the rest of the profile together
 const SocialIcon = lazy(() =>
-  import('react-social-icons').then(({ SocialIcon }) => ({ default: SocialIcon }))
+  import('react-social-icons').then(
+    ({ SocialIcon }) => ({ default: SocialIcon as ComponentType<SocialIconProps> }),
+    // The links work without them
+    () => ({ default: () => <IconPlaceholder /> })
+  )
 );
 
 type SocialMediasProps = {
@@ -39,7 +46,7 @@ const SocialMedias = ({ socialMedias: socials }: SocialMediasProps) => {
             className="flex h-9 items-center gap-2 rounded-full bg-raised pr-4 pl-1.5 text-sm
               font-semibold transition-colors duration-150 hover:bg-tint hover:text-accent"
           >
-            <Suspense fallback={<span className="size-6 rounded-full bg-line" />}>
+            <Suspense fallback={<IconPlaceholder />}>
               {/* It's a link by itself, but this is already in one */}
               <SocialIcon as="span" aria-hidden style={{ width: 24, height: 24 }} url={url} />
             </Suspense>

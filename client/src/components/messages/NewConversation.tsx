@@ -14,17 +14,18 @@ const NewConversation = ({
   const [username, setUsername] = useState<string>('');
 
   const findUser = () => {
-    if (username.length < 1) {
+    // Phones add a space after a suggestion
+    const name = username.trim().replace(/^@/, '');
+    if (name === '') {
       setError('Please enter a valid username.');
     } else {
-      findUserIfExists(username).then(
+      findUserIfExists(name).then(
         (user) => {
-          if (user.errors?.User) setError('Username does not exist.');
-
           if (user.id) {
             setDrafting(false);
             setRecipient(user);
-          }
+          } else if (user.errors?.User) setError('Username does not exist.');
+          else setError('Unable to look for them. Please try again.');
         },
         () => setError('Unable to look for them. Please try again.')
       );

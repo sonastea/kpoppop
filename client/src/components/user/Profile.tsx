@@ -46,7 +46,14 @@ const Thumbnail = ({ url }: { url: string }) => {
 
   if (isVideo(url)) {
     return (
-      <video className={className} controls muted preload="none" poster={videoPoster(url)}>
+      <video
+        className={className}
+        controls
+        muted
+        playsInline
+        preload="none"
+        poster={videoPoster(url)}
+      >
         <source src={url} type="video/mp4" />
       </video>
     );

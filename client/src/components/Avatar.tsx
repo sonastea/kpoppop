@@ -7,6 +7,8 @@ type AvatarProps = {
   username: string;
   alt: string;
   className?: string;
+  /** For the one on a profile, the others are at most 64px. */
+  large?: boolean;
 };
 
 const Avatar = ({
@@ -14,6 +16,7 @@ const Avatar = ({
   username,
   alt,
   className = 'h-12 w-12 rounded-full bg-tint object-cover',
+  large,
 }: AvatarProps) => {
   const [failed, setFailed] = useState<string>();
 
@@ -39,14 +42,18 @@ const Avatar = ({
     );
   }
 
+  const small = resized(photo, 150, 150);
+
   return (
     <picture>
-      {!isDataUrl(photo) && <source media="(max-width: 639px)" srcSet={resized(photo, 72, 72)} />}
+      {!large && !isDataUrl(photo) && (
+        <source media="(max-width: 639px)" srcSet={`${resized(photo, 72, 72)} 2x, ${small} 3x`} />
+      )}
       <img
         // `loading` only works when it's set before `src`
         loading="lazy"
         className={className}
-        src={resized(photo, 150, 150)}
+        src={large ? resized(photo, 300, 300) : small}
         alt={alt}
         onError={() => setFailed(photo)}
       />

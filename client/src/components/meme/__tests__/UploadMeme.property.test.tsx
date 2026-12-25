@@ -139,7 +139,7 @@ test('A dropped photo shows and can be removed again', async () => {
   useUploadMeme.setState({ showUploadMeme: true });
   render(<UploadMeme />);
   const drop = (...files: File[]) =>
-    fireEvent.drop(screen.getByText('PNG, JPG or GIF'), { dataTransfer: { files } });
+    fireEvent.drop(screen.getByText('PNG, JPG, or a GIF up to 2 MB'), { dataTransfer: { files } });
   const photo = new File(['x'], 'photo.png', { type: 'image/png' });
 
   drop(new File(['x'], 'notes.txt', { type: 'text/plain' }));
@@ -151,5 +151,5 @@ test('A dropped photo shows and can be removed again', async () => {
   await settle();
   fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
   expect(screen.queryByAltText('Preview')).not.toBeInTheDocument();
-  expect(screen.getByText('PNG, JPG or GIF')).toBeInTheDocument();
+  expect(screen.getByText('PNG, JPG, or a GIF up to 2 MB')).toBeInTheDocument();
 });

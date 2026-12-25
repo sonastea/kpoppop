@@ -116,6 +116,31 @@ describe('`EditProfile` component', () => {
     expect(Object.fromEntries(sent)).toEqual({ title: link.title, url: link.url });
   });
 
+  test('A link that fails to save, add or go away is reported and kept', async () => {
+    vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, socialMedias: [link] });
+    vi.mocked(updateProfile).mockResolvedValue(settings);
+    vi.mocked(addSocialMediaLink).mockResolvedValue({ statusCode: 500 });
+    vi.mocked(deleteSocialMediaLink).mockRejectedValue(new Error());
+    render(
+      <>
+        <EditProfile />
+        <ToastContainer />
+      </>
+    );
+
+    const input = await screen.findByLabelText('Link URL');
+    await userEvent.type(input, 'https://example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/but not your new link/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText(/^Unable to add your link/)).toBeInTheDocument();
+    expect(input).toHaveValue('https://example.com');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove My page' }));
+    expect(await screen.findByText(/^Unable to remove your link/)).toBeInTheDocument();
+    expect(screen.getByText(link.url)).toBeInTheDocument();
+  });
+
   test('Edits are kept when saving them fails', async () => {
     vi.mocked(updateProfile).mockResolvedValue({ statusCode: 500, message: 'Oh no' });
     render(

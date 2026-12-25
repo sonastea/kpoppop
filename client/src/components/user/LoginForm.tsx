@@ -143,6 +143,12 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
           Register
         </a>
       </p>
+      <p className="text-center text-sm">
+        Forgot your password?{' '}
+        <a className="font-semibold text-accent hover:underline" href="/contact">
+          Contact us
+        </a>
+      </p>
     </form>
   );
 };

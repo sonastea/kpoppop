@@ -1,6 +1,7 @@
 import { faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { KeyboardEvent, useRef } from 'react';
+import { hasMouse } from 'utils/pointer';
 
 type MessageInputBoxProps = {
   message: string;
@@ -30,7 +31,7 @@ const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) 
   return (
     <div className="flex items-end gap-2 border-t p-3">
       <textarea
-        autoFocus
+        autoFocus={hasMouse()}
         ref={inputRef}
         id="message-input"
         aria-label="Message"

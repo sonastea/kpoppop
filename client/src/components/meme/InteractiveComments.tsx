@@ -59,6 +59,7 @@ const InteractiveComments = ({
   const [comment, setComment] = useState('');
   const { user, session } = useAuth();
   const sectionRef = useRef<HTMLElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
   const [animate] = useAutoAnimate<HTMLElement>(listMotion);
   const animatedRef = useCallback((section: HTMLElement | null) => {
     sectionRef.current = section;
@@ -79,6 +80,8 @@ const InteractiveComments = ({
       const data = await request('POST', `/meme/comment/${memeId}`, { comment });
       if (data.createdAt) {
         setComment('');
+        // It grew with what was written
+        if (boxRef.current) boxRef.current.style.height = '';
         setComments((prev) => [data, ...prev]);
         onCountChange?.(1);
       } else {
@@ -143,6 +146,7 @@ const InteractiveComments = ({
           )}
           <div className="min-w-0 flex-1">
             <textarea
+              ref={boxRef}
               className={`${inputClassName} min-h-11 resize-none overflow-hidden`}
               name="comment"
               aria-label="Add comment"

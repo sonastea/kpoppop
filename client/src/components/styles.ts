@@ -8,11 +8,16 @@ const buttonClassName =
 
 const mediumClassName = `${buttonClassName} px-5 py-[0.4375rem] text-sm`;
 const primaryColors = 'bg-primary text-on-primary hover:bg-primary-hover';
+const secondaryColors = 'bg-raised text-ink hover:bg-line';
 
 export const primaryClassName = `${mediumClassName} ${primaryColors}`;
 /** For a page that is only about this button. */
 export const largePrimaryClassName = `${buttonClassName} px-7 py-3 text-lg ${primaryColors}`;
-export const secondaryClassName = `${mediumClassName} bg-raised text-ink hover:bg-line`;
+export const secondaryClassName = `${mediumClassName} ${secondaryColors}`;
+/** As high as the inputs above it, for a page that is only a form. */
+const wideClassName = `${buttonClassName} w-full px-5 py-2`;
+export const widePrimaryClassName = `${wideClassName} ${primaryColors}`;
+export const wideSecondaryClassName = `${wideClassName} ${secondaryColors}`;
 /** For what can't be undone, or what others notice. */
 export const dangerClassName = `${mediumClassName} bg-error text-card hover:bg-error/85`;
 

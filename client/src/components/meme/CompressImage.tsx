@@ -4,7 +4,8 @@ import libUrl from 'browser-image-compression/dist/browser-image-compression.js?
 const options = {
   // Its worker gets this from jsDelivr otherwise, which the Content-Security-Policy blocks
   libURL: new URL(libUrl, window.location.origin).href,
-  maxSizeMB: 2,
+  // Counted in units of 1024, while the API allows 2,000,000 bytes
+  maxSizeMB: 1.9,
   useWebWorker: true,
 };
 

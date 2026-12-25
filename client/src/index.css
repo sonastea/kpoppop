@@ -238,11 +238,9 @@
   animation-timing-function: var(--ease-out);
 }
 
-/* Below the nav on phones, instead of on top of it */
-@media (width <= 480px) {
-  .Toastify__toast-container--top-right {
-    top: calc(var(--spacing) * 16);
-  }
+/* Below the nav, instead of on top of it */
+.Toastify__toast-container.Toastify__toast-container--top-right {
+  top: calc(var(--top-nav) + var(--spacing) * 2);
 }
 
 @media (prefers-reduced-motion: reduce) {

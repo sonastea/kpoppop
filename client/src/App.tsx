@@ -126,10 +126,6 @@ const router = createBrowserRouter([
         path: 'register/redirect',
         ...page('Register', () => import('components/user/RegisterRedirect')),
       },
-      {
-        path: 'email/verify',
-        ...page('Verify your email', () => import('components/user/VerifyEmail')),
-      },
       { path: 'user/:username', ...profile },
       { path: 'messages', ...messages },
       { path: 'profile/settings', ...settings },

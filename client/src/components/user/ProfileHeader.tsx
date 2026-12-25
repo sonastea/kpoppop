@@ -31,7 +31,11 @@ const Banner = ({ banner, username }: { banner?: string | null; username: string
       <picture>
         {!isDataUrl(banner) && (
           <>
-            <source media="(max-width: 639px)" srcSet={resized(banner, 448)} />
+            <source
+              media="(max-width: 639px)"
+              sizes="100vw"
+              srcSet={[448, 896, 1344].map((w) => `${resized(banner, w)} ${w}w`).join(', ')}
+            />
             {/* Cropped to what is visible on the narrowest of these screens */}
             <source srcSet={`${resized(banner, 1536, 480)} 1x, ${resized(banner, 1920, 600)} 2x`} />
           </>
@@ -72,6 +76,7 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
         {profile ? (
           <a className="block rounded-full" href={profile.photo || undefined}>
             <Avatar
+              large
               photo={profile.photo}
               username={profile.username}
               alt="profile"

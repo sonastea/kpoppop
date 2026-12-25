@@ -1,7 +1,12 @@
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
-import { cardClassName, inputClassName, primaryClassName } from 'components/styles';
+import {
+  cardClassName,
+  inputClassName,
+  widePrimaryClassName,
+  wideSecondaryClassName,
+} from 'components/styles';
 import { ComponentProps, ReactNode, useId } from 'react';
 
 export const CAPTCHA_FAILED = 'Unable to check that you’re not a robot. Please reload the page.';
@@ -62,8 +67,14 @@ export const Or = () => (
   </p>
 );
 
-export const Button = ({ className, ...props }: ComponentProps<'button'>) => (
-  <button type="button" className={`${primaryClassName} w-full ${className ?? ''}`} {...props} />
+type ButtonProps = ComponentProps<'button'> & { secondary?: boolean };
+
+export const Button = ({ secondary, ...props }: ButtonProps) => (
+  <button
+    type="button"
+    className={secondary ? wideSecondaryClassName : widePrimaryClassName}
+    {...props}
+  />
 );
 
 export const Redirecting = ({ done, to = '' }: { done: string; to?: string }) => (

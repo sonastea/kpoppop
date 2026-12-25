@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
 import { primaryClassName, secondaryClassName } from 'components/styles';
 import useDataUrl from 'hooks/useDataUrl';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
 import { listMotion, smoothly } from 'utils/motion';
@@ -22,7 +22,7 @@ import {
 } from './UserAPI';
 
 const regex = new RegExp(
-  'https?://(www.)?[-a-zA-Z0-9@:%._+~#=]{1,256}.[a-zA-Z0-9()]{1,6}([-a-zA-Z0-9()@:%_+.~#?&//=]*)'
+  '^\\s*https?://(www.)?[-a-zA-Z0-9@:%._+~#=]{1,256}.[a-zA-Z0-9()]{1,6}([-a-zA-Z0-9()@:%_+.~#?&//=]*)'
 );
 const MAX_LINKS = 6;
 
@@ -45,6 +45,8 @@ const EditProfile = () => {
   const [cropping, setCropping] = useState<File>();
   const [status, setStatus] = useState<'editing' | 'saving' | 'saved'>('editing');
   const [socials, setSocials] = useState<SocialMediaLink[]>([]);
+  const [isAdding, setAdding] = useState(false);
+  const removing = useRef(new Set<string>());
   const {
     register,
     handleSubmit,
@@ -86,20 +88,29 @@ const EditProfile = () => {
     window.scrollTo({ top: 0, behavior: smoothly() });
   }, [bannerUrl, photoUrl]);
 
-  const addSocial: SubmitHandler<EditSocialLinkFormData> = async ({ title, url }) => {
+  /** Whether it worked. */
+  const addSocial = async ({ title, url }: EditSocialLinkFormData) => {
     const formData = new FormData();
     formData.append('title', title!);
-    formData.append('url', url);
+    formData.append('url', url.trim());
 
-    const social = await addSocialMediaLink(formData);
-    if (social.uuid) {
-      setSocials((prev) => [...prev, social]);
-      reset();
-    }
+    const social = await addSocialMediaLink(formData).catch(() => undefined);
+    if (!social?.uuid) return false;
+    setSocials((prev) => [...prev, social]);
+    reset();
+    return true;
+  };
+
+  const submitSocial: SubmitHandler<EditSocialLinkFormData> = async (link) => {
+    if (isAdding || status !== 'editing') return;
+    setAdding(true);
+    if (!(await addSocial(link))) toast.error('Unable to add your link. Please try again.');
+    setAdding(false);
   };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (isAdding) return;
     const formData = new FormData();
     formData.append('displayname', displayname);
     if (banner) formData.append('banner', banner);
@@ -110,7 +121,11 @@ const EditProfile = () => {
       const saved = await updateProfile(formData);
       if (saved.statusCode) throw new Error(saved.message);
       // It's in the preview, and reloading would lose it
-      if (hasNewLink) await addSocial(newLink);
+      if (hasNewLink && !(await addSocial(newLink))) {
+        setStatus('editing');
+        toast.error('Your profile is saved, but not your new link. Please try again.');
+        return;
+      }
       setStatus('saved');
       setTimeout(() => window.location.reload(), 1000);
     } catch {
@@ -127,8 +142,12 @@ const EditProfile = () => {
   };
 
   const deleteSocial = async (uuid: string) => {
-    const { success } = await deleteSocialMediaLink(uuid);
-    if (success) setSocials((prev) => prev.filter((social) => social.uuid !== uuid));
+    if (removing.current.has(uuid)) return;
+    removing.current.add(uuid);
+    const response = await deleteSocialMediaLink(uuid).catch(() => undefined);
+    removing.current.delete(uuid);
+    if (response?.success) setSocials((prev) => prev.filter((social) => social.uuid !== uuid));
+    else toast.error('Unable to remove your link. Please try again.');
   };
 
   if (hasFailed)
@@ -245,7 +264,7 @@ const EditProfile = () => {
             {isFull ? (
               <p className="text-sm text-muted">Remove a link to add another one.</p>
             ) : (
-              <form className="space-y-5" onSubmit={handleSubmit(addSocial)}>
+              <form className="space-y-5" onSubmit={handleSubmit(submitSocial)}>
                 <TextField
                   id="social-title"
                   label="Link title"
@@ -260,8 +279,12 @@ const EditProfile = () => {
                   {...register('url', { required: true, pattern: regex })}
                 />
                 <div className="text-right">
-                  <button type="submit" className={primaryClassName}>
-                    Add
+                  <button
+                    type="submit"
+                    className={primaryClassName}
+                    aria-disabled={isAdding || status !== 'editing'}
+                  >
+                    {isAdding ? 'Adding…' : 'Add'}
                   </button>
                 </div>
               </form>

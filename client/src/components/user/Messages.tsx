@@ -29,6 +29,7 @@ import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { listMotion } from 'utils/motion';
+import { hasMouse } from 'utils/pointer';
 
 export type MessageProps = Message;
 
@@ -451,6 +452,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
                   type="button"
                   className={`${iconButtonClassName} text-lg md:hidden`}
                   aria-label="Back to conversations"
+                  // The conversation that was picked is gone now
+                  autoFocus={!hasMouse()}
                   onClick={goBack}
                 >
                   <FontAwesomeIcon icon={faArrowLeft} />

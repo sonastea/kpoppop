@@ -60,6 +60,8 @@ const LazyVideo = ({
       autoPlay={smoothly() === 'smooth'}
       controls
       muted
+      // iPhones open it full screen otherwise, and don't play it by itself
+      playsInline
       loop
       poster={isNear ? videoPoster(src) : undefined}
       src={isNear ? src : undefined}

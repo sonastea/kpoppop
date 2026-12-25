@@ -68,8 +68,8 @@ export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
       await send('POST', '/user/logout');
       forgetUser();
       window.location.reload();
-    } catch (error) {
-      console.log(error);
+    } catch {
+      toast.error('Unable to log out. Check your connection and try again.');
     }
   }, []);
 
