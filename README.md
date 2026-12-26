@@ -62,6 +62,18 @@ Reference for creating [ssl certificate](https://stackoverflow.com/questions/101
         🔴 POSTGRES_DB                  // Database name that stores the schemas.
 ```
 
+## Releasing the server
+
+pm2 shows the version of `server/package.json`, so release before you deploy:
+
+```sh
+cd server && npm run release
+```
+
+It runs the tests, and commits the next version. That follows from the commits to `server/` since the
+last release: a breaking change (`feat!:` or `BREAKING CHANGE:`) is a major one, `feat` a minor one,
+and `fix`, `perf`, `refactor` and `build` a patch. Building warns about commits that aren't released.
+
 ## nginx
 
 - `nginx/nginx.conf` is for development. https://localhost:8443 has the site, the messages and the
