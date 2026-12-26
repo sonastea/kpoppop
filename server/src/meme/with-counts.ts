@@ -1,14 +1,22 @@
 import { PrismaService } from 'src/database/prisma.service';
 
-/** Counts for these posts only. `_count` would count every comment and like on the site first. */
-export const withCounts = async <T extends { id: number }>(prisma: PrismaService, memes: T[]) => {
-  const where = { memeId: { in: memes.map(({ id }) => id) } };
+/** Counts for these posts only, with one query for all comments and one for all likes. */
+export const withCounts = async <T extends { id: number }>(
+  { orm }: PrismaService,
+  memes: readonly T[]
+) => {
+  const ids = memes.map(({ id }) => id);
   const [comments, likes] = await Promise.all([
-    prisma.comment.groupBy({ by: ['memeId'], where: { ...where, active: true }, _count: true }),
-    prisma.userMemeLike.groupBy({ by: ['memeId'], where, _count: true }),
+    orm.Comment.where({ active: true })
+      .where(({ memeId }) => memeId.in(ids))
+      .groupBy('memeId')
+      .aggregate(({ count }) => ({ count: count() })),
+    orm.UserMemeLike.where(({ memeId }) => memeId.in(ids))
+      .groupBy('memeId')
+      .aggregate(({ count }) => ({ count: count() })),
   ]);
-  const commentsOf = new Map(comments.map(({ memeId, _count }) => [memeId, _count]));
-  const likesOf = new Map(likes.map(({ memeId, _count }) => [memeId, _count]));
+  const commentsOf = new Map(comments.map(({ memeId, count }) => [memeId, count]));
+  const likesOf = new Map(likes.map(({ memeId, count }) => [memeId, count]));
 
   return memes.map((meme) => ({
     ...meme,

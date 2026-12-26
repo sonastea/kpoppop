@@ -75,8 +75,8 @@ import { AppController } from './app.controller';
         throttlers: [
           {
             // In seconds, but the throttler wants milliseconds
-            ttl: seconds(config.get<number>('THROTTLE_TTL')),
-            limit: config.get<number>('THROTTLE_LIMIT'),
+            ttl: seconds(config.getOrThrow<number>('THROTTLE_TTL')),
+            limit: config.getOrThrow<number>('THROTTLE_LIMIT'),
           },
         ],
       }),

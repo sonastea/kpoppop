@@ -1,99 +1,49 @@
 import { Injectable } from '@nestjs/common';
+import { or } from '@prisma/orm-postgres/orm-client';
 import { DiscordUser as User } from 'passport-discord-auth';
-import { Prisma } from '@prisma/client';
+import { CreateDiscordUser, CreateUser } from 'src/database/models';
 import { PrismaService } from 'src/database/prisma.service';
 
 @Injectable()
 export class DiscordAuthService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findOne(data: Prisma.DiscordUserWhereUniqueInput): Promise<Prisma.DiscordUserWhereInput> {
-    try {
-      const user = await this.prisma.discordUser.findUnique({
-        where: data,
-        select: {
-          discordId: true,
-          user: {
-            select: {
-              id: true,
-              username: true,
-              displayname: true,
-              role: true,
-              photo: true,
-            },
-          },
-        },
-      });
-      if (!user) return null;
-      const sanitized = { discordId: user.discordId, ...user.user };
-      return sanitized;
-    } catch (err) {
-      console.log(err);
-    }
+  async findOne(discordId: string) {
+    const found = await this.prisma.orm.DiscordUser.where({ discordId })
+      .select('discordId')
+      .include('user', (user) => user.select('id', 'username', 'displayname', 'role', 'photo'))
+      .first();
+    return found && { discordId: found.discordId, ...found.user };
   }
 
-  async findOneWithCredentials(
-    data: Prisma.DiscordUserWhereUniqueInput
-  ): Promise<Prisma.DiscordUserWhereInput> {
-    try {
-      const user = await this.prisma.discordUser.findUnique({
-        where: data,
-        select: {
-          discordId: true,
-          accessToken: true,
-          user: true,
-        },
-      });
-      return user;
-    } catch (err) {
-      console.log(err);
-    }
+  async findOneWithCredentials(discordId?: string) {
+    // Somebody who didn't log in with Discord
+    if (!discordId) return null;
+    return this.prisma.orm.DiscordUser.where({ discordId })
+      .select('discordId', 'accessToken')
+      .include('user')
+      .first();
   }
 
-  async validateUser(data: Prisma.DiscordUserCreateInput): Promise<any> {
-    const { discordId } = data;
-    const user = await this.findOne({ discordId });
-    if (user) {
-      return await this.prisma.discordUser.update({
-        where: { discordId },
-        data: data,
-      });
-    }
+  async validateUser({
+    discordId,
+    ...tokens
+  }: Pick<CreateDiscordUser, 'discordId' | 'accessToken' | 'refreshToken'>) {
     /*
      * create user if no user with the discordId exists
      * redirect to make a local account and link them
      */
-    return await this.createUser(data);
+    const { DiscordUser } = this.prisma.orm;
+    const user = await DiscordUser.where({ discordId }).updateFirst(tokens);
+    // Not with `upsert`, which would skip an id every time somebody logs in
+    return user ?? (await DiscordUser.create({ discordId, ...tokens }));
   }
 
-  async createUser(data: Prisma.DiscordUserCreateInput) {
+  async createLocalUserAndConnect(discordId: string, data: CreateUser) {
     try {
-      const user = await this.prisma.discordUser.create({
-        data,
-      });
-      return user;
-    } catch (err) {
-      console.log(err);
-    }
-  }
-
-  async createLocalUserAndConnect(
-    data: Prisma.UserUncheckedCreateInput,
-    where: Prisma.DiscordUserWhereUniqueInput
-  ) {
-    try {
-      const user = await this.prisma.discordUser.update({
-        where,
-        data: {
-          user: {
-            create: data,
-          },
-        },
-        select: {
-          discordId: true,
-          userId: true,
-        },
-      });
+      const user = await this.prisma.orm.DiscordUser.where({ discordId })
+        .select('discordId', 'userId')
+        .updateFirst({ user: (user) => user.create(data) });
       console.log(user);
       return user;
     } catch (err) {
@@ -101,61 +51,49 @@ export class DiscordAuthService {
     }
   }
 
-  async linkUserToDiscord(props: {
-    where: Prisma.UserWhereUniqueInput;
-    data: Prisma.UserUpdateInput;
-  }) {
-    const { where, data } = props;
+  /** The user is only linked to this one afterwards, also when it was to another before. */
+  async linkUserToDiscord(
+    { username, email }: { username?: string; email: string },
+    discordId: string
+  ) {
     try {
-      const user = await this.prisma.user.update({
-        where,
-        data,
-        include: { discord: true },
+      return await this.prisma.db.transaction(async ({ orm }) => {
+        const { User, DiscordUser } = orm.kpoppop;
+        const user = await User.where({ email, ...(username !== undefined && { username }) })
+          .select('id')
+          .first();
+        if (!user) return false;
+        await DiscordUser.where({ userId: user.id }).updateAndCount({ userId: null });
+        const linked = await DiscordUser.where({ discordId }).updateAndCount({ userId: user.id });
+        return linked === 1;
       });
-      return user;
     } catch (err) {
       console.log(err);
+      return false;
     }
   }
 
-  async findOneByEmail(where: Prisma.UserWhereUniqueInput): Promise<any> {
-    try {
-      const user = await this.prisma.user.findUnique({
-        where,
-      });
-      if (user) {
-        const linked = await this.prisma.discordUser.findFirst({
-          where: {
-            userId: user.id,
-          },
-        });
-        if (linked !== null && linked) return true;
-      }
-      if (user !== null && user.username) return { existing: user.username };
-      else return null;
-    } catch (err) {
-      console.log(err);
-    }
+  async findOneByEmail(email?: string | null) {
+    if (!email) return null;
+    const user = await this.prisma.orm.User.where({ email })
+      .select('username')
+      .include('discord', (discord) => discord.select('id'))
+      .first();
+    if (user?.discord) return true;
+    return user && { existing: user.username };
   }
 
-  async findOneExisting(where: Prisma.UserWhereInput): Promise<any> {
-    try {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          OR: [{ username: where.username }, { email: where.email }],
-        },
-        select: { username: true, email: true },
-      });
-      if (user) {
-        return {
-          errors: {
-            User: 'The username and/or email is already taken.',
-          },
-        };
-      } else return false;
-    } catch (err) {
-      console.log(err);
-    }
+  async isTaken({ username, email }: { username?: string; email?: string }): Promise<boolean> {
+    if (username === undefined && email === undefined) return false;
+    const user = await this.prisma.orm.User.where((user) =>
+      or(
+        ...(username === undefined ? [] : [user.username.eq(username)]),
+        ...(email === undefined ? [] : [user.email.eq(email)])
+      )
+    )
+      .select('id')
+      .first();
+    return user !== null;
   }
 
   async getCurrentUser(accessToken: string): Promise<User> {

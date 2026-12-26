@@ -1,6 +1,9 @@
 # Generated
 pnpm-lock.yaml
 client/src/proto
+server/src/prisma
+server/migrations
+server/test/endpoints/prisma-7.json
 
 # Not ours to change
 OpenFont-LICENSE.md

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { Request, Response } from 'express';
+import { orThrow } from 'src/database/models';
 import { DiscordAuthService } from './discord.service';
 import { DiscordGuard } from './guards/discord.guard';
 import { SessionGuard } from './guards/session.guard';
@@ -33,14 +34,13 @@ export class DiscordController {
   @HttpCode(200)
   @Get('linked')
   async linked(@Req() req: Request, @Res() res: Response) {
-    const d = await this.discordService.findOneWithCredentials({
-      discordId: req.session.passport.user.discordId,
-    });
+    const { discordId } = req.session.passport!.user!;
+    const d = orThrow(await this.discordService.findOneWithCredentials(discordId));
     if (d.user) {
       res.json({ linked: true });
     } else {
-      const discordUser = await this.discordService.getCurrentUser(d.accessToken as string);
-      const linked = await this.discordService.findOneByEmail({ email: discordUser.email });
+      const discordUser = await this.discordService.getCurrentUser(d.accessToken!);
+      const linked = await this.discordService.findOneByEmail(discordUser.email);
 
       if (linked === true) res.json({ linked });
       else res.json({ ...discordUser, SocialType: 'discord', ...linked });
@@ -51,19 +51,19 @@ export class DiscordController {
   @HttpCode(200)
   @Put('link')
   async link(@Req() req: Request, @Res() res: Response) {
-    const { discordId } = req.session.passport.user;
-    const account = await this.discordService.findOneWithCredentials({ discordId });
+    const { discordId } = req.session.passport!.user!;
+    const account = await this.discordService.findOneWithCredentials(discordId);
     if (!account) return res.json({ linked: false });
 
     // Only the owner of the account's email may link to it
-    const discordUser = await this.discordService.getCurrentUser(account.accessToken as string);
+    const discordUser = await this.discordService.getCurrentUser(account.accessToken!);
     if (!discordUser.email || !discordUser.verified) return res.json({ linked: false });
 
-    const user = await this.discordService.linkUserToDiscord({
-      where: { username: req.body.username, email: discordUser.email },
-      data: { discord: { connect: { discordId } } },
-    });
-    res.json({ linked: user?.discord?.discordId === discordId });
+    const linked = await this.discordService.linkUserToDiscord(
+      { username: req.body.username, email: discordUser.email },
+      account.discordId
+    );
+    res.json({ linked });
   }
 
   @UseGuards(SessionGuard)
@@ -73,17 +73,20 @@ export class DiscordController {
     @Res() res: Response,
     @Body() data: { email: string; username: string }
   ): Promise<any> {
-    const { discordId } = req.session.passport.user;
+    const { discordId } = req.session.passport!.user!;
     // Only pick these, the body could contain a role
     const { username, email } = data;
-    const exist = await this.discordService.findOneExisting({ username, email });
-    if (exist.errors) {
-      res.status(200).json(exist);
+    if (await this.discordService.isTaken({ username, email })) {
+      res.status(200).json({
+        errors: {
+          User: 'The username and/or email is already taken.',
+        },
+      });
     } else {
-      const user = await this.discordService.createLocalUserAndConnect(
-        { username, email },
-        { discordId }
-      );
+      const user = await this.discordService.createLocalUserAndConnect(discordId!, {
+        username,
+        email,
+      });
       res.status(201).json(user);
     }
   }

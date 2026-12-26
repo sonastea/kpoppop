@@ -13,7 +13,7 @@ export class CaptchaService {
       const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
         method: 'POST',
         // Not in the URL, where the token could add parameters of its own
-        body: new URLSearchParams({ secret: process.env.RECAPTCHA_SECRET, response: token }),
+        body: new URLSearchParams({ secret: process.env.RECAPTCHA_SECRET!, response: token }),
         signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) throw new Error(`Status ${response.status}`);

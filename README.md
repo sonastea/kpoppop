@@ -62,6 +62,36 @@ Reference for creating [ssl certificate](https://stackoverflow.com/questions/101
         🔴 POSTGRES_DB                  // Database name that stores the schemas.
 ```
 
+## Database
+
+`server/prisma/schema.prisma` describes the tables. After you change it, from `server/`:
+
+```sh
+npm run prisma:generate                      # Updates src/prisma, which the types come from
+npx prisma migration plan --name add_things  # Writes a migration to check, in migrations/app
+npm run prisma:migrate                       # Applies it to DATABASE_URL
+```
+
+Commit all of it. Raw queries have to name the schema, like `"kpoppop"."User"`.
+
+A database from before Prisma 8 already has the tables of the first migration. Make a backup, and then
+tell Prisma so, once, before the first `npm run prisma:migrate` (or `start:docker`):
+
+```sh
+npx prisma db sign --no-advance-ref
+```
+
+It only adds a table for Prisma itself, and refuses when the tables are different.
+
+### Comparing with Prisma 7
+
+`npm run test:compare` runs the code of `master`, with Prisma 7, and this one on two identical
+databases in a temporary Postgres. It needs Docker, and never touches your own database. Every
+endpoint gets the same requests as eight kinds of visitors, and has to respond the same and change
+the same in the database. Run it again before merging, when `master` or Prisma changed.
+
+It saves what Prisma 7 does in `test/endpoints/prisma-7.json`, which `npm test` also compares with.
+
 ## Releasing the server
 
 pm2 shows the version of `server/package.json`, so release before you deploy:

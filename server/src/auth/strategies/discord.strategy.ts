@@ -7,9 +7,9 @@ import { DiscordAuthService } from '../discord.service';
 export class DiscordStrategy extends PassportStrategy(Strategy, 'discord') {
   constructor(private readonly discordService: DiscordAuthService) {
     super({
-      clientId: process.env.DISCORD_CLIENT_ID,
-      clientSecret: process.env.DISCORD_CLIENT_SECRET,
-      callbackUrl: process.env.DISCORD_CALLBACK_URL,
+      clientId: process.env.DISCORD_CLIENT_ID!,
+      clientSecret: process.env.DISCORD_CLIENT_SECRET!,
+      callbackUrl: process.env.DISCORD_CALLBACK_URL!,
       scope: ['email', 'identify', 'guilds'],
     });
   }

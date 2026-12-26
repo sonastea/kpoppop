@@ -1,6 +1,6 @@
 /* import { INestApplicationContext, Logger } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
-import { PrismaSessionStore } from '@quixo3/prisma-session-store';
+import { PrismaSessionStore } from 'src/store/prisma-session-store';
 import { createAdapter } from '@socket.io/redis-adapter';
 import * as cookieParser from 'cookie-parser';
 import { SessionData } from 'express-session';

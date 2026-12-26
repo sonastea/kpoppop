@@ -4,7 +4,7 @@ import { LimitsService } from './limits.service';
 @Global()
 @Module({
   providers: [
-    { provide: LimitsService, useFactory: () => LimitsService.connect(process.env.REDIS_URL) },
+    { provide: LimitsService, useFactory: () => LimitsService.connect(process.env.REDIS_URL!) },
   ],
   exports: [LimitsService],
 })

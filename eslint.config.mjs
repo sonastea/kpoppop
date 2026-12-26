@@ -15,6 +15,8 @@ export default [
       '**/old/**',
       '**/.next/**',
       '**/coverage/**',
+      'server/src/prisma/**',
+      'server/migrations/**',
     ],
   },
   eslint.configs.recommended,

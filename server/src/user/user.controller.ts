@@ -24,7 +24,6 @@ import {
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { Prisma, Role, User } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { getStorage } from 'firebase-admin/storage';
@@ -33,22 +32,17 @@ import { LoginSessionGuard } from 'src/auth/guards/login-session.guard';
 import { RecaptchaGuard } from 'src/auth/guards/recaptcha.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { SessionGuard } from 'src/auth/guards/session.guard';
-import { whereSessionUser } from 'src/auth/session-user';
+import { findSessionUserId } from 'src/auth/session-user';
 import { PrismaService } from 'src/database/prisma.service';
 /* import { MailService } from 'src/mail/mail.service'; */
 import * as cookieParser from 'cookie-parser';
-import { UserService } from './user.service';
+import { UserKey, UserService } from './user.service';
 import * as path from 'path';
 
 type UpdateProfileData = {
-  displayname?: string;
+  displayname?: string | null;
   banner?: string;
   photo?: string;
-};
-
-type SocialMediaLinkData = {
-  title?: string;
-  url: string;
 };
 
 export type RegisterUserData = {
@@ -56,7 +50,7 @@ export type RegisterUserData = {
   createdAt?: Date;
   username?: string;
   email?: string;
-  displayname?: string;
+  displayname?: string | null;
   role?: string;
   errors?: { User: string };
 };
@@ -75,12 +69,12 @@ export class UserController {
   async signupUser(
     @Res() res: Response,
     @Body() data: { username: string; password: string; email: string; recaptcha: string }
-  ): Promise<User | RegisterUserData | object> {
+  ): Promise<any> {
     // Only pick these, the body could contain a role
     const { username, password, email } = data;
     const user = await this.userService.createUser({ username, password, email });
     // Check if user is valid
-    if (user['errors']) {
+    if (user.errors) {
       return res.status(200).json(user);
     } else {
       console.log(user);
@@ -98,34 +92,30 @@ export class UserController {
   @UseGuards(SessionGuard)
   @Get('profile/settings')
   async getUserSettings(@Session() session: Record<string, any>): Promise<any> {
-    const { id, discordId } = session.passport.user;
-    if (id) return this.userService.getUserProfile({ id });
-    else return this.userService.getUserProfile({ discordId });
+    return this.userService.getUserProfile(session.passport.user);
   }
 
   @UseGuards(SessionGuard)
   @HttpCode(205)
   @Post('logout')
   async logout(@Req() req: Request, @Res() res: Response): Promise<any> {
-    let deleted: Prisma.SessionCreateInput;
     const sid = cookieParser.signedCookie(
       req.cookies['connect.sid'],
-      process.env.SESSION_SECRET_KEY
+      process.env.SESSION_SECRET_KEY!
     );
 
-    if (sid) {
-      deleted = await this.prisma.session.delete({ where: { sid } });
-    }
+    const deleted =
+      sid && (await this.prisma.orm.Session.where({ sid }).select('sid').deleteFirst());
 
     res.clearCookie('connect.sid', {
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       httpOnly: true,
       secure: true,
-      domain: process.env.NODE_ENV === 'production' ? '.kpoppop.com' : null,
+      domain: process.env.NODE_ENV === 'production' ? '.kpoppop.com' : undefined,
       sameSite: process.env.NODE_ENV === 'production' ? 'lax' : 'none',
     });
 
-    if (deleted.sid === sid) {
+    if (deleted) {
       return res.send('Logout successfull.');
     }
 
@@ -146,7 +136,7 @@ export class UserController {
     @Res() res: Response,
     @UploadedFiles() files: { banner?: Express.Multer.File[]; photo?: Express.Multer.File[] }
   ): Promise<any> {
-    const { id, discordId } = req.session.passport.user;
+    const { id, discordId } = req.session.passport!.user!;
     const data: UpdateProfileData = { displayname: req.body.displayname };
 
     const baseUrl =
@@ -175,10 +165,9 @@ export class UserController {
 
     if (data.displayname === '') data.displayname = null;
 
-    let user: User;
-    if (id) user = await this.userService.updateProfile({ id }, data);
-    if (discordId) user = await this.userService.updateProfile({ discordId }, data);
-    return res.json(user);
+    const user = await this.userService.updateProfile({ id, discordId }, data);
+    // Where the client expects it, which depends on how you logged in
+    return res.json(id ? user : { user });
   }
 
   /** For the badge in the nav. The chat server marks messages as read, in the same database. */
@@ -234,9 +223,9 @@ export class UserController {
   @Get(':name')
   @SkipThrottle()
   async getUser(@Res() res: Response, @Param('name') username: string): Promise<any> {
-    const user = await this.userService.getUser({ username });
+    const user = await this.userService.getUser(username);
 
-    if (user['errors']) {
+    if ('errors' in user) {
       return res.status(200).json(user).end();
     }
     return res.json(user);
@@ -250,25 +239,14 @@ export class UserController {
     @Req() req: Request,
     @UploadedFile() _file: Express.Multer.File
   ): Promise<any> {
-    const { id, discordId } = req.session.passport.user;
     // Others click on it, so it can't be something like `javascript:`
-    if (!/^https?:$/.test(URL.parse(req.body.url)?.protocol))
+    if (!/^https?:$/.test(URL.parse(req.body.url)?.protocol ?? ''))
       throw new BadRequestException('Links have to start with http:// or https://');
-    const data: SocialMediaLinkData = { title: req.body.title, url: req.body.url };
-    if (id) {
-      return await this.userService.addSocialMediaLink({
-        ...data,
-        user: { connect: { id } },
-      });
-    }
-    if (discordId) {
-      const user = await this.prisma.discordUser.findUnique({ where: { discordId } });
-      const u = await this.userService.addSocialMediaLink({
-        ...data,
-        user: { connect: { id: user.userId } },
-      });
-      return u;
-    }
+    return await this.userService.addSocialMediaLink({
+      title: req.body.title,
+      url: req.body.url,
+      userId: await findSessionUserId(this.prisma, req.session.passport!.user!),
+    });
   }
 
   @UseGuards(SessionGuard)
@@ -276,8 +254,8 @@ export class UserController {
   @Delete('delete_social')
   async deleteSocialMediaLink(@Req() req: Request, @Res() res: Response): Promise<any> {
     const { uuid } = req.body;
-    const user = whereSessionUser(req.session.passport.user);
-    const success = await this.userService.deleteSocialMediaLink({ uuid, user });
+    const user = req.session.passport!.user!;
+    const success = await this.userService.deleteSocialMediaLink(uuid, user);
     return res.json({ success });
   }
 
@@ -290,29 +268,10 @@ export class UserController {
   ): Promise<any> {
     const { commentId, description } = body;
 
-    // Check if user is logged in through local-account or discord
-    const { id: reporterId, discordId: reporterDiscordId } = session.passport.user;
-    let reporter: { id: number };
-    if (reporterId) {
-      reporter = { id: reporterId };
-    } else {
-      reporter = { id: reporterDiscordId };
-      const user = await this.prisma.discordUser.findUnique({
-        where: { discordId: reporterDiscordId },
-      });
-      reporter = { id: user.userId };
-    }
-
     const reported = await this.userService.reportComment({
-      description: description,
-      comment: {
-        connect: {
-          id: commentId,
-        },
-      },
-      reporter: {
-        connect: reporter,
-      },
+      description,
+      commentId,
+      reporterId: await findSessionUserId(this.prisma, session.passport.user),
     });
 
     if (reported.id) {
@@ -334,28 +293,11 @@ export class UserController {
       description,
     } = body;
 
-    // Check if user is logged in through local-account or discord
-    const { id: reporterId, discordId: reporterDiscordId } = session.passport.user;
-    let reporter: { id: number };
-    if (reporterId) {
-      reporter = { id: reporterId };
-    } else {
-      reporter = { id: reporterDiscordId };
-      const user = await this.prisma.discordUser.findUnique({
-        where: { discordId: reporterDiscordId },
-      });
-      reporter = { id: user.userId };
-    }
-
     const reported = await this.userService.reportUser({
-      description: description,
-      username: username,
-      user: {
-        connect: { id },
-      },
-      reporter: {
-        connect: reporter,
-      },
+      description,
+      username,
+      userId: id,
+      reporterId: await findSessionUserId(this.prisma, session.passport.user),
     });
 
     if (reported.id) {
@@ -374,14 +316,9 @@ export class UserController {
     @Body() data: { username?: string; userId?: number }
   ): Promise<any> {
     const { username, userId } = data;
-    const moddedUser = await this.userService.modUser(
-      { username: username, id: userId },
-      { role: 'MODERATOR' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
+    const moddedUser = await this.userService.updateUser(
+      { username, id: userId },
+      { role: 'MODERATOR' }
     );
     res.json(moddedUser);
   }
@@ -395,14 +332,9 @@ export class UserController {
     @Body() data: { username?: string; userId?: number }
   ): Promise<any> {
     const { username, userId } = data;
-    const unmoddedUser = await this.userService.unmodUser(
-      { username: username, id: userId },
-      { role: 'USER' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
+    const unmoddedUser = await this.userService.updateUser(
+      { username, id: userId },
+      { role: 'USER' }
     );
     res.json(unmoddedUser);
   }
@@ -418,15 +350,7 @@ export class UserController {
     const where = { username: data.username, id: data.userId };
     await this.checkCanBan(where);
 
-    const bannedUser = await this.userService.banUser(
-      where,
-      { status: 'BANNED' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
-    );
+    const bannedUser = await this.userService.updateUser(where, { status: 'BANNED' });
     res.json(bannedUser);
   }
 
@@ -441,24 +365,16 @@ export class UserController {
     const where = { username: data.username, id: data.userId };
     await this.checkCanBan(where);
 
-    const unbannedUser = await this.userService.unbanUser(
-      where,
-      { status: 'ACTIVE' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
-    );
+    const unbannedUser = await this.userService.updateUser(where, { status: 'ACTIVE' });
     res.json(unbannedUser);
   }
 
   /** Throws unless the user exists and isn't an admin. */
-  private async checkCanBan(where: Prisma.UserWhereUniqueInput): Promise<void> {
+  private async checkCanBan(where: UserKey): Promise<void> {
     const suspect = await this.userService.findOne(where);
     if (!suspect) throw new NotFoundException('User not found.');
 
-    if (suspect.role === Role.ADMIN) {
+    if (suspect.role === 'ADMIN') {
       throw new HttpException(
         {
           status: HttpStatus.FORBIDDEN,

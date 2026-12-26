@@ -15,9 +15,9 @@ export class AuthController {
   @UseFilters(AuthenticatedFilter)
   @HttpCode(200)
   @Get('session')
-  async checkUser(@Session() session: Record<string, any>): Promise<object> {
+  async checkUser(@Session() session: Record<string, any>): Promise<object | null | undefined> {
     const { id, discordId } = session.passport.user;
     if (id) return await this.userService.findOne({ id });
-    if (discordId) return await this.discordService.findOne({ discordId });
+    if (discordId) return await this.discordService.findOne(discordId);
   }
 }
