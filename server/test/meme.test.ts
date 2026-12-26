@@ -41,6 +41,11 @@ describe('Link previews', () => {
     expect((await preview(id)).text).toContain('content="https://kpoppop.com/images/preview.png"');
   });
 
+  test('Use the picture of the site for posts without one', async () => {
+    const { id } = await app.createMeme(korra.id, { url: null });
+    expect((await preview(id)).text).toContain('content="https://kpoppop.com/images/preview.png"');
+  });
+
   test("Don't show posts that people can't see", async () => {
     const hidden = await app.createMeme(korra.id, { active: false });
     const flagged = await app.createMeme(korra.id, { flagged: true });
@@ -91,6 +96,20 @@ describe('Loading posts', () => {
   });
 });
 
+test.each(['hidden', 'deleted'])(
+  "Loading more posts doesn't skip any when the last one was %s in the meantime",
+  async (change) => {
+    const ids: number[] = [];
+    for (let i = 0; i < 4; i++) ids.push((await app.createMeme(korra.id)).id);
+    const where = { id: ids[2] };
+    if (change === 'hidden') await app.prisma.meme.update({ where, data: { active: false } });
+    else await app.prisma.meme.delete({ where });
+
+    const { body } = await app.send('post', '/meme/posts', { body: { cursor: ids[2] } });
+    expect(body.map(({ id }) => id)).toEqual([ids[1], ids[0]]);
+  }
+);
+
 describe('Popular posts', () => {
   test('Go from most to least liked, without hidden and flagged posts', async () => {
     const [one, two, none] = [
@@ -131,6 +150,29 @@ describe('Likes', () => {
     expect((await unlike()).body).toEqual({ UnlikeMeme: true });
     expect(await total()).toBe(0);
     expect((await unlike()).body.UnlikeMeme.error).toBeTruthy();
+  });
+
+  test('Say if you liked a post, however you log in', async () => {
+    // So that the ids of posts and likes aren't the same
+    await app.createMeme(korra.id);
+    const { id } = await app.createMeme(korra.id);
+    await app.prisma.discordUser.create({ data: { discordId: '80085', userId: other.id } });
+    const liked = async (as?: { id?: number; discordId?: string }) => {
+      const { status, text } = await app.send('get', `/meme/liked/${id}`, { as });
+      return [status, text];
+    };
+    const likedByEach = async () => [
+      await liked(),
+      await liked({ id: korra.id }),
+      await liked({ id: other.id }),
+      await liked({ discordId: '80085' }),
+    ];
+    const no = [200, 'false'];
+    const yes = [200, 'true'];
+
+    expect(await likedByEach()).toEqual([no, no, no, no]);
+    await app.send('put', `/meme/like/${id}`, { as: other });
+    expect(await likedByEach()).toEqual([no, no, yes, yes]);
   });
 
   test('Are only shown as yours when they are', async () => {

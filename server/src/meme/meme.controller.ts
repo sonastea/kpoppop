@@ -164,9 +164,10 @@ export class MemeController {
       },
     };
 
-    const page =
-      body.cursor === 0 ? { take: 15 } : { cursor: { id: body.cursor }, skip: 1, take: 7 };
-    const memes = await this.memeService.posts({ ...page, ...queryOptions });
+    // Not with `cursor`, which skips a post when the last one was hidden in the meantime
+    if (body.cursor !== 0) queryOptions.where.id = { lt: body.cursor };
+    const take = body.cursor === 0 ? 15 : 7;
+    const memes = await this.memeService.posts({ take, ...queryOptions });
     return await withCounts(this.prisma, memes);
   }
 
@@ -257,30 +258,7 @@ export class MemeController {
   @Get('liked/:id')
   @SkipThrottle()
   async getUserLike(@Param('id') id: string, @Session() session: Record<string, any>) {
-    if (session.passport.user.id) {
-      return this.memeService.likedMeme({
-        where: {
-          userId_memeId: {
-            memeId: parseInt(id),
-            userId: session.passport.user.id,
-          },
-        },
-      });
-    } else {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: session.passport.user.discordId,
-          },
-        },
-      });
-      return this.memeService.likedMeme({
-        where: {
-          id: parseInt(id),
-          userId: user.id,
-        },
-      });
-    }
+    return this.memeService.likedMeme(parseInt(id), session.passport?.user);
   }
 
   @UseGuards(SessionGuard)

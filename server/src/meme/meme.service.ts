@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { Meme, Prisma } from '@prisma/client';
+import { whereSessionUser } from '../auth/session-user';
 
 @Injectable()
 export class MemeService {
@@ -68,17 +69,12 @@ export class MemeService {
     return likes;
   }
 
-  async likedMeme(params: { where: Prisma.UserMemeLikeWhereUniqueInput }) {
-    const { where } = params;
-    const meme = await this.prisma.userMemeLike.findUnique({
-      where,
+  async likedMeme(memeId: number, user?: Parameters<typeof whereSessionUser>[0]): Promise<boolean> {
+    const like = await this.prisma.userMemeLike.findFirst({
+      where: { memeId, user: whereSessionUser(user) },
+      select: { id: true },
     });
-
-    if (meme.id) {
-      return true;
-    } else {
-      return false;
-    }
+    return like !== null;
   }
 
   async likeMeme(params: {
