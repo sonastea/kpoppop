@@ -20,10 +20,14 @@ export class LocalSerializer extends PassportSerializer {
   async deserializeUser(user: Auth.SessionType, done: CallableFunction) {
     const { id, discordId } = user;
     let result;
-    if (id) {
-      result = this.userService.findOne({ id });
-    } else if (discordId) {
-      result = this.discordService.findOne({ discordId });
+    try {
+      if (id) {
+        result = await this.userService.findOne({ id });
+      } else if (discordId) {
+        result = await this.discordService.findOne(discordId);
+      }
+    } catch (error) {
+      return done(error);
     }
     return result ? done(null, result) : done(null, null);
   }

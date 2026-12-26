@@ -1,4 +1,4 @@
-import { User } from '@prisma/client';
+import type { User } from 'src/database/models';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createApp, type TestApp } from './app';
 
@@ -73,9 +73,7 @@ describe('Loading posts', () => {
     const [quiet, popular] = [await app.createMeme(korra.id), await app.createMeme(korra.id)];
     const { id: memeId } = popular;
     const comment = { text: 'Nice', memeId, userId: other.id };
-    await app.prisma.comment.createMany({
-      data: [comment, comment, { ...comment, active: false }],
-    });
+    await app.prisma.orm.Comment.createAndCount([comment, comment, { ...comment, active: false }]);
     await app.send('put', `/meme/like/${memeId}`, { as: other });
 
     const { body } = await app.send('post', '/meme/posts', { body: { cursor: 0 } });
@@ -102,8 +100,8 @@ test.each(['hidden', 'deleted'])(
     const ids: number[] = [];
     for (let i = 0; i < 4; i++) ids.push((await app.createMeme(korra.id)).id);
     const where = { id: ids[2] };
-    if (change === 'hidden') await app.prisma.meme.update({ where, data: { active: false } });
-    else await app.prisma.meme.delete({ where });
+    if (change === 'hidden') await app.prisma.orm.Meme.where(where).updateFirst({ active: false });
+    else await app.prisma.orm.Meme.where(where).deleteFirst();
 
     const { body } = await app.send('post', '/meme/posts', { body: { cursor: ids[2] } });
     expect(body.map(({ id }) => id)).toEqual([ids[1], ids[0]]);
@@ -120,12 +118,10 @@ describe('Popular posts', () => {
     const hidden = await app.createMeme(korra.id, { active: false });
     const flagged = await app.createMeme(korra.id, { flagged: true });
     const like = (memeId: number, user: User) => ({ memeId, userId: user.id });
-    await app.prisma.userMemeLike.createMany({
-      data: [
-        like(one.id, korra),
-        ...[two, hidden, flagged].flatMap(({ id }) => [like(id, korra), like(id, other)]),
-      ],
-    });
+    await app.prisma.orm.UserMemeLike.createAndCount([
+      like(one.id, korra),
+      ...[two, hidden, flagged].flatMap(({ id }) => [like(id, korra), like(id, other)]),
+    ]);
 
     const { body } = await app.send('get', '/meme/popular');
     expect(body.map(({ id, likes }) => [id, likes])).toEqual([
@@ -156,7 +152,7 @@ describe('Likes', () => {
     // So that the ids of posts and likes aren't the same
     await app.createMeme(korra.id);
     const { id } = await app.createMeme(korra.id);
-    await app.prisma.discordUser.create({ data: { discordId: '80085', userId: other.id } });
+    await app.prisma.orm.DiscordUser.create({ discordId: '80085', userId: other.id });
     const liked = async (as?: { id?: number; discordId?: string }) => {
       const { status, text } = await app.send('get', `/meme/liked/${id}`, { as });
       return [status, text];
@@ -178,7 +174,7 @@ describe('Likes', () => {
   test('Are only shown as yours when they are', async () => {
     const { id } = await app.createMeme(korra.id);
     // The one who likes it also uses Discord
-    await app.prisma.discordUser.create({ data: { discordId: '80085', userId: other.id } });
+    await app.prisma.orm.DiscordUser.create({ discordId: '80085', userId: other.id });
     await app.send('put', `/meme/like/${id}`, { as: other });
 
     for (const [as, liked] of [
@@ -197,8 +193,7 @@ describe('Likes', () => {
 });
 
 describe('Removing a post', () => {
-  const isActive = async (id: number) =>
-    (await app.prisma.meme.findUnique({ where: { id } })).active;
+  const isActive = async (id: number) => (await app.prisma.orm.Meme.where({ id }).first()).active;
 
   test('Hides your own post', async () => {
     const { id } = await app.createMeme(korra.id);
@@ -209,8 +204,8 @@ describe('Removing a post', () => {
   });
 
   test("Doesn't work on someone else's post, however either of you logs in", async () => {
-    await app.prisma.discordUser.create({ data: { discordId: '1', userId: korra.id } });
-    await app.prisma.discordUser.create({ data: { discordId: '2', userId: other.id } });
+    await app.prisma.orm.DiscordUser.create({ discordId: '1', userId: korra.id });
+    await app.prisma.orm.DiscordUser.create({ discordId: '2', userId: other.id });
     const { id } = await app.createMeme(korra.id);
 
     for (const as of [other, { discordId: '2' }]) {
@@ -242,12 +237,12 @@ describe('Comments', () => {
 
     await app.send('put', `/meme/edit/${id}`, { as: other, body: edit });
     await app.send('delete', `/meme/delete/${id}`, { as: other });
-    expect(await app.prisma.comment.findUnique({ where: { id } })).toMatchObject({ text: 'Nice' });
+    expect(await app.prisma.orm.Comment.where({ id }).first()).toMatchObject({ text: 'Nice' });
 
     const { body } = await app.send('put', `/meme/edit/${id}`, { as: korra, body: edit });
     expect(body).toMatchObject({ id, text: 'Edited', edited: true });
     expect((await app.send('delete', `/meme/delete/${id}`, { as: korra })).body.id).toBeTruthy();
-    expect(await app.prisma.comment.count()).toBe(0);
+    expect(await app.count('Comment')).toBe(0);
   });
 
   test("Aren't counted once a moderator removed them", async () => {

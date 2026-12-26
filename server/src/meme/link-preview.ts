@@ -7,7 +7,7 @@ type PreviewedMeme = {
   id: number;
   title: string;
   url: string | null;
-  author: { username: string };
+  author: { username: string } | null;
 };
 
 /** A page that only has what other sites show for a link to a post. People never get to see it. */
@@ -19,7 +19,7 @@ export const linkPreview = ({ id, title, url, author }: PreviewedMeme) => {
     'og:type': 'article',
     'og:url': `${SITE}/meme/${id}`,
     'og:title': title,
-    'og:description': `Posted by ${author.username}`,
+    'og:description': `Posted by ${author!.username}`,
     'og:image': image,
     'twitter:card': 'summary_large_image',
   };

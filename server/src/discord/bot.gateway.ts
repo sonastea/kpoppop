@@ -87,13 +87,7 @@ export class BotGateway {
             .setDisabled(false)
         );
 
-        await this.memeService.updateMeme({
-          where: { id: parseInt(memeId) },
-          data: {
-            active: true,
-            flagged: false,
-          },
-        });
+        await this.memeService.updateMeme(parseInt(memeId), { active: true, flagged: false });
 
         await interaction.update({ components: [row] });
         await interaction.editReply(`${user.displayName} approved memeId: ${memeId}`);
@@ -111,13 +105,7 @@ export class BotGateway {
             .setDisabled(true)
         );
 
-        await this.memeService.updateMeme({
-          where: { id: parseInt(memeId) },
-          data: {
-            active: false,
-            flagged: true,
-          },
-        });
+        await this.memeService.updateMeme(parseInt(memeId), { active: false, flagged: true });
 
         await interaction.update({ components: [row] });
         await interaction.editReply(`${user.displayName} denied memeId: ${memeId}`);

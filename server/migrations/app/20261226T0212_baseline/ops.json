@@ -1,0 +1,2533 @@
+[
+  {
+    "id": "schema.kpoppop",
+    "label": "Create schema \"kpoppop\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"kpoppop\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"kpoppop\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemeResource",
+    "label": "Create enum type \"MemeResource\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "type",
+        "name": "MemeResource"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemeResource\"",
+        "sql": "CREATE TYPE \"kpoppop\".\"MemeResource\" AS ENUM ('URL', 'PATH')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.Role",
+    "label": "Create enum type \"Role\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "type",
+        "name": "Role"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"Role\"",
+        "sql": "CREATE TYPE \"kpoppop\".\"Role\" AS ENUM ('USER', 'MODERATOR', 'ADMIN')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.UserStatus",
+    "label": "Create enum type \"UserStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "type",
+        "name": "UserStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"UserStatus\"",
+        "sql": "CREATE TYPE \"kpoppop\".\"UserStatus\" AS ENUM ('ACTIVE', 'BANNED', 'SUSPENDED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.Comment",
+    "label": "Create table \"Comment\"",
+    "summary": "Creates table \"Comment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Comment\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Comment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Comment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Comment\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"Comment\" (\n  \"active\" bool DEFAULT true NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"edited\" bool DEFAULT false NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"memeId\" int4 NOT NULL,\n  \"text\" character varying(640) NOT NULL,\n  \"updatedAt\" timestamptz,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Comment\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Comment\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Comment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Conversation",
+    "label": "Create table \"Conversation\"",
+    "summary": "Creates table \"Conversation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Conversation\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Conversation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Conversation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Conversation\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"Conversation\" (\n  \"convid\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"flagged\" bool DEFAULT false NOT NULL,\n  \"id\" BIGSERIAL NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Conversation\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Conversation\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Conversation\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.DiscordUser",
+    "label": "Create table \"DiscordUser\"",
+    "summary": "Creates table \"DiscordUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "DiscordUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"DiscordUser\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"DiscordUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"DiscordUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"DiscordUser\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"DiscordUser\" (\n  \"accessToken\" text,\n  \"discordId\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"refreshToken\" text,\n  \"userId\" int4,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"DiscordUser\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"DiscordUser\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"DiscordUser\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.EmailToken",
+    "label": "Create table \"EmailToken\"",
+    "summary": "Creates table \"EmailToken\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "EmailToken"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"EmailToken\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"EmailToken\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"EmailToken\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"EmailToken\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"EmailToken\" (\n  \"active\" bool DEFAULT true NOT NULL,\n  \"token\" text NOT NULL,\n  PRIMARY KEY (\"token\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"EmailToken\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"EmailToken\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"EmailToken\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Meme",
+    "label": "Create table \"Meme\"",
+    "summary": "Creates table \"Meme\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "Meme"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Meme\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Meme\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Meme\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Meme\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"Meme\" (\n  \"active\" bool DEFAULT true NOT NULL,\n  \"authorId\" int4 NOT NULL,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"flagged\" bool DEFAULT false NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"path\" text,\n  \"resource\" \"kpoppop\".\"MemeResource\" NOT NULL,\n  \"title\" character varying(320) NOT NULL,\n  \"updatedAt\" timestamptz,\n  \"updatedBy\" text,\n  \"url\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Meme\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Meme\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Meme\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Message",
+    "label": "Create table \"Message\"",
+    "summary": "Creates table \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Message\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Message\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"Message\" (\n  \"content\" text NOT NULL,\n  \"convId\" uuid,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"fromSelf\" bool DEFAULT false NOT NULL,\n  \"id\" BIGSERIAL NOT NULL,\n  \"read\" bool DEFAULT false NOT NULL,\n  \"recipientId\" int4 NOT NULL,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Message\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Message\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ReportComment",
+    "label": "Create table \"ReportComment\"",
+    "summary": "Creates table \"ReportComment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "ReportComment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ReportComment\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"ReportComment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ReportComment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ReportComment\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"ReportComment\" (\n  \"commentId\" int4 NOT NULL,\n  \"description\" text NOT NULL,\n  \"id\" BIGSERIAL NOT NULL,\n  \"reporterId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ReportComment\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"ReportComment\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ReportComment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ReportMeme",
+    "label": "Create table \"ReportMeme\"",
+    "summary": "Creates table \"ReportMeme\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "ReportMeme"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ReportMeme\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"ReportMeme\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ReportMeme\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ReportMeme\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"ReportMeme\" (\n  \"description\" text NOT NULL,\n  \"id\" BIGSERIAL NOT NULL,\n  \"memeId\" int4 NOT NULL,\n  \"reporterId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ReportMeme\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"ReportMeme\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ReportMeme\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ReportUser",
+    "label": "Create table \"ReportUser\"",
+    "summary": "Creates table \"ReportUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "ReportUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ReportUser\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"ReportUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ReportUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ReportUser\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"ReportUser\" (\n  \"description\" text NOT NULL,\n  \"id\" BIGSERIAL NOT NULL,\n  \"reporterId\" int4 NOT NULL,\n  \"userId\" int4 NOT NULL,\n  \"username\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ReportUser\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"ReportUser\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ReportUser\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Session",
+    "label": "Create table \"Session\"",
+    "summary": "Creates table \"Session\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "Session"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Session\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Session\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Session\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Session\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"Session\" (\n  \"data\" text NOT NULL,\n  \"expiresAt\" timestamptz NOT NULL,\n  \"id\" text NOT NULL,\n  \"sid\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Session\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Session\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Session\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.SocialMedia",
+    "label": "Create table \"SocialMedia\"",
+    "summary": "Creates table \"SocialMedia\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "SocialMedia"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"SocialMedia\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"SocialMedia\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"SocialMedia\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"SocialMedia\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"SocialMedia\" (\n  \"id\" SERIAL NOT NULL,\n  \"title\" text,\n  \"url\" text NOT NULL,\n  \"userId\" int4 NOT NULL,\n  \"uuid\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"SocialMedia\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"SocialMedia\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"SocialMedia\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.User",
+    "label": "Create table \"User\"",
+    "summary": "Creates table \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"User\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"User\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"User\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"User\" (\n  \"banner\" text,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"displayname\" text,\n  \"email\" text NOT NULL,\n  \"emailVerified\" bool DEFAULT false NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"password\" text,\n  \"photo\" text,\n  \"refreshtoken\" text,\n  \"role\" \"kpoppop\".\"Role\" DEFAULT 'USER'::\"kpoppop\".\"Role\" NOT NULL,\n  \"status\" \"kpoppop\".\"UserStatus\" DEFAULT 'ACTIVE'::\"kpoppop\".\"UserStatus\" NOT NULL,\n  \"updatedAt\" timestamptz,\n  \"username\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"User\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"User\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"User\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.UserMemeLike",
+    "label": "Create table \"UserMemeLike\"",
+    "summary": "Creates table \"UserMemeLike\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "UserMemeLike"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"UserMemeLike\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"UserMemeLike\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"UserMemeLike\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"UserMemeLike\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"UserMemeLike\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"memeId\" int4 NOT NULL,\n  \"updatedAt\" timestamptz,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"UserMemeLike\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"UserMemeLike\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"UserMemeLike\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table._ConversationToUser",
+    "label": "Create table \"_ConversationToUser\"",
+    "summary": "Creates table \"_ConversationToUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "table",
+        "name": "_ConversationToUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"_ConversationToUser\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"_ConversationToUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"_ConversationToUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"_ConversationToUser\"",
+        "sql": "CREATE TABLE \"kpoppop\".\"_ConversationToUser\" (\n  \"A\" int8 NOT NULL,\n  \"B\" int4 NOT NULL,\n  CONSTRAINT \"_ConversationToUser_AB_pkey\" PRIMARY KEY (\"A\", \"B\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"_ConversationToUser\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"_ConversationToUser\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"_ConversationToUser\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.Comment.Comment_memeId_idx",
+    "label": "Create index \"Comment_memeId_idx\" on \"Comment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "Comment_memeId_idx",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Comment_memeId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Comment_memeId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Comment_memeId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Comment_memeId_idx\"",
+        "sql": "CREATE INDEX \"Comment_memeId_idx\" ON \"kpoppop\".\"Comment\" (\"memeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Comment_memeId_idx\" exists on \"Comment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Comment_memeId_idx\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"Comment\"",
+          "btree",
+          "[\"memeId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Conversation.Conversation_convid_key",
+    "label": "Create index \"Conversation_convid_key\" on \"Conversation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "Conversation_convid_key",
+        "table": "Conversation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Conversation_convid_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Conversation_convid_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Conversation_convid_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Conversation_convid_key\"",
+        "sql": "CREATE UNIQUE INDEX \"Conversation_convid_key\" ON \"kpoppop\".\"Conversation\" (\"convid\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Conversation_convid_key\" exists on \"Conversation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Conversation_convid_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"Conversation\"",
+          "btree",
+          "[\"convid\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.DiscordUser.DiscordUser_discordId_key",
+    "label": "Create index \"DiscordUser_discordId_key\" on \"DiscordUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "DiscordUser_discordId_key",
+        "table": "DiscordUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"DiscordUser_discordId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"DiscordUser_discordId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"DiscordUser_discordId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"DiscordUser_discordId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"DiscordUser_discordId_key\" ON \"kpoppop\".\"DiscordUser\" (\"discordId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"DiscordUser_discordId_key\" exists on \"DiscordUser\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"DiscordUser_discordId_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"DiscordUser\"",
+          "btree",
+          "[\"discordId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.DiscordUser.DiscordUser_userId_key",
+    "label": "Create index \"DiscordUser_userId_key\" on \"DiscordUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "DiscordUser_userId_key",
+        "table": "DiscordUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"DiscordUser_userId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"DiscordUser_userId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"DiscordUser_userId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"DiscordUser_userId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"DiscordUser_userId_key\" ON \"kpoppop\".\"DiscordUser\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"DiscordUser_userId_key\" exists on \"DiscordUser\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"DiscordUser_userId_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"DiscordUser\"",
+          "btree",
+          "[\"userId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.EmailToken.EmailToken_token_key",
+    "label": "Create index \"EmailToken_token_key\" on \"EmailToken\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "EmailToken_token_key",
+        "table": "EmailToken"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"EmailToken_token_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"EmailToken_token_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"EmailToken_token_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"EmailToken_token_key\"",
+        "sql": "CREATE UNIQUE INDEX \"EmailToken_token_key\" ON \"kpoppop\".\"EmailToken\" (\"token\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"EmailToken_token_key\" exists on \"EmailToken\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"EmailToken_token_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"EmailToken\"",
+          "btree",
+          "[\"token\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Meme.Meme_authorId_idx",
+    "label": "Create index \"Meme_authorId_idx\" on \"Meme\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "Meme_authorId_idx",
+        "table": "Meme"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Meme_authorId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Meme_authorId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Meme_authorId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Meme_authorId_idx\"",
+        "sql": "CREATE INDEX \"Meme_authorId_idx\" ON \"kpoppop\".\"Meme\" (\"authorId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Meme_authorId_idx\" exists on \"Meme\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Meme_authorId_idx\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"Meme\"",
+          "btree",
+          "[\"authorId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_convId_createdAt_idx",
+    "label": "Create index \"Message_convId_createdAt_idx\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "Message_convId_createdAt_idx",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_convId_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message_convId_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Message_convId_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_convId_createdAt_idx\"",
+        "sql": "CREATE INDEX \"Message_convId_createdAt_idx\" ON \"kpoppop\".\"Message\" (\"convId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_convId_createdAt_idx\" exists on \"Message\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message_convId_createdAt_idx\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"Message\"",
+          "btree",
+          "[\"convId\",\"createdAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_recipientId_read_idx",
+    "label": "Create index \"Message_recipientId_read_idx\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "Message_recipientId_read_idx",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_recipientId_read_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message_recipientId_read_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Message_recipientId_read_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_recipientId_read_idx\"",
+        "sql": "CREATE INDEX \"Message_recipientId_read_idx\" ON \"kpoppop\".\"Message\" (\"recipientId\", \"read\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_recipientId_read_idx\" exists on \"Message\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message_recipientId_read_idx\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"Message\"",
+          "btree",
+          "[\"recipientId\",\"read\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Session.Session_sid_key",
+    "label": "Create index \"Session_sid_key\" on \"Session\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "Session_sid_key",
+        "table": "Session"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Session_sid_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Session_sid_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Session_sid_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Session_sid_key\"",
+        "sql": "CREATE UNIQUE INDEX \"Session_sid_key\" ON \"kpoppop\".\"Session\" (\"sid\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Session_sid_key\" exists on \"Session\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Session_sid_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"Session\"",
+          "btree",
+          "[\"sid\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SocialMedia.SocialMedia_userId_idx",
+    "label": "Create index \"SocialMedia_userId_idx\" on \"SocialMedia\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "SocialMedia_userId_idx",
+        "table": "SocialMedia"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SocialMedia_userId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"SocialMedia_userId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"SocialMedia_userId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SocialMedia_userId_idx\"",
+        "sql": "CREATE INDEX \"SocialMedia_userId_idx\" ON \"kpoppop\".\"SocialMedia\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SocialMedia_userId_idx\" exists on \"SocialMedia\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"SocialMedia_userId_idx\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"SocialMedia\"",
+          "btree",
+          "[\"userId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SocialMedia.SocialMedia_uuid_key",
+    "label": "Create index \"SocialMedia_uuid_key\" on \"SocialMedia\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "SocialMedia_uuid_key",
+        "table": "SocialMedia"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SocialMedia_uuid_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"SocialMedia_uuid_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"SocialMedia_uuid_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SocialMedia_uuid_key\"",
+        "sql": "CREATE UNIQUE INDEX \"SocialMedia_uuid_key\" ON \"kpoppop\".\"SocialMedia\" (\"uuid\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SocialMedia_uuid_key\" exists on \"SocialMedia\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"SocialMedia_uuid_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"SocialMedia\"",
+          "btree",
+          "[\"uuid\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.User.User_email_key",
+    "label": "Create index \"User_email_key\" on \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "User_email_key",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"User_email_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"User_email_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"User_email_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"User_email_key\"",
+        "sql": "CREATE UNIQUE INDEX \"User_email_key\" ON \"kpoppop\".\"User\" (\"email\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"User_email_key\" exists on \"User\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"User_email_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"User\"",
+          "btree",
+          "[\"email\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.User.User_username_key",
+    "label": "Create index \"User_username_key\" on \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "User_username_key",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"User_username_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"User_username_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"User_username_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"User_username_key\"",
+        "sql": "CREATE UNIQUE INDEX \"User_username_key\" ON \"kpoppop\".\"User\" (\"username\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"User_username_key\" exists on \"User\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"User_username_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"User\"",
+          "btree",
+          "[\"username\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.UserMemeLike.UserMemeLike_memeId_idx",
+    "label": "Create index \"UserMemeLike_memeId_idx\" on \"UserMemeLike\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "UserMemeLike_memeId_idx",
+        "table": "UserMemeLike"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"UserMemeLike_memeId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"UserMemeLike_memeId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"UserMemeLike_memeId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"UserMemeLike_memeId_idx\"",
+        "sql": "CREATE INDEX \"UserMemeLike_memeId_idx\" ON \"kpoppop\".\"UserMemeLike\" (\"memeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"UserMemeLike_memeId_idx\" exists on \"UserMemeLike\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"UserMemeLike_memeId_idx\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"UserMemeLike\"",
+          "btree",
+          "[\"memeId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.UserMemeLike.UserMemeLike_userId_memeId_key",
+    "label": "Create index \"UserMemeLike_userId_memeId_key\" on \"UserMemeLike\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "UserMemeLike_userId_memeId_key",
+        "table": "UserMemeLike"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"UserMemeLike_userId_memeId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"UserMemeLike_userId_memeId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"UserMemeLike_userId_memeId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"UserMemeLike_userId_memeId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"UserMemeLike_userId_memeId_key\" ON \"kpoppop\".\"UserMemeLike\" (\"userId\", \"memeId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"UserMemeLike_userId_memeId_key\" exists on \"UserMemeLike\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"UserMemeLike_userId_memeId_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"UserMemeLike\"",
+          "btree",
+          "[\"userId\",\"memeId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index._ConversationToUser._ConversationToUser_B_index",
+    "label": "Create index \"_ConversationToUser_B_index\" on \"_ConversationToUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "_ConversationToUser_B_index",
+        "table": "_ConversationToUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"_ConversationToUser_B_index\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"_ConversationToUser_B_index\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"_ConversationToUser_B_index\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"_ConversationToUser_B_index\"",
+        "sql": "CREATE INDEX \"_ConversationToUser_B_index\" ON \"kpoppop\".\"_ConversationToUser\" (\"B\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"_ConversationToUser_B_index\" exists on \"_ConversationToUser\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"_ConversationToUser_B_index\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"_ConversationToUser\"",
+          "btree",
+          "[\"B\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Comment.Comment_memeId_fkey",
+    "label": "Add foreign key \"Comment_memeId_fkey\" on \"Comment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "Comment_memeId_fkey",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Comment_memeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Comment_memeId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Comment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Comment_memeId_fkey\" on \"Comment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Comment_memeId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"Comment\"\nADD CONSTRAINT \"Comment_memeId_fkey\"\nFOREIGN KEY (\"memeId\")\nREFERENCES \"kpoppop\".\"Meme\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Comment_memeId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Comment_memeId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Comment\"",
+          "f",
+          "[\"memeId\"]",
+          "\"kpoppop\".\"Meme\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Comment.Comment_userId_fkey",
+    "label": "Add foreign key \"Comment_userId_fkey\" on \"Comment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "Comment_userId_fkey",
+        "table": "Comment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Comment_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Comment_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Comment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Comment_userId_fkey\" on \"Comment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Comment_userId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"Comment\"\nADD CONSTRAINT \"Comment_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Comment_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Comment_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Comment\"",
+          "f",
+          "[\"userId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.DiscordUser.DiscordUser_userId_fkey",
+    "label": "Add foreign key \"DiscordUser_userId_fkey\" on \"DiscordUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "DiscordUser_userId_fkey",
+        "table": "DiscordUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"DiscordUser_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "DiscordUser_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"DiscordUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"DiscordUser_userId_fkey\" on \"DiscordUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"DiscordUser_userId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"DiscordUser\"\nADD CONSTRAINT \"DiscordUser_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"DiscordUser_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "DiscordUser_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"DiscordUser\"",
+          "f",
+          "[\"userId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Meme.Meme_authorId_fkey",
+    "label": "Add foreign key \"Meme_authorId_fkey\" on \"Meme\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "Meme_authorId_fkey",
+        "table": "Meme"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Meme_authorId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Meme_authorId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Meme\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Meme_authorId_fkey\" on \"Meme\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Meme_authorId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"Meme\"\nADD CONSTRAINT \"Meme_authorId_fkey\"\nFOREIGN KEY (\"authorId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Meme_authorId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Meme_authorId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Meme\"",
+          "f",
+          "[\"authorId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Message.Message_convId_fkey",
+    "label": "Add foreign key \"Message_convId_fkey\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "Message_convId_fkey",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Message_convId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_convId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Message_convId_fkey\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Message_convId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"Message\"\nADD CONSTRAINT \"Message_convId_fkey\"\nFOREIGN KEY (\"convId\")\nREFERENCES \"kpoppop\".\"Conversation\" (\"convid\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Message_convId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Message_convId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Message\"",
+          "f",
+          "[\"convId\"]",
+          "\"kpoppop\".\"Conversation\"",
+          "[\"convid\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Message.Message_recipientId_fkey",
+    "label": "Add foreign key \"Message_recipientId_fkey\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "Message_recipientId_fkey",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Message_recipientId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_recipientId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Message_recipientId_fkey\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Message_recipientId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"Message\"\nADD CONSTRAINT \"Message_recipientId_fkey\"\nFOREIGN KEY (\"recipientId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Message_recipientId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Message_recipientId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Message\"",
+          "f",
+          "[\"recipientId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Message.Message_userId_fkey",
+    "label": "Add foreign key \"Message_userId_fkey\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "Message_userId_fkey",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Message_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Message_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Message_userId_fkey\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Message_userId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"Message\"\nADD CONSTRAINT \"Message_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Message_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Message_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"Message\"",
+          "f",
+          "[\"userId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ReportComment.ReportComment_commentId_fkey",
+    "label": "Add foreign key \"ReportComment_commentId_fkey\" on \"ReportComment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "ReportComment_commentId_fkey",
+        "table": "ReportComment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ReportComment_commentId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ReportComment_commentId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportComment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ReportComment_commentId_fkey\" on \"ReportComment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ReportComment_commentId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"ReportComment\"\nADD CONSTRAINT \"ReportComment_commentId_fkey\"\nFOREIGN KEY (\"commentId\")\nREFERENCES \"kpoppop\".\"Comment\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ReportComment_commentId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ReportComment_commentId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportComment\"",
+          "f",
+          "[\"commentId\"]",
+          "\"kpoppop\".\"Comment\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ReportComment.ReportComment_reporterId_fkey",
+    "label": "Add foreign key \"ReportComment_reporterId_fkey\" on \"ReportComment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "ReportComment_reporterId_fkey",
+        "table": "ReportComment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ReportComment_reporterId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ReportComment_reporterId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportComment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ReportComment_reporterId_fkey\" on \"ReportComment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ReportComment_reporterId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"ReportComment\"\nADD CONSTRAINT \"ReportComment_reporterId_fkey\"\nFOREIGN KEY (\"reporterId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ReportComment_reporterId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ReportComment_reporterId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportComment\"",
+          "f",
+          "[\"reporterId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ReportMeme.ReportMeme_memeId_fkey",
+    "label": "Add foreign key \"ReportMeme_memeId_fkey\" on \"ReportMeme\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "ReportMeme_memeId_fkey",
+        "table": "ReportMeme"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ReportMeme_memeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ReportMeme_memeId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportMeme\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ReportMeme_memeId_fkey\" on \"ReportMeme\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ReportMeme_memeId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"ReportMeme\"\nADD CONSTRAINT \"ReportMeme_memeId_fkey\"\nFOREIGN KEY (\"memeId\")\nREFERENCES \"kpoppop\".\"Meme\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ReportMeme_memeId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ReportMeme_memeId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportMeme\"",
+          "f",
+          "[\"memeId\"]",
+          "\"kpoppop\".\"Meme\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ReportMeme.ReportMeme_reporterId_fkey",
+    "label": "Add foreign key \"ReportMeme_reporterId_fkey\" on \"ReportMeme\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "ReportMeme_reporterId_fkey",
+        "table": "ReportMeme"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ReportMeme_reporterId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ReportMeme_reporterId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportMeme\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ReportMeme_reporterId_fkey\" on \"ReportMeme\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ReportMeme_reporterId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"ReportMeme\"\nADD CONSTRAINT \"ReportMeme_reporterId_fkey\"\nFOREIGN KEY (\"reporterId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ReportMeme_reporterId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ReportMeme_reporterId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportMeme\"",
+          "f",
+          "[\"reporterId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ReportUser.ReportUser_reporterId_fkey",
+    "label": "Add foreign key \"ReportUser_reporterId_fkey\" on \"ReportUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "ReportUser_reporterId_fkey",
+        "table": "ReportUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ReportUser_reporterId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ReportUser_reporterId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ReportUser_reporterId_fkey\" on \"ReportUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ReportUser_reporterId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"ReportUser\"\nADD CONSTRAINT \"ReportUser_reporterId_fkey\"\nFOREIGN KEY (\"reporterId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ReportUser_reporterId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ReportUser_reporterId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportUser\"",
+          "f",
+          "[\"reporterId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ReportUser.ReportUser_userId_fkey",
+    "label": "Add foreign key \"ReportUser_userId_fkey\" on \"ReportUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "ReportUser_userId_fkey",
+        "table": "ReportUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ReportUser_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ReportUser_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ReportUser_userId_fkey\" on \"ReportUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ReportUser_userId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"ReportUser\"\nADD CONSTRAINT \"ReportUser_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ReportUser_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ReportUser_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"ReportUser\"",
+          "f",
+          "[\"userId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.SocialMedia.SocialMedia_userId_fkey",
+    "label": "Add foreign key \"SocialMedia_userId_fkey\" on \"SocialMedia\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "SocialMedia_userId_fkey",
+        "table": "SocialMedia"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"SocialMedia_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "SocialMedia_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"SocialMedia\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"SocialMedia_userId_fkey\" on \"SocialMedia\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"SocialMedia_userId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"SocialMedia\"\nADD CONSTRAINT \"SocialMedia_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"SocialMedia_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "SocialMedia_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"SocialMedia\"",
+          "f",
+          "[\"userId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.UserMemeLike.UserMemeLike_memeId_fkey",
+    "label": "Add foreign key \"UserMemeLike_memeId_fkey\" on \"UserMemeLike\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "UserMemeLike_memeId_fkey",
+        "table": "UserMemeLike"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"UserMemeLike_memeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserMemeLike_memeId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"UserMemeLike\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"UserMemeLike_memeId_fkey\" on \"UserMemeLike\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"UserMemeLike_memeId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"UserMemeLike\"\nADD CONSTRAINT \"UserMemeLike_memeId_fkey\"\nFOREIGN KEY (\"memeId\")\nREFERENCES \"kpoppop\".\"Meme\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"UserMemeLike_memeId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "UserMemeLike_memeId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"UserMemeLike\"",
+          "f",
+          "[\"memeId\"]",
+          "\"kpoppop\".\"Meme\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.UserMemeLike.UserMemeLike_userId_fkey",
+    "label": "Add foreign key \"UserMemeLike_userId_fkey\" on \"UserMemeLike\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "UserMemeLike_userId_fkey",
+        "table": "UserMemeLike"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"UserMemeLike_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "UserMemeLike_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"UserMemeLike\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"UserMemeLike_userId_fkey\" on \"UserMemeLike\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"UserMemeLike_userId_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"UserMemeLike\"\nADD CONSTRAINT \"UserMemeLike_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"UserMemeLike_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "UserMemeLike_userId_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"UserMemeLike\"",
+          "f",
+          "[\"userId\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey._ConversationToUser._ConversationToUser_B_fkey",
+    "label": "Add foreign key \"_ConversationToUser_B_fkey\" on \"_ConversationToUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "_ConversationToUser_B_fkey",
+        "table": "_ConversationToUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"_ConversationToUser_B_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "_ConversationToUser_B_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"_ConversationToUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"_ConversationToUser_B_fkey\" on \"_ConversationToUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"_ConversationToUser_B_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"_ConversationToUser\"\nADD CONSTRAINT \"_ConversationToUser_B_fkey\"\nFOREIGN KEY (\"B\")\nREFERENCES \"kpoppop\".\"User\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"_ConversationToUser_B_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "_ConversationToUser_B_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"_ConversationToUser\"",
+          "f",
+          "[\"B\"]",
+          "\"kpoppop\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey._ConversationToUser._ConversationToUser_A_fkey",
+    "label": "Add foreign key \"_ConversationToUser_A_fkey\" on \"_ConversationToUser\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "foreignKey",
+        "name": "_ConversationToUser_A_fkey",
+        "table": "_ConversationToUser"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"_ConversationToUser_A_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "_ConversationToUser_A_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"_ConversationToUser\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"_ConversationToUser_A_fkey\" on \"_ConversationToUser\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"_ConversationToUser_A_fkey\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"_ConversationToUser\"\nADD CONSTRAINT \"_ConversationToUser_A_fkey\"\nFOREIGN KEY (\"A\")\nREFERENCES \"kpoppop\".\"Conversation\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"_ConversationToUser_A_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "_ConversationToUser_A_fkey",
+          "kpoppop",
+          "\"kpoppop\".\"_ConversationToUser\"",
+          "f",
+          "[\"A\"]",
+          "\"kpoppop\".\"Conversation\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trigger.Meme.new_meme_insert",
+    "label": "Create trigger \"new_meme_insert\" on \"Meme\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function \"notify_new_meme\"",
+        "sql": "CREATE OR REPLACE FUNCTION \"kpoppop\".notify_new_meme()\n  RETURNS trigger AS $$\nBEGIN\n  PERFORM pg_notify('new_meme', row_to_json(NEW)::text);\n  RETURN NEW;\nEND;\n$$ LANGUAGE plpgsql"
+      },
+      {
+        "description": "create trigger \"new_meme_insert\"",
+        "sql": "CREATE TRIGGER new_meme_insert AFTER INSERT ON \"kpoppop\".\"Meme\"\n  FOR EACH ROW\n  WHEN (NEW.flagged IS TRUE)\n  EXECUTE FUNCTION \"kpoppop\".notify_new_meme()"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "trigger \"new_meme_insert\" exists",
+        "sql": "SELECT EXISTS (\n  SELECT 1 FROM pg_trigger\n  WHERE tgname = 'new_meme_insert' AND tgrelid = to_regclass('\"kpoppop\".\"Meme\"')\n)"
+      }
+    ]
+  }
+]

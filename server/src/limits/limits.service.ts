@@ -88,7 +88,7 @@ export class LimitsService implements ThrottlerStorage, OnModuleDestroy {
 
   private onFailure(error: Error) {
     if (!this.isFailing) this.logger.error(`Counting in memory without Redis: ${error.message}`);
-    this.isFailing = this.redis.status !== 'ready';
+    this.isFailing = this.redis?.status !== 'ready';
   }
 
   private incrementMemory(

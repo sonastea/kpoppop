@@ -27,7 +27,7 @@ export const cookie: CookieOptions = {
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   httpOnly: true,
   secure: true,
-  domain: process.env.NODE_ENV === 'production' ? '.kpoppop.com' : null,
+  domain: process.env.NODE_ENV === 'production' ? '.kpoppop.com' : undefined,
   sameSite: process.env.NODE_ENV === 'production' ? 'lax' : 'none',
 };
 
@@ -35,7 +35,7 @@ const sessionOpts: SessionOptions = {
   resave: false,
   saveUninitialized: false,
   store: prismaSessionStore,
-  secret: process.env.SESSION_SECRET_KEY,
+  secret: process.env.SESSION_SECRET_KEY!,
 };
 
 const httpsOptions = {
@@ -88,7 +88,7 @@ async function bootstrap() {
       },
     });
 
-    await app.listen(process.env.PORT, () => whatMode(app.get(MyLogger)));
+    await app.listen(process.env.PORT!, () => whatMode(app.get(MyLogger)));
   } else {
     const app = await configureApp({
       cors: {
@@ -97,7 +97,7 @@ async function bootstrap() {
       },
     });
 
-    await app.listen(process.env.PORT, () => whatMode(app.get(MyLogger)));
+    await app.listen(process.env.PORT!, () => whatMode(app.get(MyLogger)));
   }
 }
 bootstrap();

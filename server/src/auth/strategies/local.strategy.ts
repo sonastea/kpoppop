@@ -6,12 +6,11 @@ import {
 } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { minutes } from '@nestjs/throttler';
-import { Prisma } from '@prisma/client';
 import { createHash } from 'crypto';
 import { Request } from 'express';
 import { Strategy } from 'passport-local';
 import { LimitsService } from 'src/limits/limits.service';
-import { AuthService } from '../auth.service';
+import { AuthService, LoggedInUser } from '../auth.service';
 import { CaptchaService } from '../captcha.service';
 import { BANNED_MESSAGE } from '../guards/session.guard';
 
@@ -29,11 +28,7 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
     super({ passReqToCallback: true });
   }
 
-  async validate(
-    req: Request,
-    username: unknown,
-    password: unknown
-  ): Promise<Prisma.UserWhereInput> {
+  async validate(req: Request, username: unknown, password: unknown): Promise<LoggedInUser> {
     if (typeof username !== 'string' || typeof password !== 'string') {
       throw new UnauthorizedException();
     }

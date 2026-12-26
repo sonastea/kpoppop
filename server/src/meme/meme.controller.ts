@@ -20,19 +20,16 @@ import { randomUUID } from 'crypto';
 import { getStorage } from 'firebase-admin/storage';
 import { Response } from 'express';
 import { MemeService } from './meme.service';
-import { Comment, Meme, MemeResource, Prisma } from '@prisma/client';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { SessionGuard } from 'src/auth/guards/session.guard';
-import { whereSessionUser } from 'src/auth/session-user';
+import { findSessionUserId } from 'src/auth/session-user';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { PrismaService } from 'src/database/prisma.service';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
-import { UserProfileData } from 'src/user/user.service';
 import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
 import { FileSizeExtValidator } from './pipes/file-size-ext';
 import { linkPreview } from './link-preview';
-import { withCounts } from './with-counts';
 
 const photoBaseUrl = 'https://ik.imagekit.io/qxhlbjhesx/';
 
@@ -57,28 +54,9 @@ export class MemeController {
   ): Promise<any> {
     // Only pick these, the body could contain any other field of a meme
     const { title, url, flagged } = body;
-    let data: any;
-    if (session.passport.user.id) {
-      data = { title, url, flagged, authorId: session.passport.user.id };
-    } else {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: session.passport.user.discordId,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-      data = { title, url, flagged, authorId: user.id };
-    }
-    data.resource = MemeResource.URL;
-
-    if (body.url.length > 0) {
-      data.url = body.url;
-      delete data.file;
-    }
+    if (url === undefined) throw new Error('Needs a URL, which can be empty.');
+    const authorId = await findSessionUserId(this.prisma, session.passport.user);
+    const data: any = { title, url, flagged, authorId, resource: 'URL' };
 
     // Parse flagged into a boolean
     if (data.flagged === 'true') {
@@ -107,16 +85,7 @@ export class MemeController {
       data.url = url;
     }
 
-    const meme = await this.memeService.createMeme(data, {
-      author: {
-        select: { username: true },
-      },
-      flagged: true,
-      authorId: true,
-      id: true,
-      title: true,
-      url: true,
-    });
+    const meme = await this.memeService.createMeme(data);
 
     if (meme) {
       return res.status(201).json(meme);
@@ -129,8 +98,7 @@ export class MemeController {
   @Throttle({ default: { limit: 15, ttl: seconds(60) } })
   @Put('remove/:id')
   async removeMeme(@Param('id') memeId: string, @Session() session: Record<string, any>) {
-    const author = whereSessionUser(session.passport.user);
-    return await this.memeService.removeMeme(parseInt(memeId), author);
+    return await this.memeService.removeMeme(parseInt(memeId), session.passport.user);
   }
 
   @Post('posts')
@@ -139,36 +107,10 @@ export class MemeController {
     @Body() body: { cursor: number },
     @Session() session?: Record<string, any>
   ): Promise<any> {
-    const queryOptions: Prisma.MemeFindManyArgs = {
-      orderBy: {
-        id: 'desc',
-      },
-      select: {
-        author: {
-          select: { username: true, photo: true },
-        },
-        active: true,
-        authorId: true,
-        id: true,
-        title: true,
-        url: true,
-        createdAt: true,
-        likes: {
-          where: { user: whereSessionUser(session.passport?.user) },
-          select: { userId: true },
-        },
-      },
-      where: {
-        active: { equals: true },
-        flagged: { equals: false },
-      },
-    };
-
-    // Not with `cursor`, which skips a post when the last one was hidden in the meantime
-    if (body.cursor !== 0) queryOptions.where.id = { lt: body.cursor };
-    const take = body.cursor === 0 ? 15 : 7;
-    const memes = await this.memeService.posts({ take, ...queryOptions });
-    return await withCounts(this.prisma, memes);
+    const cursor = typeof body.cursor === 'number' ? Math.trunc(body.cursor) : body.cursor;
+    if (cursor === null) throw new TypeError('The cursor has to be a number.');
+    const page = cursor === 0 ? { take: 15 } : { before: cursor, take: 7 };
+    return await this.memeService.posts({ ...page, sessionUser: session?.passport?.user });
   }
 
   // Has to come before `:id`
@@ -185,12 +127,9 @@ export class MemeController {
   @SkipThrottle()
   @Header('Content-Type', 'text/html; charset=utf-8')
   async getLinkPreview(@Param('id', ParseIntPipe) id: number): Promise<string> {
-    const meme = await this.memeService.post({
-      where: { id, active: { equals: true }, flagged: { equals: false } },
-      select: { id: true, title: true, url: true, author: { select: { username: true } } },
-    });
+    const meme = await this.memeService.preview(id);
     if (!meme) throw new NotFoundException('Post not found.');
-    return linkPreview(meme as any);
+    return linkPreview(meme);
   }
 
   @Get(':id')
@@ -198,67 +137,20 @@ export class MemeController {
   async getMeme(
     @Param('id') id: string,
     @Session() session?: Record<string, any>
-  ): Promise<Meme | object> {
-    const meme = await this.memeService.post({
-      where: {
-        id: parseInt(id),
-        active: { equals: true },
-        flagged: { equals: false },
-      },
-      select: {
-        author: {
-          select: { id: true, username: true, photo: true },
-        },
-        id: true,
-        title: true,
-        url: true,
-        createdAt: true,
-        likes: {
-          where: { user: whereSessionUser(session.passport?.user) },
-          select: { id: true },
-        },
-        _count: {
-          select: {
-            comments: { where: { active: true } },
-            likes: true,
-          },
-        },
-        comments: {
-          orderBy: {
-            createdAt: 'desc',
-          },
-          select: {
-            id: true,
-            text: true,
-            createdAt: true,
-            updatedAt: true,
-            edited: true,
-            user: {
-              select: {
-                ...UserProfileData,
-              },
-            },
-          },
-          where: {
-            active: { equals: true },
-          },
-        },
-      },
-    });
-    if (meme === null) return {};
-    return meme;
+  ): Promise<object> {
+    return (await this.memeService.post(parseInt(id), session?.passport?.user)) ?? {};
   }
 
   @Get('likes/:id')
   @SkipThrottle()
   getTotalLikes(@Param('id') id: string): Promise<any> {
-    return this.memeService.totalLikes({ where: { id: parseInt(id) } });
+    return this.memeService.totalLikes(parseInt(id));
   }
 
   @Get('liked/:id')
   @SkipThrottle()
   async getUserLike(@Param('id') id: string, @Session() session: Record<string, any>) {
-    return this.memeService.likedMeme(parseInt(id), session.passport?.user);
+    return await this.memeService.likedMeme(parseInt(id), session.passport?.user);
   }
 
   @UseGuards(SessionGuard)
@@ -266,27 +158,8 @@ export class MemeController {
   @SkipThrottle()
   @Put('like/:id')
   async likeMeme(@Param('id') id: string, @Session() session: Record<string, any>): Promise<any> {
-    if (session.passport.user.id) {
-      return await this.memeService.likeMeme({
-        where: { id: parseInt(id) },
-        user: { id: session.passport.user.id },
-      });
-    } else {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: session.passport.user.discordId,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-      return await this.memeService.likeMeme({
-        where: { id: parseInt(id) },
-        user: { id: user.id },
-      });
-    }
+    const userId = await findSessionUserId(this.prisma, session.passport.user);
+    return await this.memeService.likeMeme(parseInt(id), userId);
   }
 
   @UseGuards(SessionGuard)
@@ -294,64 +167,21 @@ export class MemeController {
   @SkipThrottle()
   @Delete('like/:id')
   async unlikeMeme(@Param('id') id: string, @Session() session: Record<string, any>): Promise<any> {
-    if (session.passport.user.id) {
-      return await this.memeService.unlikeMeme({
-        where: { id: parseInt(id) },
-        user: { id: session.passport.user.id },
-      });
-    } else {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: session.passport.user.discordId,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-      return await this.memeService.unlikeMeme({
-        where: { id: parseInt(id) },
-        user: { id: user.id },
-      });
-    }
+    const userId = await findSessionUserId(this.prisma, session.passport.user);
+    return await this.memeService.unlikeMeme(parseInt(id), userId);
   }
 
   @Throttle({ default: { limit: 15, ttl: seconds(60) } })
   // @SkipThrottle()
   @Get('comment/:id')
-  async getMemeComments(@Param('id') memeId: string): Promise<Comment[]> {
-    return await this.memeService.comments({
-      where: { id: parseInt(memeId) },
-      select: {
-        comments: {
-          orderBy: {
-            createdAt: 'desc',
-          },
-          select: {
-            id: true,
-            text: true,
-            createdAt: true,
-            updatedAt: true,
-            edited: true,
-            user: {
-              select: {
-                ...UserProfileData,
-              },
-            },
-          },
-          where: {
-            active: { equals: true },
-          },
-        },
-      },
-    });
+  async getMemeComments(@Param('id') memeId: string): Promise<any> {
+    return await this.memeService.comments(parseInt(memeId));
   }
 
   @Get('comments/:id')
   @SkipThrottle()
   getTotalComments(@Param('id') id: string): Promise<any> {
-    return this.memeService.totalComments({ where: { id: parseInt(id) } });
+    return this.memeService.totalComments(parseInt(id));
   }
 
   @UseGuards(SessionGuard)
@@ -362,46 +192,10 @@ export class MemeController {
     @Body() body: { comment: string },
     @Session() session: Record<string, any>
   ): Promise<any> {
-    let user: any;
-    if (session.passport.user.id) {
-      user = {
-        connect: { id: session.passport.user.id },
-      };
-    } else {
-      const u = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: session.passport.user.discordId,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-      user = {
-        connect: { id: u.id },
-      };
-    }
-
     return await this.memeService.commentMeme({
-      data: {
-        text: body.comment,
-        meme: {
-          connect: { id: parseInt(memeId) },
-        },
-        user,
-      },
-      select: {
-        id: true,
-        text: true,
-        createdAt: true,
-        updatedAt: true,
-        user: {
-          select: {
-            ...UserProfileData,
-          },
-        },
-      },
+      text: body.comment,
+      memeId: parseInt(memeId),
+      userId: await findSessionUserId(this.prisma, session.passport.user),
     });
   }
 
@@ -419,40 +213,8 @@ export class MemeController {
     @Param('id') commentId: string,
     @Session() session: Record<string, any>
   ): Promise<any> {
-    let where: any;
-    if (session.passport.user.id) {
-      where = {
-        id: session.passport.user.id,
-      };
-    } else {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: session.passport.user.discordId,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-      where = {
-        id: user.id,
-      };
-    }
-
-    return await this.memeService.deleteComment({
-      where,
-      select: {
-        id: true,
-      },
-      data: {
-        comments: {
-          delete: {
-            id: parseInt(commentId),
-          },
-        },
-      },
-    });
+    const userId = await findSessionUserId(this.prisma, session.passport.user);
+    return await this.memeService.deleteComment(parseInt(commentId), userId);
   }
 
   @UseGuards(SessionGuard)
@@ -462,56 +224,8 @@ export class MemeController {
     @Param('id') commentId: string,
     @Session() session: Record<string, any>
   ): Promise<any> {
-    let where: any;
-    if (session.passport.user.id) {
-      where = {
-        id: session.passport.user.id,
-      };
-    } else {
-      const user = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: session.passport.user.discordId,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-      where = {
-        id: user.id,
-      };
-    }
-    return await this.memeService.editComment({
-      where,
-      select: {
-        id: true,
-        comments: {
-          where: {
-            id: parseInt(commentId),
-          },
-          select: {
-            id: true,
-            text: true,
-            updatedAt: true,
-            edited: true,
-          },
-        },
-      },
-      data: {
-        comments: {
-          update: {
-            where: {
-              id: parseInt(commentId),
-            },
-            data: {
-              text: body.comment,
-              edited: true,
-            },
-          },
-        },
-      },
-    });
+    const userId = await findSessionUserId(this.prisma, session.passport.user);
+    return await this.memeService.editComment(parseInt(commentId), userId, body.comment);
   }
 
   @UseGuards(SessionGuard, RolesGuard)
@@ -519,12 +233,9 @@ export class MemeController {
   @SkipThrottle()
   @Put('hide_meme')
   async hideMeme(@Res() res: Response, @Body() data: { memeId: string }): Promise<any> {
-    const meme = await this.memeService.updateMeme({
-      where: { id: parseInt(data.memeId) },
-      data: {
-        active: false,
-        flagged: true,
-      },
+    const meme = await this.memeService.updateMeme(parseInt(data.memeId), {
+      active: false,
+      flagged: true,
     });
     res.json(meme);
   }
@@ -534,12 +245,9 @@ export class MemeController {
   @SkipThrottle()
   @Put('show_meme')
   async showMeme(@Res() res: Response, @Body() data: { memeId: string }): Promise<any> {
-    const meme = await this.memeService.updateMeme({
-      where: { id: parseInt(data.memeId) },
-      data: {
-        active: true,
-        flagged: false,
-      },
+    const meme = await this.memeService.updateMeme(parseInt(data.memeId), {
+      active: true,
+      flagged: false,
     });
     res.json(meme);
   }
@@ -553,30 +261,10 @@ export class MemeController {
   ): Promise<any> {
     const { id: memeId, description } = body;
 
-    const { id: reporterId, discordId: reporterDiscordId } = session.passport.user;
-    let reporter: { id: number };
-    if (reporterId) {
-      reporter = { id: reporterId };
-    } else {
-      reporter = { id: reporterDiscordId };
-      const user = await this.prisma.discordUser.findUnique({
-        where: { discordId: reporterDiscordId },
-      });
-      reporter = { id: user.userId };
-    }
-
     const reported = await this.memeService.reportMeme({
-      data: {
-        description: description,
-        meme: {
-          connect: {
-            id: memeId,
-          },
-        },
-        reporter: {
-          connect: reporter,
-        },
-      },
+      description,
+      memeId,
+      reporterId: await findSessionUserId(this.prisma, session.passport.user),
     });
 
     if (reported.id) {
