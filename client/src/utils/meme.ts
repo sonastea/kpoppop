@@ -24,23 +24,42 @@ export const resized = (url: string, width: number, height?: number) => {
 /** Small enough to be there almost at once. */
 export const PREVIEW_WIDTH = 64;
 
-/**
- * How wide an image or a video is compared to its height, so that it can have its space before it
- * has downloaded. Undefined when finding out takes longer than `patience`.
- */
-export const mediaRatio = (url: string, patience = 250) =>
-  new Promise<number | undefined>((resolve) => {
-    const preview = isVideo(url) ? videoPoster(url, PREVIEW_WIDTH) : resized(url, PREVIEW_WIDTH);
+const ratios = new Map<string, number>();
+const measuring = new Map<string, Promise<number | undefined>>();
+
+/** What `mediaRatio` found out before. */
+export const knownRatio = (url: string) => ratios.get(url);
+
+const measure = (url: string) => {
+  const preview = isVideo(url) ? videoPoster(url, PREVIEW_WIDTH) : resized(url, PREVIEW_WIDTH);
+  return new Promise<number | undefined>((resolve) => {
     if (!preview) {
       resolve(undefined);
       return;
     }
     const image = new Image();
-    image.onload = () => resolve(image.naturalWidth / image.naturalHeight || undefined);
+    image.onload = () => {
+      const ratio = image.naturalWidth / image.naturalHeight || undefined;
+      if (ratio) ratios.set(url, ratio);
+      resolve(ratio);
+    };
     image.onerror = () => resolve(undefined);
-    setTimeout(() => resolve(undefined), patience);
     image.src = preview;
-  });
+  }).finally(() => measuring.delete(url));
+};
+
+/**
+ * How wide an image or a video is compared to its height, so that it can have its space before it
+ * has downloaded. Undefined when finding out takes longer than `patience`.
+ */
+export const mediaRatio = (url: string, patience = 250) => {
+  if (ratios.has(url)) return Promise.resolve(ratios.get(url));
+  // Whoever ran out of patience can ask again without downloading it twice
+  const measured = measuring.get(url) ?? measure(url);
+  if (!measuring.has(url)) measuring.set(url, measured);
+  const timeout = new Promise<undefined>((resolve) => setTimeout(resolve, patience, undefined));
+  return Promise.race([measured, timeout]);
+};
 
 /** The first frame of a video, if it isn't hosted elsewhere. */
 export const videoPoster = (url: string, width = 640) =>

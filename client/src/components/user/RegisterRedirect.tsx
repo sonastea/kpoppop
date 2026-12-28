@@ -1,5 +1,4 @@
 import { createLocalLinkedUser, linkDiscord, linkedDiscord } from 'components/auth/DiscordAPI';
-import { headingClassName } from 'components/styles';
 import { useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
@@ -87,23 +86,36 @@ const RegisterRedirect = () => {
 
   if (step === 'linked')
     return (
-      <FormPage>
+      <FormPage title="You’re in">
         <Redirecting done="You’re logged in." />
       </FormPage>
     );
 
-  const title = `${headingClassName} text-center wrap-anywhere`;
+  const { title, text } = {
+    choose: {
+      title: 'You already have an account',
+      text: (
+        <>
+          <b className="text-ink">{data?.existing}</b> uses the same email as your Discord account,{' '}
+          {data?.email}.
+        </>
+      ),
+    },
+    link: {
+      title: `Link ${data?.existing} to Discord?`,
+      text: 'You can log in to it with Discord from then on.',
+    },
+    create: {
+      title: 'Make your entrance',
+      text: 'Create your account. You’ll log in with Discord.',
+    },
+  }[step];
 
   return (
-    <FormPage>
+    <FormPage title={title} text={text}>
       <form key={step} className="animate-appear space-y-4" onSubmit={handleSubmit(createAccount)}>
         {step === 'choose' && (
           <>
-            <h1 className={title}>You already have an account</h1>
-            <p className="pb-2 text-center wrap-anywhere text-muted">
-              <b className="text-ink">{data?.existing}</b> uses the same email as your Discord
-              account, {data?.email}.
-            </p>
             <Button onClick={() => setStep('link')}>Use this account</Button>
             <Button secondary onClick={() => setStep('create')}>
               Create a new account
@@ -113,10 +125,6 @@ const RegisterRedirect = () => {
 
         {step === 'link' && (
           <>
-            <h1 className={title}>Link {data?.existing} to Discord?</h1>
-            <p className="pb-2 text-center text-muted">
-              You can log in to it with Discord from then on.
-            </p>
             <Button aria-disabled={isBusy} onClick={linkAccount}>
               {isBusy ? 'Linking…' : 'Link account'}
             </Button>
@@ -129,8 +137,6 @@ const RegisterRedirect = () => {
 
         {step === 'create' && (
           <>
-            <h1 className={title}>Create your account</h1>
-            <p className="pb-2 text-center text-muted">You’ll log in to it with Discord.</p>
             <Field
               label="Username"
               type="text"

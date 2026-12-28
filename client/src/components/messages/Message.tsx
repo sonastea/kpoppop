@@ -49,10 +49,10 @@ const Message = memo((props: MessageModalProps) => {
       <div className={`flex max-w-[85%] flex-col text-right ${isAuthor ? 'pr-4' : 'pl-4'}`}>
         <div
           ref={bubbleRef}
-          className={`inline-block rounded-2xl px-4 py-2 text-left ${
+          className={`inline-block rounded-photocard px-4 py-2 text-left ${
             isAuthor
-              ? 'ml-auto self-end rounded-br-sm bg-primary font-semibold text-on-primary'
-              : 'self-start rounded-bl-sm bg-raised'
+              ? 'ml-auto self-end rounded-br-none bg-primary font-semibold text-on-primary'
+              : 'self-start rounded-bl-none bg-raised'
             }`}
         >
           <p>

@@ -151,15 +151,17 @@ const EditProfile = () => {
   };
 
   if (hasFailed)
-    return <Notice title="Unable to load your settings" text="Please try again later." />;
+    return (
+      <Notice title="Signal lost" text="Unable to load your settings. Please try again later." />
+    );
 
   const isChanged =
     !!data && (!!banner || !!photo || hasNewLink || displayname !== (data.displayname ?? ''));
 
   return (
-    <div className="w-full pb-20" aria-busy={!data}>
+    <div className="min-h-screen-mobile w-full md:border-x" aria-busy={!data}>
       <h1 className="sr-only">Edit profile</h1>
-      <div className="relative mx-auto w-full max-w-6xl">
+      <div className="relative w-full">
         <div inert>
           <ProfileHeader
             profile={
@@ -176,7 +178,7 @@ const EditProfile = () => {
         </div>
         <p
           role="status"
-          className={`absolute top-3 right-3 rounded-full px-3 py-1 text-xs font-semibold
+          className={`absolute top-3 right-3 rounded-photocard px-3 py-1 text-xs font-semibold
             transition-colors duration-200 ${
               isChanged ? 'bg-primary text-on-primary' : 'bg-card text-muted'
             }`}
@@ -186,10 +188,7 @@ const EditProfile = () => {
       </div>
 
       {data && (
-        <div
-          className="mx-auto grid w-full max-w-(--breakpoint-lg) items-start gap-4 px-3
-            lg:grid-cols-2 lg:gap-6"
-        >
+        <div className="-mt-6 grid w-full max-lg:divide-y sm:-mt-8 lg:grid-cols-2 lg:divide-x">
           <Card title="Your profile" description="See your changes above before you save them.">
             <form onSubmit={save}>
               <fieldset className="min-w-0 space-y-5" disabled={status !== 'editing'}>
@@ -237,8 +236,8 @@ const EditProfile = () => {
               <ul ref={socialsRef} className="mb-5 space-y-2">
                 {socials.map(({ uuid, title, url }) => (
                   <li
-                    className={`flex items-center justify-between gap-2 rounded-lg bg-raised py-2
-                    pr-2 pl-3
+                    className={`flex items-center justify-between gap-2 rounded-photocard bg-raised
+                    py-2 pr-2 pl-3
                     ${data.socialMedias?.some((s) => s.uuid === uuid) ? '' : 'animate-fade'}`}
                     key={uuid}
                   >

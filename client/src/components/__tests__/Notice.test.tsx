@@ -5,7 +5,8 @@ import Notice, { NotFound } from '../Notice';
 
 test('A missing page leads back home', () => {
   render(<NotFound />, { wrapper: MemoryRouter });
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This page doesn’t exist');
+  expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+  expect(screen.getByText(/^This page doesn’t exist/)).toBeInTheDocument();
   expect(screen.getByRole('link')).toHaveAttribute('href', '/');
 });
 

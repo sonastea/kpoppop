@@ -29,7 +29,7 @@ export interface UserTooltipProps {
 const TooltipItem = ({ icon, onClick, className, children }: MenuItemProps) => (
   <button
     type="button"
-    className={`flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium
+    className={`flex min-h-10 items-center gap-2 rounded-photocard px-3 text-sm font-medium
       whitespace-nowrap hover:bg-raised active:bg-line ${className ?? ''}`}
     onClick={onClick}
   >
@@ -84,7 +84,7 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
         >
           <div
             style={styles}
-            className="min-w-64 divide-y rounded-xl border bg-card font-normal shadow-lg
+            className="min-w-64 divide-y rounded-photocard border bg-card font-normal shadow-lg
               shadow-black/15"
           >
             <div className="flex items-center gap-3 p-4">

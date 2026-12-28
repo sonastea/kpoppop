@@ -57,7 +57,9 @@ const EditProfilePhoto = ({ file, onCancel, onApply }: EditProfilePhotoProps) =>
               duration-200 ease-out data-closed:opacity-0 data-leave:duration-150 sm:p-6`}
           >
             <DialogTitle className={headingClassName}>Position your photo</DialogTitle>
-            <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-raised">
+            <div
+              className="relative aspect-square w-full overflow-hidden rounded-photocard bg-raised"
+            >
               {url && (
                 <Cropper
                   image={url}

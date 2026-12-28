@@ -1,0 +1,27 @@
+import { toggleTheme, useIsDark } from 'hooks/useTheme';
+import Lightstick from './Lightstick';
+
+/** Changes the theme, which is what the lights of the crowd follow. */
+const LightsSwitch = ({ className = '' }: { className?: string }) => {
+  const isDark = useIsDark();
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isDark}
+      title={isDark ? 'Use the light theme' : 'Use the dark theme'}
+      className={`group shrink-0 items-center gap-4 rounded-photocard px-2 text-left text-lg
+        font-medium ${className}`}
+      onClick={toggleTheme}
+    >
+      <Lightstick
+        className="h-28 shrink-0 origin-bottom rotate-6 transition-[rotate] duration-200 ease-out
+          motion-safe:group-hover:-rotate-6"
+      />
+      <span className="transition-colors duration-150 group-hover:text-accent">Lights off</span>
+    </button>
+  );
+};
+
+export default LightsSwitch;

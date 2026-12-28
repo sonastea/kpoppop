@@ -174,9 +174,11 @@ const InteractiveComments = ({
       )}
 
       {comments?.length === 0 && (
-        <p className="px-4 py-12 text-center text-muted">
-          <span className="block font-display text-xl text-ink">No comments yet</span>
-          {user?.username && 'Be the first to say something.'}
+        <p className="px-4 py-10 text-muted">
+          <span className="block font-display text-3xl leading-none text-ink">Dead air</span>
+          <span className="mt-2 block">
+            No comments yet.{user?.username && ' Be the first to say something.'}
+          </span>
         </p>
       )}
       {comments?.map((comment) => (

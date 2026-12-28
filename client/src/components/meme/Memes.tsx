@@ -1,12 +1,11 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import Lightstick from 'components/Lightstick';
-import { cardClassName, primaryClassName, secondaryClassName } from 'components/styles';
+import { primaryClassName, secondaryClassName } from 'components/styles';
 import throttle from 'lodash/throttle';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
-import { memePath } from 'utils/meme';
+import { mediaRatio, memePath } from 'utils/meme';
 import { listMotion } from 'utils/motion';
 import type { MemeAction } from './ConfirmationDialog';
 import { rememberLikes } from './hooks/useLikes';
@@ -48,6 +47,8 @@ type FeedStatusProps = {
   onUpload?: () => void;
 };
 
+const titleClassName = 'font-display text-4xl leading-none text-balance text-ink sm:text-5xl';
+
 /** What is below the last post, or in place of the posts when there are none. */
 const FeedStatus = (props: FeedStatusProps) => {
   const { isEmpty, loading, hasFailed, hasReachedEnd, onRetry, onUpload } = props;
@@ -55,21 +56,24 @@ const FeedStatus = (props: FeedStatusProps) => {
   return (
     <div
       role="status"
-      className={`px-4 text-center text-muted
-        ${isEmpty && (!loading || hasFailed) ? 'py-16' : 'p-5'}`}
+      // The crowd behind the page shows once there are no more posts in front of it
+      className={`relative px-4 text-muted sm:px-6 ${
+        hasReachedEnd || (isEmpty && hasFailed) ? 'min-h-[75vh] py-12' : 'py-5'
+      }`}
     >
       {loading && !isEmpty && !hasFailed && (
-        <FontAwesomeIcon icon={faSpinner} spin title="Loading" />
-      )}
-      {isEmpty && (!loading || hasFailed) && (
-        <Lightstick className="mx-auto mb-5 h-36 origin-bottom rotate-6 animate-wave" />
+        <FontAwesomeIcon className="mx-auto block" icon={faSpinner} spin title="Loading" />
       )}
       {hasFailed && (
         <>
-          <p className={isEmpty ? 'font-display text-2xl text-ink' : ''}>
-            {isEmpty ? 'The memes won’t load' : 'Unable to load more memes.'}
+          <p className={isEmpty ? titleClassName : ''}>
+            {isEmpty ? 'We lost the feed' : 'Unable to load more memes.'}
           </p>
-          {isEmpty && <p className="mt-1">Check your connection, or try again in a moment.</p>}
+          {isEmpty && (
+            <p className="mt-3">
+              The memes won’t load. Check your connection, or try again in a moment.
+            </p>
+          )}
           <button
             type="button"
             className={`${secondaryClassName} mt-4`}
@@ -84,8 +88,8 @@ const FeedStatus = (props: FeedStatusProps) => {
         hasReachedEnd &&
         (isEmpty ? (
           <>
-            <p className="font-display text-2xl text-ink">No memes yet</p>
-            <p className="mt-1">Be the first to upload one.</p>
+            <p className={titleClassName}>The stage is empty</p>
+            <p className="mt-3">No memes yet. Open the show with the first one.</p>
             {onUpload && (
               <button type="button" className={`${primaryClassName} mt-4`} onClick={onUpload}>
                 Upload a meme
@@ -93,7 +97,10 @@ const FeedStatus = (props: FeedStatusProps) => {
             )}
           </>
         ) : (
-          <p>That’s all of them. You’ve seen every meme!</p>
+          <>
+            <p className={titleClassName}>That was the encore</p>
+            <p className="mt-3">You’ve reached the end of the feed.</p>
+          </>
         ))}
     </div>
   );
@@ -155,6 +162,8 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
         if (!Array.isArray(memes)) throw new Error('Not a list of memes');
         setFailed(false);
         rememberLikes(memes);
+        // What is on the screen first would move down once their size is known otherwise
+        if (cursor === 0) await Promise.all(memes.slice(0, 2).map(({ url }) => mediaRatio(url)));
         if (memes.length === 0) {
           reachedEnd = true;
           setReachedEnd(true);
@@ -209,8 +218,7 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
     <>
       <Suspense>{uploadOpened && <UploadMeme />}</Suspense>
       <ul
-        className="meme-container flex flex-col gap-3 outline-none sm:gap-5 sm:max-lg:mx-auto
-          sm:max-lg:max-w-2xl sm:max-lg:pt-3"
+        className="meme-container flex flex-col outline-none"
         // Only once there are posts, because the first ones should just be there
         ref={posts.length > 0 ? animatedRef : listRef}
         tabIndex={-1}
@@ -219,28 +227,21 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
         {loading && !hasFailed && posts.length === 0 && <MemesSkeletonLoader />}
         {posts.map((meme, index) => {
           return (
-            <li
-              className={`${cardClassName} w-full py-4 max-sm:rounded-none max-sm:border-x-0`}
-              key={meme.id}
-            >
-              <div className="px-4">
-                <MemeHeader
-                  author={meme.author}
-                  authorId={meme.authorId}
-                  createdAt={meme.createdAt}
-                  memeId={meme.id}
-                  title={meme.title}
-                  onRemoved={removeMemeFromList}
-                />
-              </div>
-              <h2
-                className="mx-4 mt-2 mb-3 text-lg leading-snug font-medium wrap-anywhere sm:text-xl"
-              >
-                <a className="block hover:underline" href={memePath(meme.id, meme.title)}>
-                  {meme.title}
-                </a>
-              </h2>
-              <div className="sm:px-4">
+            <li className="w-full border-b bg-page px-4 pt-4 pb-3" key={meme.id}>
+              <MemeHeader
+                author={meme.author}
+                authorId={meme.authorId}
+                createdAt={meme.createdAt}
+                memeId={meme.id}
+                title={meme.title}
+                onRemoved={removeMemeFromList}
+              />
+              <div className="sm:pl-13">
+                <h2 className="mt-2 mb-3 text-lg leading-snug font-medium wrap-anywhere sm:mt-0">
+                  <a className="block hover:underline" href={memePath(meme.id, meme.title)}>
+                    {meme.title}
+                  </a>
+                </h2>
                 <MemeLazyImage
                   key={meme.id}
                   id={meme.id}
@@ -249,15 +250,15 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
                   alt={meme.title}
                   visibleByDefault={index < 2}
                 />
-              </div>
-              <div className="px-4 pt-3">
-                <InteractiveButtons
-                  memeId={meme.id}
-                  memeTitle={meme.title}
-                  liked={meme.likes.length > 0}
-                  comments={meme._count.comments}
-                  likes={meme._count.likes}
-                />
+                <div className="mt-2">
+                  <InteractiveButtons
+                    memeId={meme.id}
+                    memeTitle={meme.title}
+                    liked={meme.likes.length > 0}
+                    comments={meme._count.comments}
+                    likes={meme._count.likes}
+                  />
+                </div>
               </div>
             </li>
           );

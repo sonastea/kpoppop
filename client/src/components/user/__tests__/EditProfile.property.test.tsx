@@ -80,7 +80,7 @@ test('A banner that fails to load is replaced by the gradient', async () => {
       render(<EditProfile />);
 
       fireEvent.error(await screen.findByAltText('profile-banner'));
-      expect(screen.getByTestId('gradient')).toBeInTheDocument();
+      expect(screen.getByTestId('default-banner')).toBeInTheDocument();
       expect(screen.queryByAltText('profile-banner')).not.toBeInTheDocument();
     })
   );

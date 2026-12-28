@@ -1,5 +1,5 @@
 import Notice from 'components/Notice';
-import { cardClassName, headingClassName, secondaryClassName } from 'components/styles';
+import { headingClassName, secondaryClassName } from 'components/styles';
 import { useModerationChanges } from 'components/user/ModerationButtons';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
@@ -38,18 +38,20 @@ type PostProps = {
 
 // The media and what is said about it are apart, because either one can be a lot higher
 const layoutClassName =
-  'mx-auto w-full max-w-2xl max-sm:pb-3 sm:px-4 sm:py-6 lg:grid lg:max-w-6xl ' +
-  'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-5';
-const partClassName =
-  `${cardClassName} max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0 ` +
-  'max-lg:first:mb-3 max-lg:sm:first:mb-5';
+  'w-full md:border-x lg:grid lg:min-h-screen-mobile lg:grid-cols-[minmax(0,1fr)_23rem] ' +
+  'lg:items-start xl:grid-cols-[minmax(0,1fr)_26rem]';
+const mediaClassName =
+  'grid place-items-center p-4 max-lg:border-b lg:sticky lg:top-0 lg:h-dvh lg:p-6';
+const threadClassName = 'min-w-0 lg:min-h-screen-mobile lg:border-l';
 
 const PostSkeleton = () => (
   <div className={layoutClassName} role="status" aria-label="Loading">
-    <div className={`${partClassName} h-80 animate-pulse bg-raised lg:h-120`} />
-    <div className={`${partClassName} animate-pulse p-4`}>
-      <div className="flex h-10 items-center gap-2">
-        <div className="size-9 rounded-full bg-raised" />
+    <div className={mediaClassName}>
+      <div className="h-80 w-full animate-pulse rounded-photocard bg-raised lg:h-120" />
+    </div>
+    <div className={`${threadClassName} animate-pulse p-4`}>
+      <div className="flex h-10 items-center gap-3">
+        <div className="size-10 rounded-full bg-raised" />
         <div className="h-4 w-1/3 rounded-full bg-raised" />
       </div>
       <div className="mt-4 mb-5 h-7 w-2/3 rounded-full bg-raised" />
@@ -96,7 +98,8 @@ const Post = () => {
     loadMeme(parseInt(memeid!));
   }, [setMeme, memeid]);
 
-  if (hasFailed) return <Notice title="Unable to load this post" text="Please try again later." />;
+  if (hasFailed)
+    return <Notice title="Signal lost" text="Unable to load this post. Please try again later." />;
 
   if (loading) return <PostSkeleton />;
 
@@ -104,15 +107,15 @@ const Post = () => {
   if (!meme?.id) {
     return (
       <Notice
-        title="This post doesn’t exist"
-        text="It may have been removed, or the link is wrong."
+        title="Off the lineup"
+        text="This post doesn’t exist. It may have been removed, or the link is wrong."
       />
     );
   }
 
   if (removed?.id === meme.id) {
     return (
-      <div className="mx-auto mt-16 animate-appear px-4 text-center">
+      <div className="mt-16 animate-appear px-5 md:px-10">
         <h1 role="status" className={headingClassName}>
           {removed.action === 'hide' ? `Meme #${meme.id} hidden` : 'Meme removed'}
         </h1>
@@ -130,10 +133,7 @@ const Post = () => {
         {isReportingUser && <ReportUserModal />}
       </Suspense>
       <article className={layoutClassName}>
-        <div
-          data-can-transition
-          className={`post-media ${partClassName} overflow-hidden lg:sticky lg:top-20`}
-        >
+        <div data-can-transition className={`post-media ${mediaClassName}`}>
           <MemeLazyImage
             key={meme.id}
             id={meme.id}
@@ -145,8 +145,8 @@ const Post = () => {
             ratio={ratio}
           />
         </div>
-        <div className={`${partClassName} min-w-0 max-sm:border-t`}>
-          <div className="p-4 pt-3">
+        <div className={threadClassName}>
+          <div className="px-4 pt-4 pb-2">
             <MemeHeader
               key={meme.id}
               standalone
@@ -157,17 +157,19 @@ const Post = () => {
               title={meme.title}
               onRemoved={(id, action) => setRemoved({ id, action })}
             />
-            <h1 className="mt-3 mb-4 text-xl leading-snug font-semibold wrap-anywhere md:text-2xl">
-              {meme.title}
-            </h1>
-            <InteractiveButtons
-              memeId={parseInt(memeid!, 10)}
-              memeTitle={meme.title}
-              liked={meme.likes.length !== 0}
-              comments={meme._count.comments + commentsAdded}
-              likes={meme._count.likes}
-              standalone
-            />
+            <div className="sm:pl-13">
+              <h1 className="mt-2 mb-1 text-xl leading-snug font-semibold wrap-anywhere md:text-2xl">
+                {meme.title}
+              </h1>
+              <InteractiveButtons
+                memeId={parseInt(memeid!, 10)}
+                memeTitle={meme.title}
+                liked={meme.likes.length !== 0}
+                comments={meme._count.comments + commentsAdded}
+                likes={meme._count.likes}
+                standalone
+              />
+            </div>
           </div>
           <div className="border-t">
             <InteractiveComments

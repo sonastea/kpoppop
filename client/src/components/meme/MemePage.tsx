@@ -5,14 +5,13 @@ import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
 import useStartUpload from 'hooks/useStartUpload';
 import { useState } from 'react';
 import { useLocation } from 'react-router';
-import HomeSidebar from './HomeSidebar';
+import Composer from './Composer';
+import HomeAside from './HomeAside';
 import Memes from './Memes';
-import PopularMemes from './PopularMemes';
 
 const MemePage = () => {
-  // Phones shouldn't download what is on the sides
+  // Phones shouldn't download what is on the side
   const isWide = useMediaQuery('(min-width: 1024px)');
-  const isWidest = useMediaQuery('(min-width: 1280px)');
   useMemeThumbnails();
   const upload = useStartUpload();
   const { key } = useLocation();
@@ -20,22 +19,22 @@ const MemePage = () => {
 
   return (
     <>
-      <Crowd className="hidden md:block" />
+      {/* The posts are in front of it, so it only shows next to them, and once they end */}
+      <Crowd />
       <div
-        className="relative grid grid-cols-[minmax(0,42rem)] justify-center gap-7
-          lg:grid-cols-[minmax(0,42rem)_16rem] lg:px-4 lg:pt-4
-          xl:grid-cols-[17rem_minmax(0,42rem)_17rem] 2xl:grid-cols-[18rem_42rem_18rem] 2xl:gap-12"
+        className="relative grid min-h-screen-mobile lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-7
+          lg:pr-5 xl:grid-cols-[minmax(0,40rem)_21rem] xl:justify-between"
       >
-        {isWidest && <HomeSidebar />}
-        <div className="min-w-0">
+        <div className="min-w-0 md:border-x">
           <h1 className="sr-only">Kpop memes</h1>
+          <Composer onUpload={upload} />
           <Memes
             onRemoved={(id) => setRemoved((ids) => [...ids, id])}
             onUpload={upload}
             visit={key}
           />
         </div>
-        {isWide && <PopularMemes removed={removed} />}
+        {isWide && <HomeAside removed={removed} />}
       </div>
       <ScrollToTopButton />
     </>

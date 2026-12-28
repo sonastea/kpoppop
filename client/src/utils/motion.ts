@@ -2,7 +2,7 @@
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
-const reducesMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reducesMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** How small windows next to a button open and close, for `useTransitionStyles`. */
 export const popoverTransition = {
@@ -40,8 +40,8 @@ export const slideAcross = (bubble: HTMLElement) => {
         backgroundColor: 'var(--primary)',
         color: 'var(--on-primary)',
         // The corner that points at who wrote it
-        borderBottomLeftRadius: '1rem',
-        borderBottomRightRadius: 'var(--radius-sm)',
+        borderBottomLeftRadius: 'var(--radius-photocard)',
+        borderBottomRightRadius: '0',
         ...(!reducesMotion() && { transform: `translateX(${distance}px)` }),
       },
     ],

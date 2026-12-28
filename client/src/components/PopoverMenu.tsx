@@ -25,7 +25,7 @@ export type MenuItemProps = {
 export const MenuItem = ({ icon, onClick, className, children }: MenuItemProps) => (
   <button
     type="button"
-    className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left
+    className={`flex min-h-10 w-full items-center gap-2 rounded-photocard px-3 py-2 text-left
       hover:bg-raised focus-visible:outline-offset-[-1.5px] active:bg-line ${className ?? ''}`}
     onClick={onClick}
   >
@@ -85,7 +85,7 @@ const PopoverMenu = ({ label, children }: PopoverMenuProps) => {
         >
           <div
             style={styles}
-            className="min-w-40 rounded-xl border bg-card p-1 text-sm font-medium shadow-lg
+            className="min-w-40 rounded-photocard border bg-card p-1 text-sm font-medium shadow-lg
               shadow-black/15"
           >
             {children}

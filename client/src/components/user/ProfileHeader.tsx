@@ -1,7 +1,7 @@
 import Avatar from 'components/Avatar';
 import { useState } from 'react';
 import { shortForm } from 'utils/format';
-import { gradientFor } from 'utils/gradient';
+import { bannerFor } from 'utils/banner';
 import { isDataUrl, resized } from 'utils/meme';
 import SocialMedias, { SocialMediaLink } from './SocialMedias';
 
@@ -20,9 +20,9 @@ const Banner = ({ banner, username }: { banner?: string | null; username: string
   if (!banner || banner === failed)
     return (
       <div
-        data-testid="gradient"
-        className="h-full"
-        style={{ backgroundImage: gradientFor(username) }}
+        data-testid="default-banner"
+        className="h-full bg-cover bg-center"
+        style={{ backgroundImage: bannerFor(username) }}
       />
     );
 
@@ -67,7 +67,7 @@ type ProfileHeaderProps = {
 /** Everything above the posts of a profile. Settings use this as the preview. */
 const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
   <header className="mb-6 border-b pb-6 sm:mb-8 sm:pb-8">
-    <div className="h-36 w-full overflow-hidden bg-raised sm:h-52 lg:h-64 lg:rounded-b-3xl">
+    <div className="h-32 w-full overflow-hidden bg-raised sm:h-44 lg:h-56">
       {profile && <Banner banner={profile.banner} username={profile.username} />}
     </div>
 
@@ -91,20 +91,20 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
 
       <div className="mt-3 min-w-0 flex-1 sm:mt-4">
         {profile ? (
-          <h1 className="font-display text-3xl leading-tight wrap-anywhere sm:text-4xl">
+          <h1 className="font-display text-4xl leading-[1.08] wrap-anywhere sm:text-5xl">
             {profile.displayname || profile.username}
           </h1>
         ) : (
-          <div className="w-48 rounded-full bg-raised text-3xl leading-tight sm:text-4xl">
+          <div className="w-48 rounded-full bg-raised text-4xl leading-[1.08] sm:text-5xl">
             &nbsp;
           </div>
         )}
-        {profile?.displayname && <p className="text-muted">@{profile.username}</p>}
+        {profile?.displayname && <p className="mt-1.5 text-muted">@{profile.username}</p>}
 
         <div className="mt-3 flex min-h-9 flex-wrap items-center gap-x-6 gap-y-3">
           <ul className="flex gap-5 text-muted">
             <Count count={profile?._count?.memes} label="Posts" />
-            <Count count={profile?._count?.likedMemes} label="Likes" />
+            <Count count={profile?._count?.likedMemes} label="Likes given" />
           </ul>
           <SocialMedias socialMedias={profile?.socialMedias} />
         </div>

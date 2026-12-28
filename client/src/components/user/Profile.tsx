@@ -1,6 +1,6 @@
 import { faComment, faPen, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import Lightstick from 'components/Lightstick';
+import Crowd from 'components/Crowd';
 import Notice from 'components/Notice';
 import { primaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
@@ -38,7 +38,7 @@ export type Post = {
 const THUMBNAIL_WIDTHS = [160, 320, 480, 640];
 // Has to match the columns of the posts. Without it, browsers pick an image as wide as the screen.
 const THUMBNAIL_SIZES =
-  '(min-width: 1152px) 264px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw';
+  '(min-width: 1312px) 240px, (min-width: 1024px) 22vw, (min-width: 640px) 33vw, 50vw';
 
 /** Takes up a square until it has loaded, which is when its real size is known. */
 const Thumbnail = ({ url }: { url: string }) => {
@@ -118,11 +118,11 @@ const Posts = ({ posts }: { posts: Post[] }) => {
             .map(({ id, title, url, _count }) => (
               <a
                 key={id}
-                className="group block rounded-xl wrap-anywhere"
+                className="group block rounded-photocard wrap-anywhere"
                 href={memePath(id, title)}
                 aria-description={_count && `${_count.likes} likes, ${_count.comments} comments`}
               >
-                <div className="relative overflow-hidden rounded-xl">
+                <div className="relative overflow-hidden rounded-photocard">
                   <Thumbnail url={url} />
                   {_count && <Counts {..._count} />}
                 </div>
@@ -184,7 +184,8 @@ const Profile = () => {
 
   return (
     <div aria-busy={!data} data-can-transition={data && ''}>
-      <div className="relative mx-auto w-full max-w-6xl">
+      {data?._count?.memes === 0 && <Crowd />}
+      <div className="relative min-h-screen-mobile w-full md:border-x">
         <ProfileHeader profile={data} />
         {isOwn && (
           <a
@@ -198,9 +199,9 @@ const Profile = () => {
           </a>
         )}
         {data?._count?.memes === 0 ? (
-          <div className="px-4 pt-4 pb-12 text-center">
-            <Lightstick className="mx-auto mb-5 h-36 origin-bottom rotate-6 animate-wave" />
-            <p className="text-muted">
+          <div className="relative min-h-[55vh] px-4 sm:px-6">
+            <p className="font-display text-3xl leading-none sm:text-4xl">Waiting in the wings</p>
+            <p className="mt-3 text-muted">
               {isOwn ? 'You haven’t' : `${data.username} hasn’t`} posted yet.
             </p>
             {isOwn && (

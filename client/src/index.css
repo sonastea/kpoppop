@@ -1,24 +1,39 @@
 @import 'tailwindcss';
 /* Hosted with the site, because its Content-Security-Policy blocks fonts from elsewhere */
 @import '@fontsource-variable/figtree';
-@import '@fontsource/bagel-fat-one/latin.css';
+/* index.tsx adds the Hangul of this one */
+@import '@fontsource/black-han-sans/latin.css';
 
 @config '../tailwind.config.js';
 
 /* Set on <html> by the script in index.html */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
+/* When the nav on the left has space for everything */
+@custom-variant roomy (@media (width >= 80rem) and (height > 620px));
+
 /* How much of the screen the navs cover. The one at the bottom is only on phones. */
 :root {
   --top-nav: calc(56px + env(safe-area-inset-top));
   --bottom-nav: calc(3.5rem + env(safe-area-inset-bottom));
+  --rail: 0px;
+  --shell: 100%;
 
   @media (width >= 40rem) {
     --top-nav: calc(64px + env(safe-area-inset-top));
   }
 
+  /* The nav is on the left from here on, first as icons and then with their names */
   @media (width >= 48rem) {
+    --top-nav: 0px;
     --bottom-nav: 0px;
+    --rail: 4.75rem;
+    --shell: 64rem;
+  }
+
+  @media (width >= 80rem) {
+    --rail: 15rem;
+    --shell: 82rem;
   }
 }
 
@@ -42,6 +57,9 @@
   --primary-hover: #f5438d;
   --on-primary: #400e25;
   --error: #b11212;
+  /* The people behind the page */
+  --crowd-far: color-mix(in srgb, var(--accent) 13%, var(--page));
+  --crowd-near: color-mix(in srgb, var(--accent) 27%, var(--page));
 }
 
 [data-theme='dark'] {
@@ -59,6 +77,8 @@
   --primary-hover: #ff91bd;
   --on-primary: #400e25;
   --error: #ff9494;
+  --crowd-far: color-mix(in srgb, var(--primary) 13%, var(--page));
+  --crowd-near: color-mix(in srgb, black 45%, var(--page));
 }
 
 @theme inline {
@@ -76,7 +96,9 @@
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
-  --font-display: 'Bagel Fat One', 'Figtree Variable', system-ui, sans-serif;
+  /* As round as the corners of a photocard */
+  --radius-photocard: 0.375rem;
+  --font-display: 'Black Han Sans', 'Figtree Variable', system-ui, sans-serif;
 }
 
 /* Stronger than the ones of Tailwind, which `ease-out` and `ease-in-out` would be otherwise */
@@ -92,7 +114,6 @@
   /* Into something, and back out of it */
   --animate-forward: forward 250ms var(--ease-drawer) backwards;
   --animate-back: back 250ms var(--ease-drawer) backwards;
-  --animate-wave: wave 2.8s ease-in-out 300ms;
 }
 
 @layer base {
@@ -136,9 +157,11 @@
     text-underline-offset: 0.15em;
   }
 
-  /* Its spaces are too narrow to tell words apart */
+  /* There is only one weight, browsers would smear it to make a bold one */
   .font-display {
-    word-spacing: 0.12em;
+    font-synthesis: none;
+    font-weight: 400;
+    letter-spacing: 0.01em;
   }
 
   /* These are always there, and only have text once something went wrong */
@@ -164,6 +187,11 @@
   view-transition-name: nav;
 }
 
+.rail {
+  scrollbar-width: none;
+  view-transition-name: rail;
+}
+
 .bottom-nav {
   view-transition-name: bottom-nav;
 }
@@ -175,7 +203,7 @@
 
 /* The thumbnail and the post can have a different shape, so both fill the one in between */
 ::view-transition-image-pair(meme) {
-  border-radius: 0.75rem;
+  border-radius: var(--radius-photocard);
   overflow: clip;
 }
 
@@ -224,7 +252,7 @@
 }
 
 .Toastify__toast {
-  @apply rounded-xl border border-line bg-card font-sans font-semibold text-ink;
+  @apply rounded-photocard border border-line bg-card font-sans font-semibold text-ink;
 }
 
 /* They take half a second otherwise. Two classes, to go before its own styles. */
@@ -269,6 +297,11 @@
   text-align: -webkit-center;
 }
 
+/* Fades out into the page, however high the screen is */
+.crowd {
+  mask-image: linear-gradient(transparent, black 35%);
+}
+
 /* A photocard that catches the light. Follows the hover of its link. */
 .photocard {
   transition:
@@ -282,7 +315,7 @@
     transparent 30%,
     rgb(255 95 162 / 0.55) 42%,
     rgb(252 200 155 / 0.6) 50%,
-    rgb(150 225 255 / 0.5) 58%,
+    rgb(255 217 233 / 0.55) 58%,
     transparent 70%
   );
   background-position: 100% 0;
@@ -311,6 +344,24 @@
 
   .just-liked {
     animation: like 300ms var(--ease-out);
+  }
+}
+
+/* The petals of our lightstick, that fly off a heart */
+.petal {
+  animation: petal 500ms var(--ease-out) forwards;
+  rotate: var(--turn);
+}
+
+@keyframes petal {
+  from {
+    opacity: 1;
+    transform: translateY(-0.5rem);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-1.5rem) scale(0.4);
   }
 }
 
@@ -355,25 +406,6 @@
   }
 }
 
-/* Swings less each time until it rests, for a lightstick with `rotate-6` */
-@keyframes wave {
-  18% {
-    rotate: -10deg;
-  }
-
-  40% {
-    rotate: 16deg;
-  }
-
-  60% {
-    rotate: 0deg;
-  }
-
-  80% {
-    rotate: 9deg;
-  }
-}
-
 /* The same without moving. These replace the ones above, so they have to be below them. */
 @media (prefers-reduced-motion: reduce) {
   @keyframes appear {
@@ -397,12 +429,6 @@
   @keyframes back {
     from {
       opacity: 0;
-    }
-  }
-
-  @keyframes wave {
-    50% {
-      opacity: 1;
     }
   }
 }

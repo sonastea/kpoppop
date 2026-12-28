@@ -26,7 +26,7 @@ const renderMessages = (Context: Partial<IAuthContext>) =>
 test('Asks you to log in when you are logged out', () => {
   renderMessages({ user: undefined });
 
-  expect(screen.getByRole('heading')).toHaveTextContent('Log in to chat');
+  expect(screen.getByText(/^Log in to read your messages/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
   expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register');
   expect(WebSocket).not.toHaveBeenCalled();

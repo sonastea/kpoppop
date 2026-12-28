@@ -24,7 +24,7 @@ test('An account with the same email can be linked, or left alone', async () => 
   expect(screen.getByRole('heading')).toHaveTextContent('Link korra to Discord?');
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   await userEvent.click(screen.getByRole('button', { name: 'Create a new account' }));
-  expect(screen.getByRole('heading')).toHaveTextContent('Create your account');
+  expect(screen.getByText(/^Create your account/)).toBeInTheDocument();
 });
 
 test('Creating an account happens once, and can be tried again when it fails', async () => {

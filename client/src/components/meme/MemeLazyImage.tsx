@@ -2,7 +2,7 @@ import { faImage } from '@fortawesome/free-regular-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { smoothly } from 'utils/motion';
-import { isVideo, PREVIEW_WIDTH, resized, videoPoster } from 'utils/meme';
+import { isVideo, knownRatio, mediaRatio, resized, videoPoster } from 'utils/meme';
 
 const MediaLightbox = lazy(() => import('components/MediaLightbox'));
 
@@ -12,7 +12,7 @@ type MemeLazyImageProps = {
   title: string;
   alt: string;
   visibleByDefault: boolean;
-  /** On its own page it gets as high as it needs, posts in a list all have the same height. */
+  /** On its own page, where it can be almost as high as the screen. */
   fitHeight?: boolean;
   /** Its width compared to its height, when that is known before it has downloaded. */
   ratio?: number;
@@ -76,29 +76,62 @@ const MemeLazyImage = ({
   alt,
   visibleByDefault,
   fitHeight,
-  ratio,
+  ratio: givenRatio,
 }: MemeLazyImageProps) => {
+  const [foundRatio, setRatio] = useState(() => knownRatio(src));
+  const ratio = givenRatio ?? foundRatio;
+  const frame = useRef<HTMLElement>(null);
+  // It's either a div or a button
+  const frameRef = (element: HTMLElement | null) => {
+    frame.current = element;
+  };
   // Undefined until it's opened, so that the lightbox isn't downloaded before then
   const [openLightbox, setOpenLightbox] = useState<boolean>();
   const [hasFailed, setFailed] = useState(false);
+
+  useEffect(() => {
+    // The page of a post already asked, and shows its comments below this by now
+    if (ratio || fitHeight) return;
+    let isCurrent = true;
+    // Before somebody has scrolled to it, but not for the ones they may never get to
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
+        observer.disconnect();
+        mediaRatio(src, 10000).then((ratio) => {
+          if (isCurrent) setRatio(ratio);
+        });
+      },
+      { rootMargin: '2000px' }
+    );
+    if (frame.current) observer.observe(frame.current);
+    return () => {
+      isCurrent = false;
+      observer.disconnect();
+    };
+  }, [src]);
+
   const toggleLightbox = () => setOpenLightbox((open) => !open);
   const video = isVideo(src);
   const loading = visibleByDefault ? 'eager' : 'lazy';
   // Never cropped, because the text of a meme is often at the edge
   const mediaClassName =
     fitHeight && !ratio
-      ? 'mx-auto max-h-[55svh] w-auto max-w-full lg:max-h-[70vh]'
+      ? 'mx-auto max-h-(--highest) w-auto max-w-full'
       : 'h-full w-full object-contain';
 
-  // The card around it has round corners on its own page
-  const frameClassName = `relative block w-full overflow-hidden bg-raised ${
+  const frameClassName = `relative block w-full overflow-hidden rounded-photocard bg-card ${
     fitHeight
-      ? ratio
-        ? 'max-h-[55svh] lg:max-h-[70vh]'
-        : 'min-h-64'
-      : 'h-80 sm:h-120 sm:rounded-xl'
-  }`;
-  const style = { aspectRatio: fitHeight ? ratio : undefined };
+      ? '[--highest:60svh] lg:[--highest:calc(100dvh-3rem)]'
+      : 'max-h-(--highest) [--highest:min(62svh,36rem)]'
+  } ${ratio ? '' : fitHeight ? 'min-h-64' : 'h-80 sm:h-120'}`;
+  const style = ratio
+    ? {
+        aspectRatio: ratio,
+        // As large as it can be in its own shape. In the feed, all of them are as wide.
+        ...(fitHeight && { width: `min(100%, calc(var(--highest) * ${ratio}))` }),
+      }
+    : undefined;
 
   if (hasFailed) {
     return (
@@ -116,7 +149,7 @@ const MemeLazyImage = ({
   // Not a button, because it has its own, like the one that fills the screen
   if (video) {
     return (
-      <div className={frameClassName} style={style}>
+      <div ref={frameRef} className={frameClassName} style={style}>
         <LazyVideo
           key={title}
           id={id}
@@ -133,6 +166,7 @@ const MemeLazyImage = ({
   return (
     <>
       <button
+        ref={frameRef}
         type="button"
         className={`${frameClassName} cursor-zoom-in! -outline-offset-2`}
         style={style}
@@ -140,18 +174,10 @@ const MemeLazyImage = ({
         aria-label={alt}
         aria-haspopup="dialog"
       >
-        {/* Fills the space next to the image with its own colors. `loading` only works when it's
-            set before `src`. */}
-        <img
-          loading={loading}
-          className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl"
-          src={resized(src, PREVIEW_WIDTH)}
-          alt=""
-          aria-hidden
-        />
         <picture className="relative block h-full w-full" data-image-id={id}>
           <source media="(max-width: 639px)" srcSet={resized(src, 640)} />
           <img
+            // `loading` only works when it's set before `src`
             loading={loading}
             fetchPriority={visibleByDefault ? 'high' : 'auto'}
             className={mediaClassName}

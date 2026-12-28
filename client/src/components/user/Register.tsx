@@ -1,5 +1,4 @@
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
-import { headingClassName } from 'components/styles';
 import { useRef, useState } from 'react';
 import type ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
@@ -70,9 +69,11 @@ const Register = () => {
   };
 
   return (
-    <FormPage>
+    <FormPage
+      title="Make your entrance"
+      text="Register to post memes, comment and message other fans."
+    >
       <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
-        <h1 className={`${headingClassName} text-center`}>Join kpoppop</h1>
         <DiscordLoginButton />
         <Or />
         <Field

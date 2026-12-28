@@ -1,9 +1,4 @@
-import {
-  cardClassName,
-  headingClassName,
-  inputClassName,
-  secondaryClassName,
-} from 'components/styles';
+import { headingClassName, inputClassName, secondaryClassName } from 'components/styles';
 import { ComponentProps, ReactNode } from 'react';
 
 export const Card = ({
@@ -15,7 +10,7 @@ export const Card = ({
   description: string;
   children: ReactNode;
 }) => (
-  <section className={`${cardClassName} min-w-0 p-4 sm:p-6`}>
+  <section className="min-w-0 px-4 py-6 sm:px-6">
     <h2 className={headingClassName}>{title}</h2>
     <p className="mb-5 text-sm text-muted">{description}</p>
     {children}

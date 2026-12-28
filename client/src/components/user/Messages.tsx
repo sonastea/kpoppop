@@ -7,8 +7,10 @@ import { fetchOlderMessages, fetchRecentConversations } from 'components/message
 import MessageInputBox from 'components/messages/MessageInputBox';
 import MessagesList from 'components/messages/MessagesList';
 import MessagesSkeleton, {
+  listClassName,
   NoConversation,
   pageClassName,
+  pageHeaderClassName,
 } from 'components/messages/MessagesSkeleton';
 import NewConversation from 'components/messages/NewConversation';
 import { getSavedConversations, saveConversations } from 'components/messages/savedConversations';
@@ -17,7 +19,6 @@ import UserCard, { UserCardProps } from 'components/messages/UserCard';
 import usePendingMessages, { type Pending } from 'components/messages/usePendingMessages';
 import Notice from 'components/Notice';
 import {
-  cardClassName,
   headingClassName,
   iconButtonClassName,
   primaryClassName,
@@ -119,8 +120,9 @@ const Messages = () => {
   if (!user?.username) {
     return (
       <Notice
-        title="Log in to chat with other fans"
-        text="Your messages will be here once you’re logged in. New here? Registering is free."
+        quiet
+        title="Backstage"
+        text="Log in to read your messages or start a conversation. New here? Registering is free."
       >
         <Link className={primaryClassName} to="/login" state={{ returnTo: '/messages' }}>
           Log in
@@ -357,8 +359,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     return (
       <div role="status">
         <Notice
-          title="Your messages won’t load"
-          text="Check your connection, or try again in a moment. What you wrote is still here."
+          title="Signal lost"
+          text="Your messages won’t load. Check your connection, or try again in a moment. What you wrote is still here."
         >
           <button type="button" className={primaryClassName} onClick={reconnectNow}>
             Try again
@@ -384,8 +386,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       <>
         {announcer}
         <Notice
-          title="No messages yet"
-          text="Say hi to another fan. All you need is their username."
+          quiet
+          title="Quiet backstage"
+          text="No messages yet. Say hi to another fan. All you need is their username."
         >
           <button
             ref={newConversationRef}
@@ -405,7 +408,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       {announcer}
       <div className={pageClassName}>
         {/* A conversation needs all of the space there is on a phone */}
-        <div className={`flex h-12 shrink-0 items-center gap-2 ${recipient ? 'max-md:h-0' : ''}`}>
+        <div className={`${pageHeaderClassName} ${recipient ? 'max-md:h-0 max-md:border-0' : ''}`}>
           <h1 className={`${headingClassName} ${recipient ? 'max-md:sr-only' : ''}`}>Messages</h1>
           <button
             ref={newConversationRef}
@@ -420,16 +423,16 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-0 flex-1">
           <div
             ref={columnRef}
-            className={`${recipient ? 'hidden w-1/3 md:flex' : 'flex w-full md:w-1/3'} flex-col
+            className={`${listClassName} ${recipient ? 'hidden md:flex' : 'flex'}
               ${isBack ? 'max-md:animate-back' : ''}`}
           >
             {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
             <ul
               ref={conversationsRef}
-              className="conversations-scroll-bar min-h-0 w-full space-y-2 overflow-auto"
+              className="conversations-scroll-bar min-h-0 w-full overflow-auto"
             >
               {conversations.map((user) => (
                 <UserCard
@@ -443,10 +446,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
             </ul>
           </div>
           {recipient ? (
-            <div
-              className={`${cardClassName} flex min-w-0 flex-1 flex-col overflow-hidden
-                max-md:animate-forward`}
-            >
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-md:animate-forward">
               <div className="flex items-center gap-1 border-b px-4 py-3 max-md:pl-2">
                 <button
                   type="button"

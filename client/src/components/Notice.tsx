@@ -1,36 +1,50 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router';
-import Lightstick from './Lightstick';
-import { headingClassName, primaryClassName } from './styles';
+import Crowd from './Crowd';
+import { primaryClassName } from './styles';
 
 type NoticeProps = {
   title: string;
-  text?: string;
+  text?: ReactNode;
+  /** For a page that is part of the site, instead of one that went wrong. */
+  quiet?: boolean;
   /** What to do instead. A link to the home page when left out. */
   children?: ReactNode;
 };
 
-/** Takes the place of a page that has nothing to show. */
-const Notice = ({ title, text, children }: NoticeProps) => (
-  <div
-    className="flex min-h-[calc(100dvh-10rem)] flex-col items-center justify-center px-4 py-8
-      text-center"
-  >
-    <Lightstick className="mb-6 h-48 origin-bottom rotate-6 animate-wave" />
-    <h1 className={headingClassName}>{title}</h1>
-    {text && <p className="mt-2 max-w-sm text-muted">{text}</p>}
-    <div className="mt-5 flex gap-2">
-      {children ?? (
-        <Link className={primaryClassName} to="/">
-          Back to the memes
-        </Link>
-      )}
+/** Takes the place of a page that has nothing to show, except for the crowd that waits for it. */
+const Notice = ({ title, text, quiet, children }: NoticeProps) => (
+  <>
+    <Crowd />
+    <div
+      className={`relative px-5 pb-8 md:px-10 ${quiet ? 'pt-10' : 'pt-[clamp(2.5rem,12vh,7rem)]'}`}
+    >
+      <h1
+        className={`font-display text-balance wrap-anywhere ${
+          quiet
+            ? 'text-4xl leading-none sm:text-5xl'
+            : 'max-w-[14ch] text-5xl leading-[0.95] sm:text-6xl lg:text-7xl'
+          }`}
+      >
+        {title}
+      </h1>
+      {text && <p className="mt-5 max-w-md text-lg text-muted">{text}</p>}
+      <div className="mt-7 flex flex-wrap gap-2">
+        {children ?? (
+          <Link className={primaryClassName} to="/">
+            Back to the memes
+          </Link>
+        )}
+      </div>
     </div>
-  </div>
+  </>
 );
 
 export const NotFound = () => (
-  <Notice title="This page doesn’t exist" text="The link may be wrong or out of date." />
+  <Notice
+    title="Wrong stage door"
+    text="This page doesn’t exist. The link may be wrong or out of date."
+  />
 );
 
 export default Notice;

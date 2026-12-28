@@ -9,15 +9,17 @@ import { fetchPopularMemes } from './MemeAPI';
 
 export type PopularMeme = { id: number; title: string; url: string; likes: number };
 
-const Photocard = ({ meme: { id, title, url, likes } }: { meme: PopularMeme }) => {
+type PhotocardProps = { meme: PopularMeme; large?: boolean };
+
+const Photocard = ({ meme: { id, title, url, likes }, large }: PhotocardProps) => {
   const [hasFailed, setFailed] = useState(false);
   const [hasLoaded, setLoaded] = useState(false);
-  const image = isVideo(url) ? videoPoster(url) : resized(url, 320);
+  const image = isVideo(url) ? videoPoster(url) : resized(url, large ? 480 : 320);
 
   return (
-    <a className="block rounded-lg" href={memePath(id, title)} title={title}>
+    <a className="block rounded-photocard" href={memePath(id, title)} title={title}>
       {/* As big as a real one, which is 55 by 85 mm */}
-      <div className="photocard relative aspect-55/85 overflow-hidden rounded-lg bg-raised">
+      <div className="photocard relative aspect-55/85 overflow-hidden rounded-photocard bg-raised">
         {image && !hasFailed ? (
           <img
             loading="lazy"
@@ -38,7 +40,7 @@ const Photocard = ({ meme: { id, title, url, likes } }: { meme: PopularMeme }) =
           </div>
         )}
         <span
-          className="absolute bottom-1.5 left-1.5 rounded-full bg-black/65 px-2 py-0.5 text-xs
+          className="absolute bottom-1.5 left-1.5 rounded-sm bg-black/75 px-2 py-0.5 text-xs
             font-semibold text-white"
         >
           <FontAwesomeIcon icon={faHeart} className="mr-1 text-once" />
@@ -50,7 +52,7 @@ const Photocard = ({ meme: { id, title, url, likes } }: { meme: PopularMeme }) =
   );
 };
 
-/** On the right of the posts, when there is space for it. */
+/** The posts with the most likes, as photocards. */
 const PopularMemes = ({ removed = [] }: { removed?: number[] }) => {
   const [memes, setMemes] = useState<PopularMeme[]>();
 
@@ -66,23 +68,26 @@ const PopularMemes = ({ removed = [] }: { removed?: number[] }) => {
   if (visible?.length === 0) return null;
 
   return (
-    <aside className="sticky top-20 self-start" aria-labelledby="popular" aria-busy={!memes}>
-      <h2 id="popular" className={`${headingClassName} mb-3`}>
-        Most liked
+    <aside aria-labelledby="popular" aria-busy={!memes}>
+      <h2 id="popular" className={headingClassName}>
+        Center stage
       </h2>
-      {/* Shows fewer rows when they wouldn't fit on the screen */}
-      <ul
-        className="grid grid-cols-2 gap-3 [@media(max-height:580px)]:[&>:nth-child(n+3)]:hidden
-          [@media(max-height:800px)]:[&>:nth-child(n+5)]:hidden"
-      >
+      <p className="mt-1 mb-4 text-sm text-muted">The most liked memes on kpoppop</p>
+      {/* Like a page of a binder, with the favorite in the center of attention. Leaves out the last
+          row when it wouldn't fit on the screen. */}
+      <ul className="grid grid-cols-3 gap-2 [@media(max-height:720px)]:[&>:nth-child(n+4)]:hidden">
         {visible
-          ? visible.map((meme) => (
-              <li key={meme.id}>
-                <Photocard meme={meme} />
+          ? visible.map((meme, i) => (
+              <li key={meme.id} className="first:col-span-2 first:row-span-2">
+                <Photocard meme={meme} large={i === 0} />
               </li>
             ))
           : Array.from({ length: 6 }, (_, i) => (
-              <li key={i} className="aspect-55/85 animate-pulse rounded-lg bg-raised" />
+              <li
+                key={i}
+                className="aspect-55/85 animate-pulse rounded-photocard bg-raised first:col-span-2
+                  first:row-span-2"
+              />
             ))}
       </ul>
     </aside>

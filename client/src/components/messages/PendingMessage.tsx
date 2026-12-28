@@ -13,7 +13,7 @@ const PendingMessage = ({
   >
     <div className="flex max-w-[85%] flex-col items-end">
       <p
-        className={`rounded-2xl rounded-br-sm px-4 py-2 font-semibold ${
+        className={`rounded-photocard rounded-br-none px-4 py-2 font-semibold ${
           message.status === 'failed' ? 'border border-error bg-card' : 'bg-primary text-on-primary'
           }`}
       >

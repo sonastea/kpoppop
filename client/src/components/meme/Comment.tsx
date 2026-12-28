@@ -72,7 +72,7 @@ const Comment = (props: CommentComponentProps) => {
       }`}
       data-comment={comment.id}
     >
-      <div className="mb-2 flex items-center gap-3 font-bold">
+      <div className="mb-1 flex items-center gap-3 font-bold">
         <Avatar
           photo={comment.user.photo}
           username={comment.user.username}
@@ -93,13 +93,17 @@ const Comment = (props: CommentComponentProps) => {
           <UserMenu comment={comment} />
         </span>
       </div>
-      <div className={`${isEditing ? 'hidden' : ''} wrap-anywhere`}>
+      <div className={`${isEditing ? 'hidden' : ''} pl-13 wrap-anywhere`}>
         <p className="whitespace-pre-wrap">{comment.text}</p>
         {comment.edited && (
           <p className="mt-1 text-xs text-muted">Edited {shortDate(comment.updatedAt)}</p>
         )}
       </div>
-      <div role="group" aria-label="Edit comment" className={isEditing ? 'animate-fade' : 'hidden'}>
+      <div
+        role="group"
+        aria-label="Edit comment"
+        className={isEditing ? 'animate-fade pl-13' : 'hidden'}
+      >
         <textarea
           ref={editorRef}
           className={`${inputClassName} field-sizing-content max-h-60 min-h-11 resize-none`}

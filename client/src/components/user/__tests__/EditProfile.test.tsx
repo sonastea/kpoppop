@@ -74,7 +74,7 @@ describe('`EditProfile` component', () => {
     render(<EditProfile />);
     const heading = await screen.findByRole('heading', { name: 'mockUser' });
     expect(await screen.findByText('12')).toBeInTheDocument();
-    expect(screen.getByTestId('gradient')).toBeInTheDocument();
+    expect(screen.getByTestId('default-banner')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/^Preview$/);
 
     await userEvent.type(screen.getByLabelText('Display name'), 'Mock Name');
@@ -95,7 +95,7 @@ describe('`EditProfile` component', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(heading).toHaveTextContent(/^mockUser$/);
-    expect(screen.getByTestId('gradient')).toBeInTheDocument();
+    expect(screen.getByTestId('default-banner')).toBeInTheDocument();
     expect(previewedLinks()).toEqual([]);
     expect(screen.getByRole('status')).toHaveTextContent(/^Preview$/);
     expect(updateProfile).not.toHaveBeenCalled();

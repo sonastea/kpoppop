@@ -2,8 +2,9 @@ import { faComment, faHeart } from '@fortawesome/free-regular-svg-icons';
 import { faHeart as fasHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useAuth } from 'contexts/AuthContext';
+import useCheer from 'hooks/useCheer';
 import useLoginPrompt from 'hooks/useLoginPrompt';
-import { useRef, useState } from 'react';
+import { CSSProperties, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { counted, shortForm } from 'utils/format';
 import { memePath } from 'utils/meme';
@@ -24,9 +25,22 @@ const FAILED = 'Unable to update your like.';
 const LOGGED_OUT = { title: 'Log in to like this meme' };
 
 const pillClassName =
-  'inline-flex h-10 items-center gap-2 rounded-full border border-transparent bg-raised px-4 ' +
+  'inline-flex h-10 items-center gap-2 rounded-full border border-transparent px-3 text-muted ' +
   'text-sm font-semibold tabular-nums transition-[background-color,color,scale] duration-150 ' +
   'hover:bg-tint hover:text-accent active:bg-tint motion-safe:active:scale-[0.97]';
+
+/** Also there where the crowd isn't, like on phones. */
+const Petals = () => (
+  <span className="pointer-events-none absolute inset-0 motion-reduce:hidden" aria-hidden>
+    {Array.from({ length: 9 }, (_, i) => (
+      <span
+        key={i}
+        className="petal absolute top-1/2 left-1/2 -m-1 size-2 rounded-full bg-once odd:bg-ponce"
+        style={{ '--turn': `${i * 40}deg` } as CSSProperties}
+      />
+    ))}
+  </span>
+);
 
 const InteractiveButtons = (props: InteractiveButtonProps) => {
   const { user } = useAuth();
@@ -35,6 +49,7 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
   // Hearts that were liked before shouldn't animate when they load
   const [hasChanged, setChanged] = useState(false);
   const isSaving = useRef(false);
+  const cheer = useCheer((state) => state.cheer);
   const askToLogIn = useLoginPrompt((state) => state.ask);
 
   const show = (liked: boolean, likes: number) => useLikes.setState({ [memeId]: { liked, likes } });
@@ -66,7 +81,10 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
     try {
       const response = await (liked ? unlikeMeme(memeId) : likeMeme(memeId));
       const result = liked ? response.UnlikeMeme : response.LikeMeme;
-      if (result === true) return;
+      if (result === true) {
+        if (!liked) cheer();
+        return;
+      }
       if (response.statusCode === 403) {
         show(liked, likes);
         askToLogIn(LOGGED_OUT);
@@ -81,19 +99,21 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
   };
 
   return (
-    <div className="flex gap-2">
+    <div className="-ml-3 flex gap-2">
       <button
         type="button"
-        className={`like ${pillClassName} aria-pressed:border-primary aria-pressed:bg-tint
-          aria-pressed:text-accent`}
+        className={`like ${pillClassName} aria-pressed:text-accent`}
         aria-pressed={liked}
         aria-label={`Like, ${counted(likes, 'like')}`}
         onClick={handleLiked}
       >
-        <FontAwesomeIcon
-          className={liked ? `liked text-lg ${hasChanged ? 'just-liked' : ''}` : 'text-lg'}
-          icon={liked ? fasHeart : faHeart}
-        />
+        <span className="relative grid place-items-center">
+          {liked && hasChanged && <Petals />}
+          <FontAwesomeIcon
+            className={liked ? `liked text-lg ${hasChanged ? 'just-liked' : ''}` : 'text-lg'}
+            icon={liked ? fasHeart : faHeart}
+          />
+        </span>
         <span
           key={shortForm(likes)}
           // Goes up with one more, and down with one less

@@ -1,5 +1,4 @@
 import Avatar from 'components/Avatar';
-import { cardClassName } from 'components/styles';
 import { MessageProps } from 'components/user/Messages';
 import { Conversation, EventType } from 'proto/ipc/ts/messages';
 import { memo } from 'react';
@@ -36,8 +35,8 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
 
   return (
     <li
-      className={`${cardClassName} flex cursor-pointer p-3 transition-colors duration-150
-        ${isOpen ? 'border-accent! bg-tint' : 'hover:bg-raised'}`}
+      className={`flex cursor-pointer border-b px-4 py-3 transition-colors duration-150
+        ${isOpen ? 'bg-tint' : 'hover:bg-raised'}`}
       onClick={openConversation}
     >
       <div className="shrink-0">

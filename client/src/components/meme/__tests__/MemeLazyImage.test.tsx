@@ -20,12 +20,15 @@ const allowMotion = () =>
 
 test('A video further down only downloads when it gets close, and then plays', () => {
   allowMotion();
-  let scrollTo = (_isIntersecting: boolean) => {};
+  // One waits to download it, and another one to find out its size
+  const callbacks: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+  const scrollTo = (isIntersecting: boolean) =>
+    callbacks.forEach((callback) => callback([{ isIntersecting }]));
   vi.stubGlobal(
     'IntersectionObserver',
     class {
       constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-        scrollTo = (isIntersecting) => callback([{ isIntersecting }]);
+        callbacks.push(callback);
       }
       observe() {}
       disconnect() {}

@@ -46,7 +46,8 @@ const Layout = () => {
         ref={mainRef}
         id="main"
         tabIndex={-1}
-        className="mt-(--top-nav) w-full pb-(--bottom-nav) outline-none"
+        className="mx-auto mt-(--top-nav) w-full max-w-(--shell) pb-(--bottom-nav) outline-none
+          md:pl-(--rail)"
       >
         <Outlet />
       </main>

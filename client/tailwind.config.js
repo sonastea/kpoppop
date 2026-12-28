@@ -53,6 +53,9 @@ export default {
         '.h-screen-mobile': {
           height: 'calc(100dvh - var(--top-nav) - var(--bottom-nav))',
         },
+        '.min-h-screen-mobile': {
+          minHeight: 'calc(100dvh - var(--top-nav) - var(--bottom-nav))',
+        },
       };
 
       addUtilities(newUtilities, ['responsive', 'hover']);

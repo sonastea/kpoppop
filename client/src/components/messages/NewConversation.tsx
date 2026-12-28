@@ -33,7 +33,7 @@ const NewConversation = ({
   };
 
   return (
-    <div className="mb-3 w-full shrink-0 animate-appear p-px [--from:-0.375rem]">
+    <div className="w-full shrink-0 animate-appear border-b px-4 py-3 [--from:-0.375rem]">
       <div className="flex gap-2">
         <input
           className={inputClassName}

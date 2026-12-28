@@ -230,7 +230,7 @@ const UploadMeme = () => {
           />
 
           {preview && (
-            <div className="relative animate-appear overflow-hidden rounded-xl bg-raised">
+            <div className="relative animate-appear overflow-hidden rounded-photocard bg-raised">
               <img className="mx-auto max-h-[45vh]" src={preview} alt="Preview" />
               {detecting && (
                 <p
@@ -262,7 +262,7 @@ const UploadMeme = () => {
             <label
               htmlFor="file-input"
               className={`grid min-h-56 cursor-pointer place-content-center justify-items-center
-                gap-1 rounded-xl border-2 border-dashed p-6 text-center transition-colors
+                gap-1 rounded-photocard border-2 border-dashed p-6 text-center transition-colors
                 duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
                 peer-focus-visible:outline-accent hover:border-primary hover:bg-tint
                 ${dragging ? 'border-primary bg-tint' : 'border-edge'}`}

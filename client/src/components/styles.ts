@@ -26,11 +26,18 @@ export const iconButtonClassName =
   'grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-150 ' +
   'hover:bg-raised active:bg-line';
 
-export const cardClassName = 'rounded-2xl border border-line bg-card';
+/** Something in the nav on the left, which only has space for the name on wide screens. */
+export const railItemClassName =
+  'relative flex h-12 items-center gap-4 rounded-full text-lg transition-colors duration-150 ' +
+  'hover:bg-raised active:bg-line max-xl:w-12 max-xl:justify-center xl:w-fit xl:pr-6 xl:pl-3';
+
+/** For what is on top of the page. Everything on it is only divided by lines. */
+export const cardClassName = 'rounded-photocard border border-line bg-card';
 
 export const inputClassName =
-  'block w-full rounded-lg border border-edge bg-card px-3 py-2 -outline-offset-1 ' +
+  'block w-full rounded-photocard border border-edge bg-card px-3 py-2 -outline-offset-1 ' +
   'outline-accent placeholder:text-muted focus:outline-2 ' +
   'disabled:cursor-not-allowed disabled:bg-raised aria-invalid:border-error';
 
-export const headingClassName = 'font-display text-2xl text-balance';
+/** Not in the display font, which is hard to read when it's smaller than a headline. */
+export const headingClassName = 'text-2xl leading-tight font-extrabold tracking-tight text-balance';

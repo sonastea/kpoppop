@@ -62,7 +62,7 @@ const CommentButtons = (props: CommentButtonsProps) => {
   if (!isAuthor && !isModerator(user)) return null;
 
   return (
-    <div className="mt-2 -ml-2 flex flex-wrap gap-2">
+    <div className="mt-2 ml-11 flex flex-wrap gap-2">
       {isAuthor ? (
         <>
           <CommentButton icon={faTrashCan} onClick={() => setDeleting(true)}>

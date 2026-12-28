@@ -1,66 +1,347 @@
-const WIDTH = 1600;
-const ROWS = [
-  { y: 105, scale: 0.6, gap: 72 },
-  { y: 140, scale: 0.8, gap: 100 },
-  { y: 185, scale: 1.1, gap: 145 },
-];
+import useCheer from 'hooks/useCheer';
+import { CSSProperties, ReactNode, useEffect, useRef } from 'react';
+import { reducesMotion } from 'utils/motion';
+import { LightstickBody, LightstickDefs, LightstickLight, Nine } from './Lightstick';
 
-/** Always the same for a number, so that the crowd doesn't move between renders. */
-const scatter = (seed: number) => {
+const WIDTH = 1600;
+const HEIGHT = 440;
+
+/** Between 0 and 1. Always the same for a number, so that nobody moves between renders. */
+const random = (seed: number) => {
   const x = Math.sin(seed * 127.1) * 43758.5453;
-  return x - Math.floor(x) - 0.5;
+  return x - Math.floor(x);
 };
 
-const STICKS = ROWS.flatMap(({ y, scale, gap }, row) =>
-  Array.from({ length: Math.ceil(WIDTH / gap) }, (_, i) => {
-    const seed = row * 100 + i + 1;
+/** The seats far away go up at the sides and have aisles between them, like in an arena. */
+const TIERS = Array.from({ length: 9 }, (_, tier) => {
+  const near = tier / 8;
+  const gap = 8 + near * 13;
+  const seats = Array.from({ length: Math.ceil(WIDTH / gap) }, (_, i) => {
+    const seed = tier * 211 + i + 1;
+    const x = (i + 0.5 + (random(seed) - 0.5) * 0.9) * gap;
+    const fromCenter = (x - WIDTH / 2) / WIDTH;
+    const y = 82 + tier * 20 - fromCenter ** 2 * 190 + (random(seed + 0.3) - 0.5) * 13;
+    // The aisles get further apart the closer they are
+    const section = (fromCenter / (0.62 + near * 0.38)) * 9 + 20.5;
+    const isAisle = Math.abs((section % 1) - 0.5) > 0.44;
+    // Some sections have more lights than others
+    const share = 0.14 + random(Math.floor(section) + Math.floor(tier / 3) * 31) * 0.4;
+    return { x, y, color: isAisle ? 0 : (random(seed + 0.6) - share) / (1 - share) };
+  }).filter(({ color }) => color > 0);
+  // A line without a length is a dot with round ends, so that each tier is only a few elements
+  const dots = (from: number, to: number) =>
+    seats
+      .filter(({ color }) => color > from && color <= to)
+      .map(({ x, y }) => `M${x.toFixed(1)} ${y.toFixed(1)}h0`)
+      .join('');
+  return { once: dots(0, 0.74), ponce: dots(0.74, 1), size: 1.6 + near * 3, near };
+});
+
+type Fan = { x: number; y: number; scale: number; seed: number };
+
+const row = (count: number, y: number, scale: number, offset: number): Fan[] =>
+  Array.from({ length: count }, (_, i) => {
+    const seed = offset + i;
     return {
-      x: Math.round((i + 0.5 + scatter(seed) * 0.7) * gap),
-      y: Math.round(y + scatter(seed + 0.3) * 34),
-      tilt: Math.round(scatter(seed + 0.6) * 44),
-      scale,
-      color: seed % 4 === 0 ? 'ponce' : 'once',
+      x: Math.round(((i + 0.5 + (random(seed) - 0.5) * 0.25) / count) * WIDTH),
+      y: Math.round(y + random(seed + 0.3) * 44 * scale),
+      scale: scale * (0.86 + random(seed + 0.5) * 0.24),
+      seed,
     };
-  })
+  });
+
+const MIDDLE = row(19, 296, 0.5, 400);
+const FRONT = row(9, 352, 0.92, 700);
+/** Which one of them has a banner instead of a lightstick. */
+const WITH_BANNER = 6;
+
+/** Seen from behind, so it's all about the hair. */
+const HAIR = [
+  // Long
+  'M0-33C-19-33-27-19-27-2C-27 18-31 38-36 60C-29 69-21 65-14 71C-6 67 4 73 12 68C20 72 30 67 36 60' +
+    'C31 38 27 18 27-2C27-19 19-33 0-33Z',
+  // A ponytail that swings to the side
+  'M-2-32C2-45 20-46 27-32C38-12 31 14 43 38C28 35 20 20 21 9C17 22 9 29 0 30C-16 27-24 12-24-3' +
+    'C-24-18-16-31-2-32Z',
+  // Short
+  'M2-34C-10-37-25-29-26-12C-27 0-24 8-21 14C-19 24-15 30-12 35H12C15 30 19 24 21 14C24 8 27 0 26-12' +
+    'C25-26 14-35 2-34Z',
+  // A bucket hat, with some hair below it
+  'M-18-33C-10-38 10-38 18-33L25-11C33-7 39-1 40 5C36 8 31 9 27 10C28 20 30 28 28 34C12 39-12 39-28 34' +
+    'C-30 28-28 20-27 10C-31 9-36 8-40 5C-39-1-33-7-25-11Z',
+  // A bob
+  'M0-33C-20-33-28-18-29 0C-30 14-34 23-32 32C-21 38-10 35 0 38C10 35 21 38 32 32C34 23 30 14 29 0' +
+    'C28-18 20-33 0-33Z',
+];
+
+type Point = { x: number; y: number };
+
+/** From the shoulder to the wrist, thinner towards the hand. `bend` is how far the elbow sticks out. */
+const armPath = ({ x, y }: Point, bend: number) =>
+  `M34 58C48 50 ${50 + bend} 34 ${48 + bend} 8C${46 + bend} -12 ${x - 9} ${y + 34} ${x - 7} ${y}` +
+  `L${x + 8} ${y}C${x + 12} ${y + 34} ${72 + bend} -14 ${74 + bend} 12` +
+  `C${76 + bend} 44 78 70 72 96L34 96Z`;
+
+/** Four fingers around something. */
+const Grip = () => (
+  <>
+    <path
+      d="M-7-15H7A3.7 3.7 0 0 1 9-8A3.7 3.7 0 0 1 10-1A3.7 3.7 0 0 1 9 6A3.6 3.6 0 0 1 6 13H-4
+        C-11 14-13 6-12-2C-12-9-12-15-7-15Z"
+    />
+    <path
+      d="M9-8H-1M10-1H-2M9 6H-1"
+      fill="none"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      className="stroke-page/60 dark:stroke-on-primary/50"
+    />
+  </>
+);
+
+const litClassName = 'opacity-0 transition-opacity duration-300 dark:opacity-100';
+
+type BodyProps = { seed: number; hair?: number; style?: CSSProperties; isLit?: boolean };
+
+const Body = ({ seed, hair, style, isLit = true }: BodyProps) => {
+  // Never the same as who is next to them
+  const head = HAIR[hair ?? (seed * 2) % HAIR.length];
+  const shoulders =
+    'M-130 320L-86 130C-84 82-60 66-34 57C-17 51-13 44-13 26H13C13 44 17 51 34 57C60 66 84 82 86 130' +
+    'L130 320Z';
+  // Their own light is on the side where they hold it
+  const light = (d: string) =>
+    isLit && <path d={d} fill="url(#crowd-side)" className={litClassName} style={style} />;
+
+  return (
+    <>
+      <path d={shoulders} />
+      {light(shoulders)}
+      <g transform={`rotate(${((random(seed + 0.4) - 0.5) * 14).toFixed(1)} 0 30)`}>
+        <path d={head} />
+        {light(head)}
+      </g>
+    </>
+  );
+};
+
+const Person = ({ fan, stick }: { fan: Fan; stick: 'near' | 'far' }) => {
+  const { x, y, scale, seed } = fan;
+  const isLeftHanded = random(seed + 0.7) > 0.5;
+  const tilt = (random(seed + 0.8) - 0.45) * 30;
+  const size = 0.5 + random(seed + 0.1) * 0.08;
+  // Some stretch as far as they can, others keep their elbow next to them
+  const reach = random(seed + 0.9);
+  const hand = { x: 60 - reach * 10, y: -34 - reach * 52 };
+  const arm = armPath(hand, 16 - reach * 16);
+  // The lights go on from left to right
+  const style = { transitionDelay: `${Math.round((x / WIDTH) * 500)}ms` };
+
+  return (
+    <g transform={`translate(${x} ${y}) scale(${isLeftHanded ? -scale : scale} ${scale})`}>
+      <path d={arm} />
+      <path d={arm} fill="url(#crowd-arm)" className={litClassName} style={style} />
+      <Body seed={seed} style={style} />
+      {/* Turned back for the left hand, its 9 would be in a mirror otherwise */}
+      <g
+        transform={`translate(${hand.x} ${hand.y}) rotate(${tilt.toFixed(1)})
+          scale(${isLeftHanded ? -size : size} ${size})`}
+      >
+        {/* The art is as tall as the lightstick, and is held above its end */}
+        <g transform="translate(-60 -164)">
+          <use href={`#crowd-${stick}`} />
+          <use href={`#crowd-${stick}-lit`} className={litClassName} style={style} />
+        </g>
+      </g>
+      <g transform={`translate(${hand.x} ${hand.y}) rotate(${tilt.toFixed(1)})`}>
+        <Grip />
+        <g className={litClassName} style={style} fill="url(#crowd-hand)">
+          <Grip />
+        </g>
+      </g>
+    </g>
+  );
+};
+
+/** Fans bring these for their favorites. */
+const PersonWithBanner = ({ fan: { x, y, scale, seed } }: { fan: Fan }) => {
+  const hand = { x: 80, y: -58 };
+  const arm = armPath(hand, 10);
+  const sides = [1, -1];
+
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <Body seed={seed} hair={0} isLit={false} />
+      {sides.map((side) => (
+        <g key={side} transform={`scale(${side} 1)`}>
+          <path d={arm} />
+          <path d={arm} fill="url(#crowd-arm)" className={litClassName} />
+        </g>
+      ))}
+      <path d="M-98-104Q0-94 98-106L96-58Q0-46-96-57Z" className="fill-once" />
+      <text
+        y="-66"
+        textAnchor="middle"
+        className="fill-on-primary font-display text-[29px] tracking-normal"
+      >
+        kpoppop
+      </text>
+      {sides.map((side) => (
+        <g key={side} transform={`translate(${side * 88} -62) scale(${side} 1)`}>
+          <Grip />
+          <g className={litClassName} fill="url(#crowd-hand)">
+            <Grip />
+          </g>
+        </g>
+      ))}
+    </g>
+  );
+};
+
+/** One of the layers. They move on their own, without having to paint any of them again. */
+const Layer = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <svg
+    viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+    preserveAspectRatio="xMidYMax slice"
+    className={`absolute inset-0 h-full w-full overflow-visible ${className}`}
+  >
+    {children}
+  </svg>
 );
 
 /**
- * An audience at the bottom of the screen, behind the page. Their lightsticks turn on from left to
- * right in the dark theme.
+ * The audience behind the page, seen from the back row: an arena full of small lights, and people
+ * who hold up their lightstick. The lights are on in the dark theme.
  */
-const Crowd = ({ className = '' }: { className?: string }) => (
-  <svg
-    viewBox={`0 0 ${WIDTH} 220`}
-    preserveAspectRatio="xMidYMax slice"
-    className={`pointer-events-none fixed inset-x-0 bottom-(--bottom-nav) h-[clamp(9rem,24vh,14rem)]
-      w-full ${className}`}
-    aria-hidden
-  >
-    <defs>
-      {[
-        ['once', '#ff5fa2'],
-        ['ponce', '#fcc89b'],
-      ].map(([name, color]) => (
-        <radialGradient key={name} id={`crowd-${name}`}>
-          <stop offset="0.1" stopColor={color} stopOpacity="0.4" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </radialGradient>
-      ))}
-    </defs>
-    {STICKS.map(({ x, y, tilt, scale, color }) => (
-      <g key={`${x}-${y}`} transform={`translate(${x} ${y}) rotate(${tilt}) scale(${scale})`}>
-        <path d="M-3 0h6v260h-6z" className="fill-line" />
-        <circle r="11" className="fill-line" />
-        <g
-          className="opacity-0 transition-opacity duration-300 dark:opacity-70"
-          style={{ transitionDelay: `${Math.round((x / WIDTH) * 500)}ms` }}
-        >
-          <circle r="38" fill={`url(#crowd-${color})`} />
-          <circle r="10" className={color === 'once' ? 'fill-once-300' : 'fill-ponce-300'} />
+const Crowd = ({ className = '' }: { className?: string }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const cheers = useCheer((state) => state.cheers);
+  const seen = useRef(cheers);
+
+  useEffect(() => {
+    if (cheers === seen.current) return;
+    seen.current = cheers;
+    // The posts cover all of it on phones
+    if (reducesMotion() || !window.matchMedia('(min-width: 48rem)').matches) return;
+    // From the front to the back, and only up: there is nothing below their shoulders
+    [...ref.current!.querySelectorAll('[data-row]')]
+      .reverse()
+      .forEach((row, i) =>
+        row.animate(
+          [
+            { transform: 'none' },
+            { transform: `translateY(${i ? -9 : -18}px)`, offset: 0.2 },
+            { transform: 'none', offset: 0.45 },
+            { transform: `translateY(${i ? -6 : -11}px)`, offset: 0.65 },
+            { transform: 'none' },
+          ],
+          { duration: 900, delay: i * 90, easing: 'ease-in-out' }
+        )
+      );
+  }, [cheers]);
+
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className={`crowd pointer-events-none fixed inset-x-0 bottom-(--bottom-nav)
+        h-[clamp(17rem,46vh,27rem)] overflow-hidden ${className}`}
+    >
+      <Layer>
+        <defs>
+          <linearGradient id="crowd-haze" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0.15" stopColor="#ff5fa2" stopOpacity="0" />
+            <stop offset="0.75" stopColor="#ff5fa2" stopOpacity="0.2" />
+            <stop offset="1" stopColor="#ff5fa2" stopOpacity="0.08" />
+          </linearGradient>
+        </defs>
+        {/* What all of those lights do to the air */}
+        <rect
+          width={WIDTH}
+          height={HEIGHT}
+          fill="url(#crowd-haze)"
+          className="opacity-0 transition-opacity duration-500 dark:opacity-100"
+        />
+        {TIERS.map(({ once, ponce, size, near }) => (
+          <g
+            key={near}
+            fill="none"
+            strokeLinecap="round"
+            className="opacity-70 dark:opacity-(--near)"
+            style={{ '--near': 0.4 + near * 0.5 } as CSSProperties}
+          >
+            <g className="opacity-0 blur-[3px] transition-opacity duration-300 dark:opacity-60">
+              <path d={once} strokeWidth={size * 2.4} className="stroke-once" />
+              <path d={ponce} strokeWidth={size * 2.4} className="stroke-ponce" />
+            </g>
+            <path d={once} strokeWidth={size} className="stroke-line dark:stroke-once-300" />
+            <path d={ponce} strokeWidth={size} className="stroke-line dark:stroke-ponce-300" />
+          </g>
+        ))}
+      </Layer>
+      <Layer className="fill-(--fan) [--fan:var(--crowd-far)]">
+        <defs>
+          <radialGradient id="crowd-glow">
+            <stop offset="0.25" stopColor="#ff5fa2" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#ff5fa2" stopOpacity="0" />
+          </radialGradient>
+          {/* Too small to see what is inside of the flower */}
+          <g id="crowd-far">
+            <path d="M54 96h12v112h-12z" className="fill-card dark:fill-raised" />
+            <g className="fill-once-300 dark:fill-raised">
+              <Nine distance={33} r={15.5} />
+            </g>
+            <circle cx="60" cy="58" r="30" className="fill-card dark:fill-raised" />
+          </g>
+          <g id="crowd-far-lit">
+            <circle cx="60" cy="58" r="96" fill="url(#crowd-glow)" />
+            <g className="fill-once">
+              <Nine distance={33} r={15.5} />
+            </g>
+            <circle cx="60" cy="58" r="31" className="fill-once-200" />
+          </g>
+        </defs>
+        <g data-row>
+          {MIDDLE.map((fan) => (
+            <Person key={fan.seed} fan={fan} stick="far" />
+          ))}
         </g>
-      </g>
-    ))}
-  </svg>
-);
+      </Layer>
+      <Layer className="fill-(--fan) [--fan:var(--crowd-near)]">
+        <defs>
+          <LightstickDefs id="crowd" />
+          <linearGradient id="crowd-side" x1="1" x2="0">
+            <stop offset="0" stopColor="#ff5fa2" stopOpacity="0.4" />
+            <stop offset="0.18" stopColor="#ff5fa2" stopOpacity="0.14" />
+            <stop offset="0.45" stopColor="#ff5fa2" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="crowd-arm" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ff8fa6" stopOpacity="0.75" />
+            <stop offset="0.6" stopColor="#ff5fa2" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="crowd-hand" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fcc89b" stopOpacity="0.9" />
+            <stop offset="1" stopColor="#ff5fa2" stopOpacity="0.5" />
+          </linearGradient>
+          <g id="crowd-near">
+            <LightstickBody id="crowd" />
+          </g>
+          <g id="crowd-near-lit">
+            <LightstickLight id="crowd" />
+          </g>
+        </defs>
+        <g data-row>
+          {FRONT.map((fan, i) =>
+            i === WITH_BANNER ? (
+              <PersonWithBanner key={fan.seed} fan={fan} />
+            ) : (
+              <Person key={fan.seed} fan={fan} stick="near" />
+            )
+          )}
+        </g>
+      </Layer>
+    </div>
+  );
+};
 
 export default Crowd;
