@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router';
 import Crowd from './Crowd';
-import { primaryClassName } from './styles';
+import { overCrowdClassName, primaryClassName } from './styles';
 
 type NoticeProps = {
   title: string;
@@ -17,7 +17,8 @@ const Notice = ({ title, text, quiet, children }: NoticeProps) => (
   <>
     <Crowd />
     <div
-      className={`relative px-5 pb-8 md:px-10 ${quiet ? 'pt-10' : 'pt-[clamp(2.5rem,12vh,7rem)]'}`}
+      className={`${overCrowdClassName} px-5 pb-8 md:px-10
+        ${quiet ? 'pt-10' : 'pt-[clamp(2.5rem,12vh,7rem)]'}`}
     >
       <h1
         className={`font-display text-balance wrap-anywhere ${

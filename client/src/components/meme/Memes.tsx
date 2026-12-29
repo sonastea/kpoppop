@@ -1,7 +1,7 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { primaryClassName, secondaryClassName } from 'components/styles';
+import { overCrowdClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import throttle from 'lodash/throttle';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
@@ -53,56 +53,59 @@ const titleClassName = 'font-display text-4xl leading-none text-balance text-ink
 const FeedStatus = (props: FeedStatusProps) => {
   const { isEmpty, loading, hasFailed, hasReachedEnd, onRetry, onUpload } = props;
 
+  // The crowd behind the page shows once there are no more posts in front of it
+  const showsCrowd = hasReachedEnd || (isEmpty && hasFailed);
+
   return (
-    <div
-      role="status"
-      // The crowd behind the page shows once there are no more posts in front of it
-      className={`relative px-4 text-muted sm:px-6 ${
-        hasReachedEnd || (isEmpty && hasFailed) ? 'min-h-[75vh] py-12' : 'py-5'
-      }`}
-    >
-      {loading && !isEmpty && !hasFailed && (
-        <FontAwesomeIcon className="mx-auto block" icon={faSpinner} spin title="Loading" />
-      )}
-      {hasFailed && (
-        <>
-          <p className={isEmpty ? titleClassName : ''}>
-            {isEmpty ? 'The feed won’t load' : 'More memes won’t load.'}
-          </p>
-          {isEmpty && <p className="mt-3">Check your connection, or try again in a moment.</p>}
-          <button
-            type="button"
-            className={`${secondaryClassName} mt-4`}
-            aria-disabled={loading}
-            onClick={onRetry}
-          >
-            {loading ? 'Trying again…' : 'Try again'}
-          </button>
-        </>
-      )}
-      {!loading &&
-        hasReachedEnd &&
-        (isEmpty ? (
+    <div role="status" className={showsCrowd ? 'min-h-[75vh]' : ''}>
+      <div
+        className={`px-4 text-muted sm:px-6 ${
+          showsCrowd ? `pt-12 pb-4 ${overCrowdClassName}` : 'bg-page py-5'
+        }`}
+      >
+        {loading && !isEmpty && !hasFailed && (
+          <FontAwesomeIcon className="mx-auto block" icon={faSpinner} spin title="Loading" />
+        )}
+        {hasFailed && (
           <>
-            <p className={titleClassName}>The stage is empty</p>
-            <p className="mt-3">No memes yet. Post the first one.</p>
-            {onUpload && (
-              // There is a larger one above this on wide screens
-              <button
-                type="button"
-                className={`${primaryClassName} mt-4 md:hidden`}
-                onClick={onUpload}
-              >
-                Upload a meme
-              </button>
-            )}
+            <p className={isEmpty ? titleClassName : ''}>
+              {isEmpty ? 'The feed won’t load' : 'More memes won’t load.'}
+            </p>
+            {isEmpty && <p className="mt-3">Check your connection, or try again in a moment.</p>}
+            <button
+              type="button"
+              className={`${secondaryClassName} mt-4`}
+              aria-disabled={loading}
+              onClick={onRetry}
+            >
+              {loading ? 'Trying again…' : 'Try again'}
+            </button>
           </>
-        ) : (
-          <>
-            <p className={titleClassName}>That was the encore</p>
-            <p className="mt-3">You’ve reached the end of the feed.</p>
-          </>
-        ))}
+        )}
+        {!loading &&
+          hasReachedEnd &&
+          (isEmpty ? (
+            <>
+              <p className={titleClassName}>The stage is empty</p>
+              <p className="mt-3">No memes yet. Post the first one.</p>
+              {onUpload && (
+                // There is a larger one above this on wide screens
+                <button
+                  type="button"
+                  className={`${primaryClassName} mt-4 md:hidden`}
+                  onClick={onUpload}
+                >
+                  Upload a meme
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className={titleClassName}>That was the encore</p>
+              <p className="mt-3">You’ve reached the end of the feed.</p>
+            </>
+          ))}
+      </div>
     </div>
   );
 };

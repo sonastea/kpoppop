@@ -1,7 +1,12 @@
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
-import { inputClassName, widePrimaryClassName, wideSecondaryClassName } from 'components/styles';
+import {
+  inputClassName,
+  overCrowdClassName,
+  widePrimaryClassName,
+  wideSecondaryClassName,
+} from 'components/styles';
 import { ComponentProps, ReactNode, useId } from 'react';
 
 export const CAPTCHA_FAILED = 'Unable to check that you’re not a robot. Please reload the page.';
@@ -22,16 +27,21 @@ export const FormPage = ({ title, text, children }: FormPageProps) => (
     >
       {/* Below the form when there is no space next to it */}
       <Crowd className="max-lg:absolute max-lg:bottom-0 max-lg:left-0" />
-      <div className="relative px-5 pt-8 pb-6 md:px-10 md:pt-[clamp(2.5rem,12vh,7rem)]">
-        <h1
-          className="max-w-[14ch] font-display text-4xl leading-none text-balance wrap-anywhere
-            sm:text-5xl lg:text-6xl"
+      {/* As high as the form next to it, but only the text is in front of the crowd */}
+      <div>
+        <div
+          className={`${overCrowdClassName} px-5 pt-8 pb-6 md:px-10 md:pt-[clamp(2.5rem,12vh,7rem)]`}
         >
-          {title}
-        </h1>
-        {text && (
-          <p className="mt-3 max-w-md text-lg text-balance wrap-anywhere text-muted">{text}</p>
-        )}
+          <h1
+            className="max-w-[14ch] font-display text-4xl leading-none text-balance wrap-anywhere
+              sm:text-5xl lg:text-6xl"
+          >
+            {title}
+          </h1>
+          {text && (
+            <p className="mt-3 max-w-md text-lg text-balance wrap-anywhere text-muted">{text}</p>
+          )}
+        </div>
       </div>
       <div
         // The crowd ends here, also when there is more space on the right of it

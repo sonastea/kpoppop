@@ -39,5 +39,13 @@ export const inputClassName =
   'outline-accent placeholder:text-muted focus:outline-2 ' +
   'disabled:cursor-not-allowed disabled:bg-raised aria-invalid:border-error';
 
+/**
+ * For text on a page with a crowd, which it can scroll over or reach on a low screen. The lights are
+ * too bright to read on top of them, so they fade out below it. Needs to be as high as the text.
+ */
+export const overCrowdClassName =
+  'relative bg-page after:pointer-events-none after:absolute after:inset-x-0 after:top-full ' +
+  'after:h-20 after:bg-linear-to-b after:from-page after:to-transparent';
+
 /** Not in the display font, which is hard to read when it's smaller than a headline. */
 export const headingClassName = 'text-2xl leading-tight font-extrabold tracking-tight text-balance';

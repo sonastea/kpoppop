@@ -3,7 +3,7 @@ import { faComment, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
 import Notice from 'components/Notice';
-import { primaryClassName, secondaryClassName } from 'components/styles';
+import { overCrowdClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
 import useStartUpload from 'hooks/useStartUpload';
@@ -196,34 +196,40 @@ const Profile = () => {
   if (data?.errors?.User)
     return <Notice title={data.errors.User} text="Check the spelling of the username." />;
 
+  const isEmpty = data?._count?.memes === 0;
+
   return (
     <div aria-busy={!data} data-can-transition={data && ''}>
-      {data?._count?.memes === 0 && <Crowd />}
-      <div className="relative min-h-screen-mobile w-full md:border-r">
-        <ProfileHeader
-          profile={data}
-          action={
-            isOwn && (
-              <a href="/profile/settings" className={secondaryClassName}>
-                Edit profile
-              </a>
-            )
-          }
-        />
-        {data?._count?.memes === 0 ? (
-          <div className="relative min-h-[55vh] px-4 sm:px-6">
-            <p className="text-lg wrap-anywhere text-muted">
-              {isOwn ? 'You haven’t' : `${data.username} hasn’t`} posted yet.
-            </p>
-            {isOwn && (
-              <button type="button" className={`${primaryClassName} mt-4`} onClick={upload}>
-                Upload a meme
-              </button>
-            )}
-          </div>
-        ) : (
-          <Posts posts={data?.memes ?? []} />
-        )}
+      {isEmpty && <Crowd />}
+      <div
+        // Leaves space for the crowd below the text
+        className={`relative min-h-screen-mobile w-full md:border-r ${isEmpty ? 'pb-[50vh]' : ''}`}
+      >
+        <div className={isEmpty ? `pb-4 ${overCrowdClassName}` : ''}>
+          <ProfileHeader
+            profile={data}
+            action={
+              isOwn && (
+                <a href="/profile/settings" className={secondaryClassName}>
+                  Edit profile
+                </a>
+              )
+            }
+          />
+          {isEmpty && (
+            <div className="px-4 sm:px-6">
+              <p className="text-lg wrap-anywhere text-muted">
+                {isOwn ? 'You haven’t' : `${data.username} hasn’t`} posted yet.
+              </p>
+              {isOwn && (
+                <button type="button" className={`${primaryClassName} mt-4`} onClick={upload}>
+                  Upload a meme
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {!isEmpty && <Posts posts={data?.memes ?? []} />}
       </div>
     </div>
   );
