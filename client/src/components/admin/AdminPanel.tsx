@@ -1,12 +1,7 @@
 import ConfirmDialog from 'components/ConfirmDialog';
 import { hideMeme, showMeme } from 'components/meme/MemeAPI';
 import { NotFound } from 'components/Notice';
-import {
-  cardClassName,
-  headingClassName,
-  inputClassName,
-  secondaryClassName,
-} from 'components/styles';
+import { headingClassName, inputClassName, secondaryClassName } from 'components/styles';
 import { banUser, modUser, unbanUser, unmodUser } from 'components/user/UserAPI';
 import { isModerator, useAuth } from 'contexts/AuthContext';
 import { useId, useState } from 'react';
@@ -19,7 +14,10 @@ type Action = {
   done: string;
   /** What to know before doing it. Doesn't ask when left out. */
   warning?: string;
-  isHarmless?: boolean;
+  /** Asks this instead of the label. */
+  question?: (name: string) => string;
+  /** Takes something away from people. */
+  isDanger?: boolean;
 };
 
 type ActionsProps = {
@@ -53,7 +51,7 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
         id
           ? { text: `Done, ${name(target)} ${done}.` }
           : {
-              // The API doesn't explain failures like a post that isn't there
+              // The API doesn't explain failures like a meme that isn't there
               text: `${failed} ${reason === 'Internal server error' ? 'Does it exist?' : reason}`,
               isError: true,
             }
@@ -72,7 +70,7 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
   };
 
   return (
-    <section className={`${cardClassName} p-5 sm:p-6`} aria-labelledby={`${id}-title`}>
+    <section className="border-b px-4 py-6 sm:px-6" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="mb-4 text-lg font-bold">
         {title}
       </h2>
@@ -97,7 +95,7 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
           <button
             key={action.label}
             type="button"
-            className={secondaryClassName}
+            className={`${secondaryClassName} ${action.isDanger ? 'text-error!' : ''}`}
             disabled={pending}
             onClick={() => start(action)}
           >
@@ -116,10 +114,13 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
 
       {asking && (
         <ConfirmDialog
-          title={`${asking.action.label} ${name(asking.target)}?`}
+          title={
+            asking.action.question?.(name(asking.target)) ??
+            `${asking.action.label} ${name(asking.target)}?`
+          }
           label={asking.action.label}
           pendingLabel="Saving…"
-          isDanger={!asking.action.isHarmless}
+          isDanger={!!asking.action.isDanger}
           // What came of it is shown in the panel, whether it worked or not
           confirm={() => run(asking.action, asking.target)}
           failed=""
@@ -138,6 +139,7 @@ const BANNING: Action[] = [
     send: (username) => banUser({ username }),
     done: 'is banned',
     warning: 'They won’t be able to use their account until somebody unbans them.',
+    isDanger: true,
   },
   { label: 'Unban', send: (username) => unbanUser({ username }), done: 'is no longer banned' },
 ];
@@ -147,19 +149,21 @@ const ROLES: Action[] = [
     label: 'Make moderator',
     send: (username) => modUser({ username }),
     done: 'is a moderator',
-    warning: 'They’ll be able to hide posts and to ban people.',
-    isHarmless: true,
+    question: (name) => `Make ${name} a moderator?`,
+    warning: 'They’ll be able to hide memes and to ban people.',
   },
   {
     label: 'Remove as moderator',
     send: (username) => unmodUser({ username }),
     done: 'is a regular user',
-    warning: 'They’ll no longer be able to moderate.',
+    question: (name) => `Remove ${name} as a moderator?`,
+    warning: 'They’ll no longer be able to hide memes or to ban people.',
+    isDanger: true,
   },
 ];
 
-const POSTS: Action[] = [
-  { label: 'Hide', send: hideMeme, done: 'is hidden' },
+const MEMES: Action[] = [
+  { label: 'Hide', send: hideMeme, done: 'is hidden', isDanger: true },
   { label: 'Show', send: showMeme, done: 'is visible to everyone' },
 ];
 
@@ -176,16 +180,18 @@ const AdminPanel = () => {
   if (!isModerator(user)) return session === 'checking' ? null : <NotFound />;
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-6">
-      <h1 className={headingClassName}>Moderation</h1>
+    <div className="min-h-screen-mobile max-w-[40rem] md:border-r">
+      <div className="flex h-16 items-center border-b px-4 sm:px-6">
+        <h1 className={headingClassName}>Moderation</h1>
+      </div>
       <Actions
-        title="Posts"
-        label="Link or number of the post"
-        placeholder="https://kpoppop.com/meme/123"
+        title="Memes"
+        label="Link or number of the meme"
+        placeholder="#123"
         parse={(text) => /(?:^#?|\/meme\/)(\d+)(?:$|[/?#])/.exec(text)?.[1]}
-        name={(target) => `post #${target}`}
-        invalid="Enter the link or the number of a post first."
-        actions={POSTS}
+        name={(target) => `meme #${target}`}
+        invalid="Enter the link or the number of a meme first."
+        actions={MEMES}
       />
       <Actions title="Bans" {...username} actions={BANNING} />
       {/* The API only lets admins do this */}

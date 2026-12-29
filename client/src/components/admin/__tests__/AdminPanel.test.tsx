@@ -29,8 +29,8 @@ beforeEach(() => {
 
 test.each([
   ['USER', []],
-  ['MODERATOR', ['Posts', 'Bans']],
-  ['ADMIN', ['Posts', 'Bans', 'Moderators']],
+  ['MODERATOR', ['Memes', 'Bans']],
+  ['ADMIN', ['Memes', 'Bans', 'Moderators']],
 ])('A %s only sees what the API allows', (role, expected) => {
   renderPanel(role);
   const titles = screen.queryAllByRole('heading', { level: 2 }).map((title) => title.textContent);
@@ -59,8 +59,8 @@ test.each([
 ])('Say why it failed: %o', async (response, reason) => {
   vi.mocked(hideMeme).mockResolvedValue(response);
   renderPanel();
-  await run('Posts', '12', 'Hide');
-  expect(await screen.findByText(`Couldn’t hide post #12. ${reason}`)).toBeInTheDocument();
+  await run('Memes', '12', 'Hide');
+  expect(await screen.findByText(`Couldn’t hide meme #12. ${reason}`)).toBeInTheDocument();
 });
 
 test.each([
@@ -70,12 +70,12 @@ test.each([
   ['https://kpoppop.com/meme/12/3_cats', '12'],
   ['12 cats', undefined],
   ['', undefined],
-])('Posts can be found with "%s"', async (text, id) => {
+])('Memes can be found with "%s"', async (text, id) => {
   vi.mocked(hideMeme).mockResolvedValue({ id: 12 });
   renderPanel();
-  await run('Posts', text, 'Hide');
+  await run('Memes', text, 'Hide');
   expect(vi.mocked(hideMeme).mock.calls).toEqual(id ? [[id]] : []);
   expect(
-    await screen.findByText(id ? 'Done, post #12 is hidden.' : /^Enter the link/)
+    await screen.findByText(id ? 'Done, meme #12 is hidden.' : /^Enter the link/)
   ).toBeInTheDocument();
 });

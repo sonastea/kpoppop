@@ -12,23 +12,27 @@ type CommentButtonProps = {
   ref?: Ref<HTMLButtonElement>;
   icon: IconDefinition;
   highlighted?: boolean;
+  isDanger?: boolean;
   onClick: () => void;
   children: string;
 };
 
-const CommentButton = ({ ref, icon, highlighted, onClick, children }: CommentButtonProps) => (
-  <button
-    ref={ref}
-    type="button"
-    className={`${highlighted ? 'text-error' : 'text-muted'} flex min-h-8 items-center gap-1.5
-      rounded-full px-2 text-sm font-medium whitespace-nowrap transition-colors duration-150
-      hover:bg-raised hover:text-error active:bg-line`}
-    onClick={onClick}
-  >
-    <FontAwesomeIcon icon={icon} />
-    {children}
-  </button>
-);
+const CommentButton = (props: CommentButtonProps) => {
+  const { ref, icon, highlighted, isDanger, onClick, children } = props;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`${highlighted ? 'text-error' : 'text-muted'} flex min-h-8 items-center gap-1.5
+        rounded-full px-2 text-sm font-medium whitespace-nowrap transition-colors duration-150
+        hover:bg-raised active:bg-line ${isDanger ? 'hover:text-error' : 'hover:text-ink'}`}
+      onClick={onClick}
+    >
+      <FontAwesomeIcon icon={icon} />
+      {children}
+    </button>
+  );
+};
 
 type CommentButtonsProps = {
   commentId: number;
@@ -65,7 +69,7 @@ const CommentButtons = (props: CommentButtonsProps) => {
     <div className="mt-2 ml-11 flex flex-wrap gap-2">
       {isAuthor ? (
         <>
-          <CommentButton icon={faTrashCan} onClick={() => setDeleting(true)}>
+          <CommentButton isDanger icon={faTrashCan} onClick={() => setDeleting(true)}>
             Delete
           </CommentButton>
           <CommentButton ref={editButtonRef} icon={faEdit} onClick={onEdit}>
@@ -89,6 +93,7 @@ const CommentButtons = (props: CommentButtonsProps) => {
         </>
       ) : (
         <CommentButton
+          isDanger
           icon={isActive ? faTrashCan : fasTrashCan}
           highlighted={!isActive}
           onClick={handleRemove}

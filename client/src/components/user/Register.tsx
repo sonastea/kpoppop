@@ -69,10 +69,7 @@ const Register = () => {
   };
 
   return (
-    <FormPage
-      title="Make your entrance"
-      text="Register to post memes, comment and message other fans."
-    >
+    <FormPage title="Join kpoppop" text="Post memes, comment and message other fans.">
       <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
         <DiscordLoginButton />
         <Or />
@@ -80,6 +77,7 @@ const Register = () => {
           label="Username"
           type="text"
           autoComplete="username"
+          aria-invalid={!!errors.username}
           {...register('username', { required: true })}
         />
         <Field
@@ -98,7 +96,7 @@ const Register = () => {
           error={errors.password?.message}
           {...register('password', {
             required: true,
-            minLength: { value: 8, message: 'Password must have at least 8 characters.' },
+            minLength: { value: 8, message: 'Use at least 8 characters.' },
           })}
         />
         <Field
@@ -108,7 +106,7 @@ const Register = () => {
           error={errors.password2?.message}
           {...register('password2', {
             required: true,
-            validate: (value) => value === getValues('password') || 'Passwords do not match',
+            validate: (value) => value === getValues('password') || 'The passwords don’t match.',
           })}
         />
 
@@ -132,7 +130,7 @@ const Register = () => {
             Log in
           </a>
         </p>
-        {accountCreated && <Redirecting done="Account created successfully." to=" to login" />}
+        {accountCreated && <Redirecting done="Account created." to=" to login" />}
       </form>
     </FormPage>
   );

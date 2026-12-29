@@ -109,7 +109,7 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
           type="button"
           className="grid h-10 w-10 place-items-center text-muted transition-colors duration-150
             hover:text-ink"
-          aria-label={showPassword ? 'Hide what you typed' : 'Show what you typed'}
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
           onClick={() => setShowPassword((toggle) => !toggle)}
         >
           <FontAwesomeIcon icon={showPassword ? faEye : faEyeSlash} />

@@ -40,18 +40,19 @@ export const bannerFor = (username: string) => {
   const pick = (n: number) => ((Math.imul(hash + n, 2654435761) >>> 0) % 1000) / 1000;
 
   const [background, petals, middle] = COLORS[hash % COLORS.length];
-  // A large one on the right, away from the photo, and a small one that keeps it company
+  // A large one on the right, and a small one between that and the photo. Phones only show the
+  // middle of the banner, and the photo covers the bottom left of it.
   const flowers = [
     {
-      x: Math.round(640 + pick(0) * 380),
+      x: Math.round(760 + pick(0) * 220),
       y: Math.round(90 + pick(1) * 130),
-      r: Math.round(170 + pick(2) * 60),
+      r: Math.round(170 + pick(2) * 50),
       turn: pick(3),
     },
     {
-      x: Math.round(330 + pick(4) * 130),
-      y: Math.round(50 + pick(5) * 200),
-      r: Math.round(45 + pick(6) * 40),
+      x: Math.round(390 + pick(4) * 70),
+      y: Math.round(70 + pick(5) * 40),
+      r: Math.round(40 + pick(6) * 25),
       turn: pick(7),
     },
   ].map((flower) => draw(flower, petals, middle));

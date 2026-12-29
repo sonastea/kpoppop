@@ -75,7 +75,7 @@ const PopularMemes = ({ removed = [] }: { removed?: number[] }) => {
       <p className="mt-1 mb-4 text-sm text-muted">The most liked memes on kpoppop</p>
       {/* Like a page of a binder, with the favorite in the center of attention. Leaves out the last
           row when it wouldn't fit on the screen. */}
-      <ul className="grid grid-cols-3 gap-2 [@media(max-height:720px)]:[&>:nth-child(n+4)]:hidden">
+      <ul className="grid grid-cols-3 gap-2 [@media(max-height:780px)]:[&>:nth-child(n+4)]:hidden">
         {visible
           ? visible.map((meme, i) => (
               <li key={meme.id} className="first:col-span-2 first:row-span-2">
@@ -85,7 +85,7 @@ const PopularMemes = ({ removed = [] }: { removed?: number[] }) => {
           : Array.from({ length: 6 }, (_, i) => (
               <li
                 key={i}
-                className="aspect-55/85 animate-pulse rounded-photocard bg-raised first:col-span-2
+                className="aspect-55/85 animate-pulse rounded-photocard bg-skeleton first:col-span-2
                   first:row-span-2"
               />
             ))}

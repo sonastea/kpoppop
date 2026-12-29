@@ -15,9 +15,9 @@ const UNABLE_TO_COMMENT = 'Unable to post your comment. Please try again.';
 
 /** Why the comment can't be sent, or undefined when it can. */
 export const commentError = (text: string) => {
-  if (text.trim() === '') return 'Comment cannot be blank.';
+  if (text.trim() === '') return 'Write something first.';
   if (text.length > MAX_COMMENT_CHAR_LENGTH)
-    return `Comment exceeds maximum limit of ${MAX_COMMENT_CHAR_LENGTH} characters.`;
+    return `Your comment can be at most ${MAX_COMMENT_CHAR_LENGTH} characters.`;
 };
 
 type InteractiveCommentsProps = {
@@ -57,6 +57,7 @@ const InteractiveComments = ({
   const [comments, setComments] = useState<CommentProps[]>(c);
   const [isCommenting, setIsCommenting] = useState(false);
   const [comment, setComment] = useState('');
+  const isBlank = comment.trim() === '';
   const { user, session } = useAuth();
   const sectionRef = useRef<HTMLElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -135,7 +136,7 @@ const InteractiveComments = ({
           to leave a comment.
         </p>
       ) : (
-        <form className="flex gap-3 p-4" onSubmit={submitComment}>
+        <form className="group flex gap-3 p-4" onSubmit={submitComment}>
           {user?.username && (
             <Avatar
               photo={user.photo}
@@ -155,17 +156,26 @@ const InteractiveComments = ({
               value={comment}
               onChange={handleChange}
             />
-            <div className="mt-2 flex items-center justify-end gap-3 text-sm">
+            {/* Only once somebody is writing, so that the comments get the space */}
+            <div
+              className={`mt-2 items-center justify-end gap-3 text-sm ${
+                comment === '' && !isCommenting ? 'hidden group-focus-within:flex' : 'flex'
+              }`}
+            >
               <span
                 className={
                   comment.length > MAX_COMMENT_CHAR_LENGTH
                     ? 'font-bold text-error'
-                    : `text-muted ${comment === '' ? 'invisible' : ''}`
+                    : `text-muted ${isBlank ? 'invisible' : ''}`
                 }
               >
                 {comment.length}/{MAX_COMMENT_CHAR_LENGTH}
               </span>
-              <button type="submit" className={primaryClassName} aria-disabled={isCommenting}>
+              <button
+                type="submit"
+                className={primaryClassName}
+                aria-disabled={isCommenting || isBlank}
+              >
                 {isCommenting ? 'Posting…' : 'Comment'}
               </button>
             </div>
@@ -173,14 +183,7 @@ const InteractiveComments = ({
         </form>
       )}
 
-      {comments?.length === 0 && (
-        <p className="px-4 py-10 text-muted">
-          <span className="block font-display text-3xl leading-none text-ink">Dead air</span>
-          <span className="mt-2 block">
-            No comments yet.{user?.username && ' Be the first to say something.'}
-          </span>
-        </p>
-      )}
+      {comments?.length === 0 && <p className="px-4 py-6 text-muted">No comments yet.</p>}
       {comments?.map((comment) => (
         <Comment
           props={comment}

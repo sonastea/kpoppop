@@ -1,9 +1,13 @@
 import { createLocalLinkedUser, linkDiscord, linkedDiscord } from 'components/auth/DiscordAPI';
+import Notice from 'components/Notice';
+import { primaryClassName } from 'components/styles';
 import { useEffect, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { takeReturnTo } from 'utils/returnTo';
+import { faSpinner } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Button, Field, FormPage, Redirecting } from './FormParts';
 
 type FormData = {
@@ -16,9 +20,11 @@ type DiscordUserData = {
   email: string;
 };
 
+type Step = 'loading' | 'failed' | 'linked' | 'choose' | 'link' | 'create';
+
 const RegisterRedirect = () => {
   const [data, setData] = useState<DiscordUserData>();
-  const [step, setStep] = useState<'loading' | 'linked' | 'choose' | 'link' | 'create'>('loading');
+  const [step, setStep] = useState<Step>('loading');
   const [finished, setFinished] = useState(false);
   /** Until it fails, or the next page opens. */
   const [isBusy, setBusy] = useState(false);
@@ -33,24 +39,25 @@ const RegisterRedirect = () => {
   // Loads the page, because the session has a username now
   const goHome = (delay: number) => setTimeout(() => window.location.assign(takeReturnTo()), delay);
 
-  useEffect(() => {
-    const checkLinked = async () => {
-      let next: typeof step = 'create';
-      try {
-        const data = await linkedDiscord();
-        if (data.statusCode === 403) {
-          if (data.message?.includes('banned')) toast.error(data.message);
-          navigate('/');
-        }
-        if (data.linked) {
-          next = 'linked';
-          goHome(1000);
-        } else if (data.existing) next = 'choose';
-        setData(data);
-      } finally {
-        setStep(next);
+  const checkLinked = async () => {
+    setStep('loading');
+    try {
+      const data = await linkedDiscord();
+      if (data.statusCode === 403) {
+        if (data.message?.includes('banned')) toast.error(data.message);
+        navigate('/');
+        return;
       }
-    };
+      if (data.statusCode) throw new Error(data.message);
+      setData(data);
+      if (data.linked) goHome(1000);
+      setStep(data.linked ? 'linked' : data.existing ? 'choose' : 'create');
+    } catch {
+      setStep('failed');
+    }
+  };
+
+  useEffect(() => {
     checkLinked();
   }, []);
 
@@ -78,11 +85,29 @@ const RegisterRedirect = () => {
       goHome(2000);
     } catch {
       setBusy(false);
-      toast.error('Failed to link accounts. Please try again later.');
+      toast.error('Unable to link your accounts. Please try again later.');
     }
   };
 
-  if (step === 'loading') return null;
+  if (step === 'loading')
+    return (
+      <p role="status" className="px-5 py-8 text-muted md:px-10">
+        <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />
+        Checking your Discord account…
+      </p>
+    );
+
+  if (step === 'failed')
+    return (
+      <Notice
+        title="Unable to check your Discord account"
+        text="Check your connection, or try again in a moment."
+      >
+        <button type="button" className={primaryClassName} onClick={checkLinked}>
+          Try again
+        </button>
+      </Notice>
+    );
 
   if (step === 'linked')
     return (
@@ -93,7 +118,7 @@ const RegisterRedirect = () => {
 
   const { title, text } = {
     choose: {
-      title: 'You already have an account',
+      title: 'Is this your account?',
       text: (
         <>
           <b className="text-ink">{data?.existing}</b> uses the same email as your Discord account,{' '}
@@ -106,8 +131,8 @@ const RegisterRedirect = () => {
       text: 'You can log in to it with Discord from then on.',
     },
     create: {
-      title: 'Make your entrance',
-      text: 'Create your account. You’ll log in with Discord.',
+      title: 'Create your account',
+      text: 'You’ll log in to it with Discord.',
     },
   }[step];
 
@@ -131,7 +156,7 @@ const RegisterRedirect = () => {
             <Button secondary aria-disabled={isBusy} onClick={() => !isBusy && setStep('choose')}>
               Back
             </Button>
-            {finished && <Redirecting done="Account linked successfully." />}
+            {finished && <Redirecting done="Accounts linked." />}
           </>
         )}
 
@@ -141,6 +166,7 @@ const RegisterRedirect = () => {
               label="Username"
               type="text"
               autoComplete="username"
+              aria-invalid={!!errors.username}
               {...register('username', { required: true })}
             />
             <Field
@@ -154,7 +180,12 @@ const RegisterRedirect = () => {
             <Button type="submit" aria-disabled={isBusy}>
               {isBusy ? 'Creating…' : 'Create account'}
             </Button>
-            {finished && <Redirecting done="Account created successfully." />}
+            {data?.existing && (
+              <Button secondary aria-disabled={isBusy} onClick={() => !isBusy && setStep('choose')}>
+                Back
+              </Button>
+            )}
+            {finished && <Redirecting done="Account created." />}
           </>
         )}
       </form>

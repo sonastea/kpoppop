@@ -78,7 +78,7 @@ test('Say so when there are no memes, and let people try again when they won’t
   vi.mocked(fetchMemes).mockRejectedValue(new TypeError('Failed to fetch'));
   render(<Memes />);
   await settle();
-  expect(screen.getByText(/^The memes won’t load/)).toBeInTheDocument();
+  expect(screen.getByText(/^The feed won’t load/)).toBeInTheDocument();
 
   vi.mocked(fetchMemes).mockResolvedValue([]);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

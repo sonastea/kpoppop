@@ -23,16 +23,16 @@ const Notice = ({ title, text, quiet, children }: NoticeProps) => (
         className={`font-display text-balance wrap-anywhere ${
           quiet
             ? 'text-4xl leading-none sm:text-5xl'
-            : 'max-w-[14ch] text-5xl leading-[0.95] sm:text-6xl lg:text-7xl'
+            : 'max-w-[16ch] text-4xl leading-none sm:text-5xl lg:text-6xl'
           }`}
       >
         {title}
       </h1>
-      {text && <p className="mt-5 max-w-md text-lg text-muted">{text}</p>}
+      {text && <p className="mt-5 max-w-md text-lg text-pretty text-muted">{text}</p>}
       <div className="mt-7 flex flex-wrap gap-2">
         {children ?? (
           <Link className={primaryClassName} to="/">
-            Back to the memes
+            Back to feed
           </Link>
         )}
       </div>

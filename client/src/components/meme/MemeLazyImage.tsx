@@ -18,6 +18,9 @@ type MemeLazyImageProps = {
   ratio?: number;
 };
 
+/** Its width compared to its height, for what is in the feed. */
+const NARROWEST = 0.5;
+
 /** Only downloads once it's almost on screen, which `video` can't do on its own. */
 const LazyVideo = ({
   id,
@@ -123,14 +126,13 @@ const MemeLazyImage = ({
   const frameClassName = `relative block w-full overflow-hidden rounded-photocard bg-card ${
     fitHeight
       ? '[--highest:60svh] lg:[--highest:calc(100dvh-3rem)]'
-      : 'max-h-(--highest) [--highest:min(62svh,36rem)]'
+      : '[--highest:clamp(24rem,68svh,36rem)]'
   } ${ratio ? '' : fitHeight ? 'min-h-64' : 'h-80 sm:h-120'}`;
-  const style = ratio
-    ? {
-        aspectRatio: ratio,
-        // As large as it can be in its own shape. In the feed, all of them are as wide.
-        ...(fitHeight && { width: `min(100%, calc(var(--highest) * ${ratio}))` }),
-      }
+  // As large as it can be in its own shape. Something like a long screenshot would only be a stripe
+  // in the feed, so that gets some space next to it.
+  const shape = ratio && (fitHeight ? ratio : Math.max(ratio, NARROWEST));
+  const style = shape
+    ? { aspectRatio: shape, width: `min(100%, calc(var(--highest) * ${shape}))` }
     : undefined;
 
   if (hasFailed) {

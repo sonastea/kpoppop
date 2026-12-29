@@ -1,18 +1,18 @@
-import { faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightFromBracket, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Dialog, DialogBackdrop, DialogPanel, Transition } from '@headlessui/react';
 import useMediaQuery from 'hooks/useMediaQuery';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
-import { iconButtonClassName } from './styles';
+import Modal from './Modal';
 
 const itemClassName =
-  'rounded-full px-4 py-2.5 text-left font-semibold transition-colors duration-150 active:bg-line';
+  'flex min-h-12 items-center gap-3 rounded-photocard px-3 text-left font-semibold ' +
+  'transition-colors duration-150 active:bg-line';
 
 type MobileMenuProps = {
   open: boolean;
   onClose: () => void;
-  items: { name: string; to: string }[];
+  items: { name: string; to: string; icon: IconDefinition }[];
   /** Left out when logged out. */
   logout?: () => void;
 };
@@ -27,51 +27,29 @@ const MobileMenu = ({ open, onClose, items, logout }: MobileMenuProps) => {
   }, [isWide]);
 
   return (
-    <Transition appear show={open && !isWide}>
-      <Dialog onClose={onClose} aria-label="Menu" className="relative z-100">
-        <DialogBackdrop
-          transition
-          className="fixed inset-0 bg-black/50 transition-opacity duration-200 ease-out
-            data-closed:opacity-0"
-        />
-        <DialogPanel
-          transition
-          className="fixed inset-y-0 right-0 flex w-3/4 max-w-xs flex-col gap-4 overflow-auto
-            bg-card p-5 pr-[max(1.25rem,env(safe-area-inset-right))]
-            pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-[translate,opacity]
-            duration-300 ease-drawer data-leave:duration-200
-            motion-safe:data-closed:translate-x-full motion-reduce:data-closed:opacity-0"
-        >
-          <button
-            type="button"
-            className={`${iconButtonClassName} -mt-2 -mr-1 ml-auto text-xl`}
-            aria-label="Close menu"
+    <Modal sheet open={open && !isWide} onClose={onClose} title="Menu">
+      <nav aria-label="More" className="-mx-3 flex flex-col">
+        {items.map(({ name, to, icon }) => (
+          <Link
+            key={to}
+            to={to}
+            aria-current={pathname === to ? 'page' : undefined}
+            className={`${itemClassName}
+            ${pathname === to ? 'bg-tint text-accent' : 'hover:bg-raised'}`}
             onClick={onClose}
           >
-            <FontAwesomeIcon icon={faXmark} />
+            <FontAwesomeIcon icon={icon} />
+            {name}
+          </Link>
+        ))}
+        {logout && (
+          <button type="button" className={`${itemClassName} hover:bg-raised`} onClick={logout}>
+            <FontAwesomeIcon icon={faArrowRightFromBracket} />
+            Log out
           </button>
-          <nav aria-label="More" className="flex flex-col gap-1">
-            {items.map(({ name, to }) => (
-              <Link
-                key={to}
-                to={to}
-                aria-current={pathname === to ? 'page' : undefined}
-                className={`${itemClassName}
-                ${pathname === to ? 'bg-tint text-accent' : 'hover:bg-raised'}`}
-                onClick={onClose}
-              >
-                {name}
-              </Link>
-            ))}
-            {logout && (
-              <button type="button" className={`${itemClassName} hover:bg-raised`} onClick={logout}>
-                Log out
-              </button>
-            )}
-          </nav>
-        </DialogPanel>
-      </Dialog>
-    </Transition>
+        )}
+      </nav>
+    </Modal>
   );
 };
 

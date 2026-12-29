@@ -39,8 +39,8 @@ const ConfirmationDialog = (props: ConfirmationDialogProps) => {
       <p className="font-bold wrap-anywhere">{title}</p>
       <p className="mt-2 text-muted">
         {hiding
-          ? `This hides the post and its comments. Restore #${memeId} in the admin panel.`
-          : 'This removes your post and its comments from public view.'}
+          ? `This hides the meme and its comments. To undo it, show #${memeId} in Moderation.`
+          : 'Nobody will see your meme or its comments anymore.'}
       </p>
     </ConfirmDialog>
   );

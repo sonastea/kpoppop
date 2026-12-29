@@ -17,14 +17,14 @@ const NewConversation = ({
     // Phones add a space after a suggestion
     const name = username.trim().replace(/^@/, '');
     if (name === '') {
-      setError('Please enter a valid username.');
+      setError('Enter a username first.');
     } else {
       findUserIfExists(name).then(
         (user) => {
           if (user.id) {
             setDrafting(false);
             setRecipient(user);
-          } else if (user.errors?.User) setError('Username does not exist.');
+          } else if (user.errors?.User) setError('Nobody has that username.');
           else setError('Unable to look for them. Please try again.');
         },
         () => setError('Unable to look for them. Please try again.')

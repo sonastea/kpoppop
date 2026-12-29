@@ -1,5 +1,6 @@
 import { faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { inputClassName } from 'components/styles';
 import { KeyboardEvent, useRef } from 'react';
 import { hasMouse } from 'utils/pointer';
 
@@ -17,7 +18,7 @@ const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) 
     if (isBlank) return;
     onSend(message);
     // The button has the focus after clicking it, and is disabled now
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -36,9 +37,8 @@ const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) 
         id="message-input"
         aria-label="Message"
         // Grows with what is written, up to a few lines
-        className="field-sizing-content max-h-36 min-h-11 w-full min-w-0 flex-1 resize-none
-          overflow-y-auto rounded-3xl bg-raised px-5 py-2.5 wrap-anywhere -outline-offset-1
-          outline-accent placeholder:text-muted focus:outline-2"
+        className={`${inputClassName} field-sizing-content max-h-36 min-h-11 min-w-0 flex-1
+          resize-none overflow-y-auto wrap-anywhere`}
         placeholder="Write a message"
         rows={1}
         // The chat server closes the connection for more than 16 KB

@@ -22,13 +22,18 @@ type MessagesListProps = {
   onRetry: (id: number) => void;
 };
 
-const DAY = 86400000;
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
 /** How many messages to show at first, and to add when somebody scrolls up to the oldest one. */
 const PAGE = 50;
 /** How close to the oldest one that is, in pixels. */
 const NEAR_TOP = 800;
 
 const dayOf = ({ createdAt }: MessageProps) => createdAt.split('T')[0];
+/** Whether somebody took so long to write the next one that it's good to know when this one was. */
+const isPauseBetween = (message: MessageProps, next: MessageProps) =>
+  dayOf(next) !== dayOf(message) ||
+  Date.parse(next.createdAt) - Date.parse(message.createdAt) > HOUR;
 const beforeLatest = (messages: MessageProps[]) => Math.max(0, messages.length - PAGE);
 /** How many messages were added before the one that was first, or -1 when that one is gone. */
 const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =>
@@ -38,7 +43,6 @@ const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =
 const MessagesList = memo((props: MessagesListProps) => {
   const { messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder, name, onRetry } = props;
   const listRef = useRef<HTMLUListElement>(null);
-  const endRef = useRef<HTMLLIElement>(null);
   /** How many older messages aren't shown. Stays the same when a new one comes in. */
   const [hidden, setHidden] = useState(() => beforeLatest(messages));
   const [wasPartial, setWasPartial] = useState(isPartial);
@@ -93,7 +97,8 @@ const MessagesList = memo((props: MessagesListProps) => {
     if (!before || (isAtBottom.current && hasMoreAbove)) {
       list.scrollTop = height;
     } else if (isAtBottom.current) {
-      requestAnimationFrame(() => endRef.current?.scrollIntoView({ behavior: smoothly() }));
+      // Not with `scrollIntoView`, which scrolls the page as well
+      requestAnimationFrame(() => list.scrollTo({ top: list.scrollHeight, behavior: smoothly() }));
     } else if (hasMoreAbove) {
       list.scrollTop += height - before.height;
     }
@@ -139,9 +144,10 @@ const MessagesList = memo((props: MessagesListProps) => {
   return (
     <ul
       ref={listRef}
-      // Keeps its own place when older messages are added, not every browser does
-      className="messages-scroll-bar min-h-0 w-full flex-1 overflow-auto py-3 -outline-offset-2
-        [overflow-anchor:none] md:animate-fade"
+      // Keeps its own place when older messages are added, not every browser does. `relative` keeps
+      // what is only for screen readers inside of it, that would make the page higher otherwise.
+      className="messages-scroll-bar relative min-h-0 w-full flex-1 overflow-auto py-3
+        -outline-offset-2 [overflow-anchor:none] md:animate-fade"
       aria-label={`Conversation with ${name}`}
       // Not every browser lets the keyboard scroll it otherwise
       tabIndex={0}
@@ -178,7 +184,7 @@ const MessagesList = memo((props: MessagesListProps) => {
         // What you're sending is from today too. It would move up once it's sent if this one still
         // had its time below it until then.
         const isBeforePending = pending.length > 0 && daysFromNow === 0;
-        const mostRecent = next ? dayOf(next) !== day : !isBeforePending;
+        const mostRecent = next ? isPauseBetween(message, next) : !isBeforePending;
 
         return (
           <Message
@@ -198,7 +204,6 @@ const MessagesList = memo((props: MessagesListProps) => {
       {pending.map((message) => (
         <PendingMessage key={`pending-${message.id}`} message={message} onRetry={onRetry} />
       ))}
-      <li ref={endRef} aria-hidden />
     </ul>
   );
 });

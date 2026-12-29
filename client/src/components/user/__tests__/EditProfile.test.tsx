@@ -167,7 +167,7 @@ describe('`EditProfile` component', () => {
       render(<EditProfile />);
       await vi.waitFor(() => screen.getByRole('button', { name: 'Save' }));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await vi.waitFor(() => screen.getByRole('button', { name: 'Saved!' }));
+      await vi.waitFor(() => screen.getByRole('button', { name: 'Saved' }));
     } finally {
       vi.useRealTimers();
     }
@@ -176,6 +176,6 @@ describe('`EditProfile` component', () => {
   test('Show an error when the settings fail to load', async () => {
     vi.mocked(fetchUserSettings).mockRejectedValue(new Error());
     render(<EditProfile />, { wrapper: MemoryRouter });
-    expect(await screen.findByText(/^Unable to load your settings/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Your settings won’t load/)).toBeInTheDocument();
   });
 });

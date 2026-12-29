@@ -19,7 +19,7 @@ const wideClassName = `${buttonClassName} w-full px-5 py-2`;
 export const widePrimaryClassName = `${wideClassName} ${primaryColors}`;
 export const wideSecondaryClassName = `${wideClassName} ${secondaryColors}`;
 /** For what can't be undone, or what others notice. */
-export const dangerClassName = `${mediumClassName} bg-error text-card hover:bg-error/85`;
+export const dangerClassName = `${mediumClassName} bg-danger text-white hover:bg-danger/85`;
 
 /** A round button with only an icon, which needs an `aria-label`. */
 export const iconButtonClassName =

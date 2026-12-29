@@ -11,10 +11,10 @@ import Post from '../Post';
 vi.mock('../MemeAPI');
 vi.mock('components/user/UserAPI');
 
-const renderPost = (response: unknown) => {
+const renderPost = (response: unknown, id = '80085') => {
   vi.mocked(fetchMeme).mockResolvedValue(response);
   render(
-    <MemoryRouter initialEntries={['/meme/80085/title']}>
+    <MemoryRouter initialEntries={[`/meme/${id}/title`]}>
       <Routes>
         <Route path="/meme/:memeid/:title" element={<Post />} />
       </Routes>
@@ -22,22 +22,44 @@ const renderPost = (response: unknown) => {
   );
 };
 
-test("Any response that isn't a post says that it doesn't exist", async () => {
-  const notAPost = fc.oneof(
-    fc.constant({}), // What the API sends for a missing or removed post
-    fc.constant(null),
-    fc.record(
-      { statusCode: fc.integer({ min: 400, max: 599 }), message: fc.string(), error: fc.string() },
-      { requiredKeys: ['statusCode'] }
-    )
+test.each([
+  ['nothing, for a missing or removed post', {}],
+  ['null', null],
+  ['a 404', { statusCode: 404, message: 'Not Found' }],
+])('Say that it doesn’t exist when the API responds with %s', async (_name, response) => {
+  renderPost(response);
+  expect(await screen.findByText('Meme not found')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+});
+
+test('Any other error can be tried again', async () => {
+  const failure = fc.record(
+    {
+      statusCode: fc.integer({ min: 400, max: 599 }).filter((status) => status !== 404),
+      message: fc.string(),
+      error: fc.string(),
+    },
+    { requiredKeys: ['statusCode'] }
   );
 
   await fc.assert(
-    fc.asyncProperty(notAPost, async (response) => {
+    fc.asyncProperty(failure, async (response) => {
       renderPost(response);
-      expect(await screen.findByText(/^This post doesn’t exist/)).toBeInTheDocument();
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      expect(screen.queryByText('Meme not found')).not.toBeInTheDocument();
+      expect(document.title).toMatch(/^This meme won’t load/);
+
+      vi.mocked(fetchMeme).mockResolvedValue({});
+      fireEvent.click(retry);
+      expect(await screen.findByText('Meme not found')).toBeInTheDocument();
     })
   );
+});
+
+test.each(['abc', '0', '-1', '2147483648'])('No post can have the ID "%s"', async (id) => {
+  renderPost({ statusCode: 500, message: 'Internal server error' }, id);
+  expect(await screen.findByText('Meme not found')).toBeInTheDocument();
+  expect(fetchMeme).not.toHaveBeenCalled();
 });
 
 test('A report is always about the commenter it was opened from', async () => {
@@ -79,7 +101,7 @@ test('A report is always about the commenter it was opened from', async () => {
 
           if (!screen.queryByText(`Report @${username}`)) fireEvent.click(menus[index]);
           fireEvent.click(screen.getByText(`Report @${username}`));
-          const description = await screen.findByLabelText('What is wrong with it?');
+          const description = await screen.findByLabelText('What’s wrong?');
           if (send) {
             fireEvent.change(description, { target: { value: 'spam' } });
             fireEvent.click(screen.getByText('Send report'));

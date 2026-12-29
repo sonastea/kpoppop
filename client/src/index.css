@@ -12,12 +12,18 @@
 /* When the nav on the left has space for everything */
 @custom-variant roomy (@media (width >= 80rem) and (height > 620px));
 
+/* When the crowd fits below what is in that nav, so that it can go behind it */
+@custom-variant tall (@media (width >= 80rem) and (height >= 760px));
+
 /* How much of the screen the navs cover. The one at the bottom is only on phones. */
 :root {
   --top-nav: calc(56px + env(safe-area-inset-top));
   --bottom-nav: calc(3.5rem + env(safe-area-inset-bottom));
   --rail: 0px;
   --shell: 100%;
+  /* The crowd behind the page starts next to the nav, which would be hard to read on top of it */
+  --crowd-left: calc((100% - min(100%, var(--shell))) / 2 + var(--rail));
+  --crowd-height: min(46vh, 27rem);
 
   @media (width >= 40rem) {
     --top-nav: calc(64px + env(safe-area-inset-top));
@@ -34,6 +40,10 @@
   @media (width >= 80rem) {
     --rail: 15rem;
     --shell: 82rem;
+  }
+
+  @variant tall {
+    --crowd-left: 0px;
   }
 }
 
@@ -57,6 +67,10 @@
   --primary-hover: #f5438d;
   --on-primary: #400e25;
   --error: #b11212;
+  /* The background of what can't be undone, with white on it. Not as pink as everything else. */
+  --danger: #b11212;
+  /* What is still loading, which nothing else shows the shape of */
+  --skeleton: color-mix(in srgb, var(--ink) 7%, var(--page));
   /* The people behind the page */
   --crowd-far: color-mix(in srgb, var(--accent) 13%, var(--page));
   --crowd-near: color-mix(in srgb, var(--accent) 27%, var(--page));
@@ -77,6 +91,8 @@
   --primary-hover: #ff91bd;
   --on-primary: #400e25;
   --error: #ff9494;
+  --danger: #c92a2a;
+  --skeleton: var(--raised);
   --crowd-far: color-mix(in srgb, var(--primary) 13%, var(--page));
   --crowd-near: color-mix(in srgb, black 45%, var(--page));
 }
@@ -85,6 +101,7 @@
   --color-page: var(--page);
   --color-card: var(--card);
   --color-raised: var(--raised);
+  --color-skeleton: var(--skeleton);
   --color-line: var(--line);
   --color-edge: var(--edge);
   --color-ink: var(--ink);
@@ -92,6 +109,7 @@
   --color-accent: var(--accent);
   --color-tint: var(--tint);
   --color-error: var(--error);
+  --color-danger: var(--danger);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);

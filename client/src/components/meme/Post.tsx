@@ -1,5 +1,5 @@
 import Notice from 'components/Notice';
-import { headingClassName, secondaryClassName } from 'components/styles';
+import { headingClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import { useModerationChanges } from 'components/user/ModerationButtons';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
@@ -38,7 +38,7 @@ type PostProps = {
 
 // The media and what is said about it are apart, because either one can be a lot higher
 const layoutClassName =
-  'w-full md:border-x lg:grid lg:min-h-screen-mobile lg:grid-cols-[minmax(0,1fr)_23rem] ' +
+  'w-full md:border-r lg:grid lg:min-h-screen-mobile lg:grid-cols-[minmax(0,1fr)_23rem] ' +
   'lg:items-start xl:grid-cols-[minmax(0,1fr)_26rem]';
 const mediaClassName =
   'grid place-items-center p-4 max-lg:border-b lg:sticky lg:top-0 lg:h-dvh lg:p-6';
@@ -47,21 +47,25 @@ const threadClassName = 'min-w-0 lg:min-h-screen-mobile lg:border-l';
 const PostSkeleton = () => (
   <div className={layoutClassName} role="status" aria-label="Loading">
     <div className={mediaClassName}>
-      <div className="h-80 w-full animate-pulse rounded-photocard bg-raised lg:h-120" />
+      <div className="h-80 w-full animate-pulse rounded-photocard bg-skeleton lg:h-120" />
     </div>
     <div className={`${threadClassName} animate-pulse p-4`}>
       <div className="flex h-10 items-center gap-3">
-        <div className="size-10 rounded-full bg-raised" />
-        <div className="h-4 w-1/3 rounded-full bg-raised" />
+        <div className="size-10 rounded-full bg-skeleton" />
+        <div className="h-4 w-1/3 rounded-full bg-skeleton" />
       </div>
-      <div className="mt-4 mb-5 h-7 w-2/3 rounded-full bg-raised" />
+      <div className="mt-4 mb-5 h-7 w-2/3 rounded-full bg-skeleton" />
       <div className="flex gap-2">
-        <div className="h-10 w-18 rounded-full bg-raised" />
-        <div className="h-10 w-18 rounded-full bg-raised" />
+        <div className="h-10 w-18 rounded-full bg-skeleton" />
+        <div className="h-10 w-18 rounded-full bg-skeleton" />
       </div>
     </div>
   </div>
 );
+
+/** The highest one the database can have. The API fails for the ones that it can't. */
+const MAX_ID = 2 ** 31 - 1;
+const isValidId = (id: number) => id > 0 && id <= MAX_ID;
 
 const Post = () => {
   const { memeid } = useParams();
@@ -70,18 +74,21 @@ const Post = () => {
   const [commentsAdded, setCommentsAdded] = useState(0);
   const [loading, setLoading] = useState(true);
   const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [removed, setRemoved] = useState<{ id: number; action: MemeAction }>();
   const isReportingComment = useReportCommentStore((state) => state.commentId !== null);
   const isReportingUser = useReportUserStore((state) => state.user !== null);
 
-  useTitle(loading ? undefined : meme?.title || 'Post not found');
+  const missing = hasFailed ? 'This meme won’t load' : 'Meme not found';
+  useTitle(loading ? undefined : (!hasFailed && meme?.title) || missing);
 
   useEffect(() => {
     const loadMeme = async (id: number) => {
       setLoading(true);
       setHasFailed(false);
       try {
-        const meme = await fetchMeme(id);
+        const meme = isValidId(id) ? await fetchMeme(id) : undefined;
+        if (meme?.statusCode && meme.statusCode !== 404) throw new Error(meme.message);
         // The comments would move down once the media has downloaded otherwise
         setRatio(meme?.url ? await mediaRatio(meme.url) : undefined);
         // The API responds with an empty object when the post doesn't exist
@@ -96,21 +103,22 @@ const Post = () => {
       setLoading(false);
     };
     loadMeme(parseInt(memeid!));
-  }, [setMeme, memeid]);
+  }, [setMeme, memeid, attempt]);
 
   if (hasFailed)
-    return <Notice title="Signal lost" text="Unable to load this post. Please try again later." />;
+    return (
+      <Notice title="This meme won’t load" text="Check your connection, or try again in a moment.">
+        <button type="button" className={primaryClassName} onClick={() => setAttempt(attempt + 1)}>
+          Try again
+        </button>
+      </Notice>
+    );
 
   if (loading) return <PostSkeleton />;
 
   // The API responds with an empty object when the post doesn't exist
   if (!meme?.id) {
-    return (
-      <Notice
-        title="Off the lineup"
-        text="This post doesn’t exist. It may have been removed, or the link is wrong."
-      />
-    );
+    return <Notice title="Meme not found" text="It may have been removed, or the link is wrong." />;
   }
 
   if (removed?.id === meme.id) {

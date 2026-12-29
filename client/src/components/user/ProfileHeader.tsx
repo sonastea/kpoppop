@@ -1,5 +1,5 @@
 import Avatar from 'components/Avatar';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { shortForm } from 'utils/format';
 import { bannerFor } from 'utils/banner';
 import { isDataUrl, resized } from 'utils/meme';
@@ -62,16 +62,18 @@ type ProfileHeaderProps = {
     socialMedias?: SocialMediaLink[];
     _count?: { memes: number; likedMemes: number };
   };
+  /** Below the banner, on the right. */
+  action?: ReactNode;
 };
 
 /** Everything above the posts of a profile. Settings use this as the preview. */
-const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
+const ProfileHeader = ({ profile, action }: ProfileHeaderProps) => (
   <header className="mb-6 border-b pb-6 sm:mb-8 sm:pb-8">
-    <div className="h-32 w-full overflow-hidden bg-raised sm:h-44 lg:h-56">
+    <div className="h-32 w-full overflow-hidden bg-skeleton sm:h-44 lg:h-56">
       {profile && <Banner banner={profile.banner} username={profile.username} />}
     </div>
 
-    <div className="px-4 sm:flex sm:items-start sm:gap-6 sm:px-6">
+    <div className="relative flow-root px-4 sm:flex sm:items-start sm:gap-6 sm:px-6">
       <div className="relative -mt-12 w-24 shrink-0 sm:-mt-14 sm:w-36">
         {profile ? (
           <a className="block rounded-full" href={profile.photo || undefined}>
@@ -85,7 +87,7 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
             />
           </a>
         ) : (
-          <div className="aspect-square rounded-full border-4 border-page bg-raised" />
+          <div className="aspect-square rounded-full border-4 border-page bg-skeleton" />
         )}
       </div>
 
@@ -95,7 +97,7 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
             {profile.displayname || profile.username}
           </h1>
         ) : (
-          <div className="w-48 rounded-full bg-raised text-4xl leading-[1.08] sm:text-5xl">
+          <div className="w-48 rounded-full bg-skeleton text-4xl leading-[1.08] sm:text-5xl">
             &nbsp;
           </div>
         )}
@@ -109,6 +111,8 @@ const ProfileHeader = ({ profile }: ProfileHeaderProps) => (
           <SocialMedias socialMedias={profile?.socialMedias} />
         </div>
       </div>
+      {/* Next to the photo on phones, where the name is below both */}
+      {action && <div className="absolute top-3 right-4 shrink-0 sm:static sm:mt-5">{action}</div>}
     </div>
   </header>
 );

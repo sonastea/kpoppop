@@ -3,7 +3,6 @@ import {
   faArrowRightFromBracket,
   faGavel,
   faGears,
-  faMessage,
   faUser,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -27,7 +26,6 @@ const NavBarLoggedIn = ({ username, photo, isModerator, logout }: NavBarLoggedIn
   const { pathname } = useLocation();
   const links = [
     { name: 'Profile', to: `/user/${username}`, icon: faUser },
-    { name: 'Messages', to: '/messages', icon: faMessage },
     { name: 'Settings', to: '/profile/settings', icon: faGears },
     ...(isModerator
       ? [{ name: 'Moderation', to: '/employees-only-do-not-enter', icon: faGavel }]
@@ -57,7 +55,7 @@ const NavBarLoggedIn = ({ username, photo, isModerator, logout }: NavBarLoggedIn
         anchor={{ to: 'bottom start', gap: 4 }}
         className="z-50 w-48 origin-top-left rounded-photocard border bg-card p-1 shadow-lg
           shadow-black/15 transition duration-100 ease-out focus:outline-hidden data-closed:scale-95
-          data-closed:opacity-0"
+          data-closed:opacity-0 xl:w-[calc(var(--rail)-1.5625rem)]"
       >
         {links.map(({ name, to, icon }) => (
           <MenuItem key={to}>

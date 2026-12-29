@@ -29,7 +29,7 @@ test('A meme that is held for approval says so, and the next one starts empty', 
   await userEvent.click(screen.getByRole('button', { name: 'Post' }));
 
   expect(await screen.findByText(/waiting for approval/)).toBeInTheDocument();
-  expect(screen.queryByText('Posted!')).not.toBeInTheDocument();
+  expect(screen.queryByText('Posted')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 

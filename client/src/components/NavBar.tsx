@@ -1,10 +1,12 @@
 import {
   faArrowRightToBracket,
-  faArrowUpFromBracket,
   faBars,
-  faEnvelope,
+  faCircleQuestion,
+  faGavel,
+  faGears,
   faHouse,
   faMessage,
+  faPlus,
   faUserPlus,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -27,8 +29,8 @@ const MobileMenu = lazy(() => import('./MobileMenu'));
 
 const HOME = { name: 'Home', to: '/', icon: faHouse };
 const MESSAGES = { name: 'Messages', to: '/messages', icon: faMessage };
-const CONTACT = { name: 'Contact', to: '/contact', icon: faEnvelope };
-const MODERATION = { name: 'Moderation', to: '/employees-only-do-not-enter' };
+const CONTACT = { name: 'Contact', to: '/contact', icon: faCircleQuestion };
+const MODERATION = { name: 'Moderation', to: '/employees-only-do-not-enter', icon: faGavel };
 const LOGGED_OUT = [
   { name: 'Log in', to: '/login', icon: faArrowRightToBracket },
   { name: 'Register', to: '/register', icon: faUserPlus },
@@ -37,7 +39,7 @@ const LOGGED_OUT = [
 const Logo = ({ className }: { className: string }) => (
   <img
     src="/images/header_logo.png"
-    alt="Kpoppop Logo"
+    alt="kpoppop"
     // Saves space for it, otherwise the links next to it move once it has loaded
     width={480}
     height={320}
@@ -68,7 +70,7 @@ const NavBar = () => {
   // The rest is in the bottom nav
   const mobileNavItems = username
     ? [
-        { name: 'Settings', to: '/profile/settings' },
+        { name: 'Settings', to: '/profile/settings', icon: faGears },
         ...(isModerator(user) ? [MODERATION] : []),
         CONTACT,
       ]
@@ -89,8 +91,13 @@ const NavBar = () => {
         <FontAwesomeIcon icon={icon} />
       </span>
       <span className="max-xl:sr-only">{name}</span>
-      {/* On the corner of the icon, so that nothing moves when it shows up */}
-      {to === MESSAGES.to && <UnreadBadge count={unread} className="absolute top-0.5 left-7" />}
+      {/* On the corner of the icon when there is no space for the name */}
+      {to === MESSAGES.to && (
+        <UnreadBadge
+          count={unread}
+          className="max-xl:absolute max-xl:top-0.5 max-xl:left-7 xl:-ml-1.5"
+        />
+      )}
     </Link>
   );
 
@@ -101,7 +108,7 @@ const NavBar = () => {
         className="site-nav fixed inset-x-0 top-0 z-10 border-b border-line bg-card
           px-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)] md:hidden"
       >
-        <div className="flex h-nav-mobile items-center gap-1 px-3 sm:h-nav-larger">
+        <div className="flex h-14 items-center gap-1 px-3 sm:h-16">
           <Link
             aria-label="Home"
             className="mr-auto flex shrink-0 items-center"
@@ -130,11 +137,11 @@ const NavBar = () => {
           <nav
             aria-label="Site"
             className="rail pointer-events-auto flex h-full w-(--rail) flex-col items-center gap-1
-              overflow-y-auto px-3 py-4 xl:items-stretch"
+              overflow-y-auto border-r px-3 py-4 xl:items-stretch"
           >
             <Link
               aria-label="Home"
-              className="mb-3 flex shrink-0 items-center xl:px-2"
+              className="mb-3 flex shrink-0 items-center xl:px-3"
               reloadDocument
               to="/"
             >
@@ -166,11 +173,10 @@ const NavBar = () => {
             <button
               type="button"
               title="Upload"
-              className={`${primaryClassName} mt-3 shrink-0 max-xl:size-12 max-xl:p-0 xl:py-3
-                xl:text-lg`}
+              className={`${primaryClassName} mt-3 shrink-0 max-xl:size-12 max-xl:p-0 xl:text-lg`}
               onClick={upload}
             >
-              <FontAwesomeIcon className="text-lg xl:mr-2" icon={faArrowUpFromBracket} />
+              <FontAwesomeIcon className="text-lg xl:mr-2" icon={faPlus} />
               <span className="max-xl:sr-only">Upload</span>
             </button>
             <div className="mt-2 roomy:hidden">

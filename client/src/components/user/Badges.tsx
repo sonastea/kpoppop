@@ -24,7 +24,7 @@ const Badges = ({ user }: { user: IUserProps }) => {
         </span>
       )}
       {user.status !== 'ACTIVE' && (
-        <span className={`${badgeClassName} bg-error text-card capitalize`}>
+        <span className={`${badgeClassName} bg-danger text-white capitalize`}>
           {user.status.toLowerCase()}
         </span>
       )}

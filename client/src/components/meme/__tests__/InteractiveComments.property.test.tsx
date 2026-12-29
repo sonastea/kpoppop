@@ -1,5 +1,5 @@
 import * as fc from 'fast-check';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { comment, meme } from 'utils/fixtures';
 import { act, fireEvent, render, screen, user, within } from 'utils/test-utils';
@@ -36,7 +36,13 @@ const settle = () => act(() => new Promise((resolve) => setImmediate(resolve)));
 const renderPost = async (comments: CommentProps[]) => {
   const _count = { comments: comments.length, likes: 0 };
   vi.mocked(fetchMeme).mockResolvedValue({ ...meme, comments, _count });
-  render(<Post />, { wrapper: MemoryRouter });
+  render(
+    <MemoryRouter initialEntries={['/meme/80085']}>
+      <Routes>
+        <Route path="/meme/:memeid" element={<Post />} />
+      </Routes>
+    </MemoryRouter>
+  );
   await vi.waitFor(async () => {
     await settle();
     screen.getByPlaceholderText('Add comment');

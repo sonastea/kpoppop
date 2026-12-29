@@ -45,7 +45,7 @@ afterEach(() => {
 const CLOSING = 300;
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-const description = () => screen.queryByLabelText<HTMLTextAreaElement>('What is wrong with it?');
+const description = () => screen.queryByLabelText<HTMLTextAreaElement>('What’s wrong?');
 
 test.each(Object.entries(modals))(
   'The %s report modal is only open between opening and closing it',

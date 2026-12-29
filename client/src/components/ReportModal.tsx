@@ -76,7 +76,7 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
         {status === 'sent' && (
           <div className="animate-appear">
             <p className="font-bold">{message}</p>
-            <p className="mt-1 text-muted">Thanks for helping to keep kpoppop fun and safe.</p>
+            <p className="mt-1 text-muted">Thanks for letting us know.</p>
           </div>
         )}
       </div>
@@ -90,7 +90,7 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
       ) : (
         <form onSubmit={submit} noValidate>
           <label className="mb-1 block font-semibold" htmlFor="report-description">
-            What is wrong with it?
+            What’s wrong?
           </label>
           <textarea
             id="report-description"

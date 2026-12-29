@@ -56,6 +56,8 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
               type="button"
               data-conversation={user.id}
               aria-current={isOpen}
+              // Long ones can only be different at the end
+              title={user.username}
               className="max-w-full truncate rounded font-semibold"
             >
               <span>{user.displayname || user.username}</span>
@@ -75,7 +77,7 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
                 px-1 text-center text-xs leading-5 font-bold text-on-primary"
             >
               <span key={user.unread} className="inline-block animate-appear">
-                {user.unread}
+                {user.unread > 99 ? '99+' : user.unread}
               </span>
               <span className="sr-only"> unread</span>
             </small>

@@ -1,8 +1,9 @@
-import { faComment, faPen, faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faImage } from '@fortawesome/free-regular-svg-icons';
+import { faComment, faHeart } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
 import Notice from 'components/Notice';
-import { primaryClassName } from 'components/styles';
+import { primaryClassName, secondaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
 import useStartUpload from 'hooks/useStartUpload';
@@ -40,9 +41,21 @@ const THUMBNAIL_WIDTHS = [160, 320, 480, 640];
 const THUMBNAIL_SIZES =
   '(min-width: 1312px) 240px, (min-width: 1024px) 22vw, (min-width: 640px) 33vw, 50vw';
 
-/** Takes up a square until it has loaded, which is when its real size is known. */
+/**
+ * Takes up a square until it has loaded, which is when its real size is known. Only the ones that
+ * are a lot higher or wider than the rest are cropped.
+ */
 const Thumbnail = ({ url }: { url: string }) => {
-  const className = 'aspect-[auto_1/1] h-auto w-full bg-raised';
+  const [hasFailed, setFailed] = useState(false);
+  const className =
+    'aspect-[auto_1/1] h-auto max-h-[180cqw] min-h-[50cqw] w-full bg-raised object-cover';
+
+  if (hasFailed)
+    return (
+      <div className="grid aspect-square place-items-center bg-raised text-3xl text-muted">
+        <FontAwesomeIcon icon={faImage} />
+      </div>
+    );
 
   if (isVideo(url)) {
     return (
@@ -69,6 +82,7 @@ const Thumbnail = ({ url }: { url: string }) => {
       className={`${className} transition-transform duration-200 ease-[ease]
         motion-safe:group-hover:scale-105`}
       alt=""
+      onError={() => setFailed(true)}
     />
   );
 };
@@ -122,7 +136,7 @@ const Posts = ({ posts }: { posts: Post[] }) => {
                 href={memePath(id, title)}
                 aria-description={_count && `${_count.likes} likes, ${_count.comments} comments`}
               >
-                <div className="relative overflow-hidden rounded-photocard">
+                <div className="@container relative overflow-hidden rounded-photocard">
                   <Thumbnail url={url} />
                   {_count && <Counts {..._count} />}
                 </div>
@@ -140,6 +154,7 @@ const UNABLE_TO_LOAD = 'Unable to load this profile';
 const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState<UserProfileData>();
+  const [attempt, setAttempt] = useState(0);
   const { username } = useParams();
   const { user } = useAuth();
   const isOwn = username === user?.username;
@@ -166,42 +181,38 @@ const Profile = () => {
     return () => {
       isCurrent = false;
     };
-  }, [username]);
+  }, [username, attempt]);
 
   // Undefined while loading. Everything above the posts keeps its size, so that nothing moves.
   const data = loading ? undefined : loaded;
-  if (data?.errors?.User)
+  if (data?.errors?.User === UNABLE_TO_LOAD)
     return (
-      <Notice
-        title={data.errors.User}
-        text={
-          data.errors.User === UNABLE_TO_LOAD
-            ? 'Please try again later.'
-            : 'Check the spelling of the username, or look around for somebody else.'
-        }
-      />
+      <Notice title={UNABLE_TO_LOAD} text="Check your connection, or try again in a moment.">
+        <button type="button" className={primaryClassName} onClick={() => setAttempt(attempt + 1)}>
+          Try again
+        </button>
+      </Notice>
     );
+  if (data?.errors?.User)
+    return <Notice title={data.errors.User} text="Check the spelling of the username." />;
 
   return (
     <div aria-busy={!data} data-can-transition={data && ''}>
       {data?._count?.memes === 0 && <Crowd />}
-      <div className="relative min-h-screen-mobile w-full md:border-x">
-        <ProfileHeader profile={data} />
-        {isOwn && (
-          <a
-            href="/profile/settings"
-            className="absolute top-3 right-3 rounded-full bg-card px-4 py-2 text-sm font-semibold
-              outline-offset-2 transition-[color,scale] duration-150 ease-out hover:text-accent
-              focus-visible:outline-2 motion-safe:active:scale-[0.97]"
-          >
-            <FontAwesomeIcon icon={faPen} className="mr-2" />
-            Edit profile
-          </a>
-        )}
+      <div className="relative min-h-screen-mobile w-full md:border-r">
+        <ProfileHeader
+          profile={data}
+          action={
+            isOwn && (
+              <a href="/profile/settings" className={secondaryClassName}>
+                Edit profile
+              </a>
+            )
+          }
+        />
         {data?._count?.memes === 0 ? (
           <div className="relative min-h-[55vh] px-4 sm:px-6">
-            <p className="font-display text-3xl leading-none sm:text-4xl">Waiting in the wings</p>
-            <p className="mt-3 text-muted">
+            <p className="text-lg wrap-anywhere text-muted">
               {isOwn ? 'You haven’t' : `${data.username} hasn’t`} posted yet.
             </p>
             {isOwn && (

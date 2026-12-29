@@ -89,7 +89,7 @@ Object.defineProperties(HTMLUListElement.prototype, {
 
 beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket);
-  Element.prototype.scrollIntoView = () => {};
+  Element.prototype.scrollTo = () => {};
   // Tests that need these say so, it's the chat server that has all of them
   vi.mocked(fetchRecentConversations).mockReset().mockResolvedValue({ statusCode: 403 });
   // Tests with older messages say so
@@ -687,7 +687,7 @@ describe('Older messages', () => {
 
   test('Do not scroll down, and neither does a new message while reading them', async () => {
     const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    Element.prototype.scrollTo = scroll;
     open(range(101, 150));
     const { respond } = defer();
     scrollTo(list(), 100);

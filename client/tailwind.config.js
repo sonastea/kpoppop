@@ -3,9 +3,6 @@ export default {
   content: ['./src/**/*.{ts,tsx}', '!./src/proto'],
   theme: {
     extend: {
-      animation: {
-        'spin-slow': 'spin 2s linear infinite',
-      },
       colors: {
         once: {
           DEFAULT: '#FF5FA2',
@@ -33,17 +30,6 @@ export default {
           800: '#E86F07',
           900: '#B15505',
         },
-      },
-      spacing: {
-        'nav-mobile': '56px',
-        'nav-larger': '64px',
-      },
-      transformOrigin: {
-        0: '0%',
-      },
-      zIndex: {
-        '-1': '-1',
-        100: '100',
       },
     },
   },

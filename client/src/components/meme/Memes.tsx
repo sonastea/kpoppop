@@ -67,13 +67,9 @@ const FeedStatus = (props: FeedStatusProps) => {
       {hasFailed && (
         <>
           <p className={isEmpty ? titleClassName : ''}>
-            {isEmpty ? 'We lost the feed' : 'Unable to load more memes.'}
+            {isEmpty ? 'The feed won’t load' : 'More memes won’t load.'}
           </p>
-          {isEmpty && (
-            <p className="mt-3">
-              The memes won’t load. Check your connection, or try again in a moment.
-            </p>
-          )}
+          {isEmpty && <p className="mt-3">Check your connection, or try again in a moment.</p>}
           <button
             type="button"
             className={`${secondaryClassName} mt-4`}
@@ -89,9 +85,14 @@ const FeedStatus = (props: FeedStatusProps) => {
         (isEmpty ? (
           <>
             <p className={titleClassName}>The stage is empty</p>
-            <p className="mt-3">No memes yet. Open the show with the first one.</p>
+            <p className="mt-3">No memes yet. Post the first one.</p>
             {onUpload && (
-              <button type="button" className={`${primaryClassName} mt-4`} onClick={onUpload}>
+              // There is a larger one above this on wide screens
+              <button
+                type="button"
+                className={`${primaryClassName} mt-4 md:hidden`}
+                onClick={onUpload}
+              >
                 Upload a meme
               </button>
             )}

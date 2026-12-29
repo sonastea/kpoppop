@@ -11,11 +11,7 @@ import CommentButtons from './CommentButtons';
 import { commentError, CommentProps, MAX_COMMENT_CHAR_LENGTH } from './InteractiveComments';
 import { editComment } from './MemeAPI';
 
-const nameBackground = ({ id, role }: CommentProps['user'], memeOwnerId: number) => {
-  if (role === 'ADMIN') return 'bg-primary px-1.5 text-on-primary';
-  if (id === memeOwnerId) return 'bg-tint px-1.5 text-accent';
-  return role === 'MODERATOR' ? 'bg-sky-300 px-1.5 text-sky-950' : '';
-};
+const ROLES: Record<string, string | undefined> = { ADMIN: 'Admin', MODERATOR: 'Mod' };
 
 type CommentComponentProps = {
   props: CommentProps;
@@ -29,11 +25,14 @@ const Comment = (props: CommentComponentProps) => {
   const [comment, setComment] = useState<CommentProps>(props.props);
   const [newComment, setNewComment] = useState(comment.text);
   const [isEditing, setEditing] = useState(false);
+  const [isSaving, setSaving] = useState(false);
   const { user } = useAuth();
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
 
   const wasEditing = useRef(false);
+  const isAuthor = comment.user.id === props.memeOwnerId;
+  const labels = [isAuthor && 'Author', ROLES[comment.user.role]].filter(Boolean).join(' · ');
 
   useEffect(() => {
     if (isEditing) editorRef.current?.focus();
@@ -43,17 +42,20 @@ const Comment = (props: CommentComponentProps) => {
   }, [isEditing]);
 
   const cancel = () => {
+    if (isSaving) return;
     setNewComment(comment.text);
     setEditing(false);
   };
 
   const handleEditComment = async () => {
+    if (isSaving) return;
     const error = commentError(newComment);
     if (error) {
       toast.error(error);
       return;
     }
 
+    setSaving(true);
     try {
       const { id, text, updatedAt, edited } = await editComment(newComment, comment.id);
       if (!id) throw new Error();
@@ -62,6 +64,7 @@ const Comment = (props: CommentComponentProps) => {
     } catch {
       toast.error('Unable to save your comment. Please try again.');
     }
+    setSaving(false);
   };
 
   return (
@@ -79,9 +82,10 @@ const Comment = (props: CommentComponentProps) => {
           alt={`${comment.user.username} profile`}
           className="h-10 w-10 rounded-full bg-tint object-cover"
         />
-        <span className={`min-w-0 rounded-md ${nameBackground(comment.user, props.memeOwnerId)}`}>
+        <span className="min-w-0">
           <UserTooltip comment={comment} />
         </span>
+        {labels && <span className="-ml-1 shrink-0 text-xs text-accent">{labels}</span>}
         <time
           className="-ml-1 shrink-0 text-sm font-normal text-muted"
           dateTime={comment.createdAt}
@@ -111,6 +115,7 @@ const Comment = (props: CommentComponentProps) => {
             if (e.key === 'Escape') cancel();
           }}
           aria-label="Your comment"
+          readOnly={isSaving}
           value={newComment}
           onChange={(e) => setNewComment(e.target.value)}
         />
@@ -122,11 +127,21 @@ const Comment = (props: CommentComponentProps) => {
           >
             {newComment.length}/{MAX_COMMENT_CHAR_LENGTH}
           </p>
-          <button type="button" className={secondaryClassName} onClick={cancel}>
+          <button
+            type="button"
+            className={secondaryClassName}
+            aria-disabled={isSaving}
+            onClick={cancel}
+          >
             Cancel
           </button>
-          <button type="button" className={primaryClassName} onClick={handleEditComment}>
-            Save
+          <button
+            type="button"
+            className={primaryClassName}
+            aria-disabled={isSaving || newComment.trim() === ''}
+            onClick={handleEditComment}
+          >
+            {isSaving ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>

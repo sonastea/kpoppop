@@ -17,23 +17,28 @@ type FormPageProps = {
 export const FormPage = ({ title, text, children }: FormPageProps) => (
   <>
     <div
-      className="relative min-h-screen-mobile max-lg:pb-[19rem] lg:grid
+      className="relative min-h-screen-mobile max-lg:pb-(--crowd-height) lg:grid
         lg:grid-cols-[minmax(0,1fr)_26rem] xl:grid-cols-[minmax(0,1fr)_30rem]"
     >
       {/* Below the form when there is no space next to it */}
-      <Crowd className="max-lg:absolute max-lg:bottom-0" />
+      <Crowd className="max-lg:absolute max-lg:bottom-0 max-lg:left-0" />
       <div className="relative px-5 pt-8 pb-6 md:px-10 md:pt-[clamp(2.5rem,12vh,7rem)]">
         <h1
-          className="max-w-[12ch] font-display text-5xl leading-[0.95] text-balance wrap-anywhere
-            lg:text-6xl xl:text-7xl"
+          className="max-w-[14ch] font-display text-4xl leading-none text-balance wrap-anywhere
+            sm:text-5xl lg:text-6xl"
         >
           {title}
         </h1>
-        {text && <p className="mt-4 max-w-md text-lg wrap-anywhere text-muted">{text}</p>}
+        {text && (
+          <p className="mt-3 max-w-md text-lg text-balance wrap-anywhere text-muted">{text}</p>
+        )}
       </div>
       <div
-        className="relative border-line bg-page px-5 pt-2 pb-10 md:px-10 lg:border-x
-          lg:pt-[clamp(2.5rem,12vh,7rem)]"
+        // The crowd ends here, also when there is more space on the right of it
+        className="relative border-line bg-page px-5 pt-2 pb-10 md:px-10 lg:border-l
+          lg:pt-[clamp(2.5rem,12vh,7rem)] lg:after:pointer-events-none lg:after:fixed
+          lg:after:inset-y-0 lg:after:right-0 lg:after:w-[calc((100%-var(--shell))/2)]
+          lg:after:bg-page"
       >
         {children}
       </div>
@@ -57,7 +62,7 @@ export const Field = ({ label, hint, error, children, ...props }: FieldProps) =>
         <span className="mb-1 block font-semibold">{label}</span>
         <input
           required
-          className={inputClassName}
+          className={`${inputClassName} ${children ? 'pr-12' : ''}`}
           aria-invalid={!!error}
           aria-describedby={`${id}-hint ${id}-error`}
           {...props}
@@ -102,6 +107,6 @@ export const Redirecting = ({ done, to = '' }: { done: string; to?: string }) =>
     {done}
     <br />
     <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />
-    Redirecting{to}...
+    Redirecting{to}…
   </div>
 );

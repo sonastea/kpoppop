@@ -7,7 +7,7 @@ const Login = () => {
   const { state } = useLocation();
 
   return (
-    <FormPage title="Back for the encore" text="Log in to your kpoppop account.">
+    <FormPage title="Log in">
       <LoginForm returnTo={state?.returnTo} />
     </FormPage>
   );

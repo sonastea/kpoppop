@@ -8,9 +8,9 @@ import MessageInputBox from 'components/messages/MessageInputBox';
 import MessagesList from 'components/messages/MessagesList';
 import MessagesSkeleton, {
   listClassName,
+  listHeaderClassName,
   NoConversation,
   pageClassName,
-  pageHeaderClassName,
 } from 'components/messages/MessagesSkeleton';
 import NewConversation from 'components/messages/NewConversation';
 import { getSavedConversations, saveConversations } from 'components/messages/savedConversations';
@@ -119,11 +119,7 @@ const Messages = () => {
   // Someone who hasn't finished registering with Discord doesn't have a username yet
   if (!user?.username) {
     return (
-      <Notice
-        quiet
-        title="Backstage"
-        text="Log in to read your messages or start a conversation. New here? Registering is free."
-      >
+      <Notice quiet title="Messages" text="Log in to read your messages or start a conversation.">
         <Link className={primaryClassName} to="/login" state={{ returnTo: '/messages' }}>
           Log in
         </Link>
@@ -359,8 +355,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     return (
       <div role="status">
         <Notice
-          title="Signal lost"
-          text="Your messages won’t load. Check your connection, or try again in a moment. What you wrote is still here."
+          title="Your messages won’t load"
+          text="Check your connection, or try again in a moment. What you wrote is still here."
         >
           <button type="button" className={primaryClassName} onClick={reconnectNow}>
             Try again
@@ -387,8 +383,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
         {announcer}
         <Notice
           quiet
-          title="Quiet backstage"
-          text="No messages yet. Say hi to another fan. All you need is their username."
+          title="No messages yet"
+          text="Say hi to another fan. All you need is their username."
         >
           <button
             ref={newConversationRef}
@@ -408,101 +404,100 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       {announcer}
       <div className={pageClassName}>
         {/* A conversation needs all of the space there is on a phone */}
-        <div className={`${pageHeaderClassName} ${recipient ? 'max-md:h-0 max-md:border-0' : ''}`}>
-          <h1 className={`${headingClassName} ${recipient ? 'max-md:sr-only' : ''}`}>Messages</h1>
-          <button
-            ref={newConversationRef}
-            type="button"
-            className={`${iconButtonClassName} text-lg text-accent
-              ${recipient ? 'max-md:hidden' : ''}`}
-            onClick={draft ? cancelDraft : () => setDrafting(true)}
-            aria-expanded={draft}
-            aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
-          >
-            <FontAwesomeIcon icon={draft ? faXmark : faPenToSquare} />
-          </button>
-        </div>
-
-        <div className="flex min-h-0 flex-1">
-          <div
-            ref={columnRef}
-            className={`${listClassName} ${recipient ? 'hidden md:flex' : 'flex'}
-              ${isBack ? 'max-md:animate-back' : ''}`}
-          >
-            {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
-            <ul
-              ref={conversationsRef}
-              className="conversations-scroll-bar min-h-0 w-full overflow-auto"
+        <div
+          ref={columnRef}
+          className={`${listClassName} ${recipient ? 'hidden md:flex' : 'flex'}
+            ${isBack ? 'max-md:animate-back' : ''}`}
+        >
+          <div className={listHeaderClassName}>
+            <h1 className={headingClassName}>Messages</h1>
+            <button
+              ref={newConversationRef}
+              type="button"
+              className={`${iconButtonClassName} -mr-2 text-lg text-accent`}
+              onClick={draft ? cancelDraft : () => setDrafting(true)}
+              aria-expanded={draft}
+              aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
             >
-              {conversations.map((user) => (
-                <UserCard
-                  convid={user.convid ?? ''}
-                  user={user}
-                  isOpen={user.id === recipient?.id}
-                  setRecipient={setRecipient}
-                  key={user.convid}
-                />
-              ))}
-            </ul>
+              <FontAwesomeIcon icon={draft ? faXmark : faPenToSquare} />
+            </button>
           </div>
-          {recipient ? (
-            <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-md:animate-forward">
-              <div className="flex items-center gap-1 border-b px-4 py-3 max-md:pl-2">
-                <button
-                  type="button"
-                  className={`${iconButtonClassName} text-lg md:hidden`}
-                  aria-label="Back to conversations"
-                  // The conversation that was picked is gone now
-                  autoFocus={!hasMouse()}
-                  onClick={goBack}
-                >
-                  <FontAwesomeIcon icon={faArrowLeft} />
-                </button>
-                <a className="group flex min-w-0 items-center gap-3" href={profile}>
-                  <Avatar
-                    photo={recipient.photo}
-                    username={recipient.username}
-                    alt=""
-                    className="h-10 w-10 rounded-full bg-tint object-cover"
-                  />
+          {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
+          <ul
+            ref={conversationsRef}
+            className="conversations-scroll-bar min-h-0 w-full overflow-auto"
+          >
+            {conversations.map((user) => (
+              <UserCard
+                convid={user.convid ?? ''}
+                user={user}
+                isOpen={user.id === recipient?.id}
+                setRecipient={setRecipient}
+                key={user.convid}
+              />
+            ))}
+          </ul>
+        </div>
+        {recipient ? (
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-md:animate-forward">
+            <div className="flex h-16 shrink-0 items-center gap-1 border-b px-4 max-md:pl-2">
+              <button
+                type="button"
+                className={`${iconButtonClassName} text-lg md:hidden`}
+                aria-label="Back to conversations"
+                // The conversation that was picked is gone now
+                autoFocus={!hasMouse()}
+                onClick={goBack}
+              >
+                <FontAwesomeIcon icon={faArrowLeft} />
+              </button>
+              <a className="group flex min-w-0 items-center gap-3" href={profile}>
+                <Avatar
+                  photo={recipient.photo}
+                  username={recipient.username}
+                  alt=""
+                  className="h-10 w-10 rounded-full bg-tint object-cover"
+                />
+                {/* Anybody can have the same display name, and long names can end differently */}
+                <div className="min-w-0 leading-tight">
                   <h2
-                    className="truncate text-lg font-bold group-hover:underline"
-                    title={
-                      recipient.displayname
-                        ? `${recipient.displayname} (${recipient.username})`
-                        : recipient.username
-                    }
+                    className={`text-lg leading-tight font-bold group-hover:underline ${
+                      recipient.displayname ? 'truncate' : 'line-clamp-2 wrap-anywhere'
+                    }`}
                   >
                     {recipient.displayname || recipient.username}
                   </h2>
-                </a>
-              </div>
-              <MessagesList
-                key={recipient.id}
-                messages={messages}
-                pending={pendingHere}
-                isPartial={loaded !== 'all'}
-                hasOlder={hasOlder}
-                olderStatus={hasOlder ? state.older[convid] : undefined}
-                onLoadOlder={loadOlder}
-                name={recipient.displayname || recipient.username}
-                onRetry={retry}
-              />
-              <MessageInputBox
-                key={`input-${recipient.id}`}
-                message={drafts[recipient.id] ?? ''}
-                setMessage={write}
-                onSend={send}
-              />
+                  {recipient.displayname && (
+                    <p className="truncate text-sm text-muted">@{recipient.username}</p>
+                  )}
+                </div>
+              </a>
             </div>
-          ) : (
-            <NoConversation
-              text={
-                isEmpty ? 'Your conversation will be here.' : 'Pick a conversation to read it here.'
-              }
+            <MessagesList
+              key={recipient.id}
+              messages={messages}
+              pending={pendingHere}
+              isPartial={loaded !== 'all'}
+              hasOlder={hasOlder}
+              olderStatus={hasOlder ? state.older[convid] : undefined}
+              onLoadOlder={loadOlder}
+              name={recipient.displayname || recipient.username}
+              onRetry={retry}
             />
-          )}
-        </div>
+            <MessageInputBox
+              key={`input-${recipient.id}`}
+              message={drafts[recipient.id] ?? ''}
+              setMessage={write}
+              onSend={send}
+            />
+          </div>
+        ) : (
+          <NoConversation
+            text={
+              isEmpty ? 'Your conversation will be here.' : 'Pick a conversation to read it here.'
+            }
+          />
+        )}
       </div>
     </>
   );

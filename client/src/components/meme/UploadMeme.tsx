@@ -2,7 +2,7 @@ import { faImage } from '@fortawesome/free-regular-svg-icons';
 import { faCheck, faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Modal from 'components/Modal';
-import { inputClassName, primaryClassName } from 'components/styles';
+import { inputClassName, primaryClassName, widePrimaryClassName } from 'components/styles';
 import { DragEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { profanityFilter } from 'utils/profanity-filter';
@@ -52,6 +52,8 @@ const UploadMeme = () => {
   const [detecting, setDetecting] = useState(false);
   /** Toasts can't be reached while a dialog is open, so this shows what went wrong in it. */
   const [problem, setProblem] = useState('');
+  /** The same for the photo, which shows below that. */
+  const [photoProblem, setPhotoProblem] = useState('');
   const [dragging, setDragging] = useState(false);
   const latestChange = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -74,19 +76,19 @@ const UploadMeme = () => {
 
   const pick = async (files: File[]) => {
     if (files.length === 0 || status === 'held') return;
-    setProblem('');
+    setPhotoProblem('');
     if (files.length > 1) {
-      setProblem('Cannot post more than 1 photo.');
+      setPhotoProblem('Choose one photo at a time.');
       return;
     }
     const [picked] = files;
     if (!SUPPORTED.includes(picked.type)) {
-      setProblem(`We do not support ${picked.type || 'these'} files`);
+      setPhotoProblem('Choose a PNG, JPG or GIF.');
       return;
     }
 
     if (picked.type === 'image/gif' && picked.size > MAX_GIF_SIZE) {
-      setProblem(`That GIF is ${(picked.size / 1e6).toFixed(1)} MB. It can be at most 2 MB.`);
+      setPhotoProblem(`That GIF is ${(picked.size / 1e6).toFixed(1)} MB. It can be at most 2 MB.`);
       return;
     }
 
@@ -99,7 +101,7 @@ const UploadMeme = () => {
     } catch {
       if (current !== latestChange.current) return;
       change();
-      setProblem('Unable to check this image. Please try again.');
+      setPhotoProblem('Unable to check this photo. Please try again.');
     } finally {
       if (current === latestChange.current) setDetecting(false);
     }
@@ -130,15 +132,15 @@ const UploadMeme = () => {
     if (status !== 'editing') return;
     setProblem('');
     if (!file) {
-      setProblem('Choose a photo first.');
+      setPhotoProblem('Choose a photo first.');
       return;
     }
     if (detecting) {
-      setProblem('Still checking your photo.');
+      setPhotoProblem('Still checking your photo. Try again in a moment.');
       return;
     }
     if (!verdict.postable) {
-      setProblem('This content has been flagged as potentially explicit.');
+      setPhotoProblem('This content has been flagged as potentially explicit.');
       return;
     }
 
@@ -169,7 +171,7 @@ const UploadMeme = () => {
       }
     } catch (err) {
       console.log(err);
-      setProblem('Failed to upload meme.');
+      setProblem('Upload failed. Check your connection and try again.');
     }
     setStatus('editing');
   };
@@ -194,7 +196,7 @@ const UploadMeme = () => {
       <div role="status">
         {status === 'held' && (
           <div className="animate-appear">
-            <p className="font-bold">Thanks! Your meme is waiting for approval.</p>
+            <p className="font-bold">Your meme is waiting for approval.</p>
             <p className="mt-1 text-muted">
               A moderator looks at every GIF and some photos before they show up.
             </p>
@@ -218,6 +220,7 @@ const UploadMeme = () => {
             accept={SUPPORTED.join()}
             // The label is only there without a photo
             aria-label={preview && 'Choose a photo'}
+            aria-describedby="photo-error"
             className="peer sr-only"
             tabIndex={preview ? -1 : 0}
             onClick={preloadModel}
@@ -279,6 +282,14 @@ const UploadMeme = () => {
               <span className="text-sm text-muted">PNG, JPG, or a GIF up to 2 MB</span>
             </label>
           )}
+          {/* Not hidden while it's empty, because screen readers would miss what appears in it */}
+          <p
+            id="photo-error"
+            role="alert"
+            className="text-sm text-error not-empty:-mt-4 empty:sr-only"
+          >
+            {photoProblem}
+          </p>
 
           <div>
             <label className="mb-1 block font-semibold" htmlFor="title-input">
@@ -306,9 +317,8 @@ const UploadMeme = () => {
             </p>
           </div>
 
-          {/* Not hidden while it's empty, because screen readers would miss what appears in it */}
           <div className="not-has-[[role=alert]:not(:empty)]:sr-only">
-            <p role="alert" className="font-semibold text-error">
+            <p role="alert" className="text-sm text-error">
               {problem}
             </p>
             <p role="status" className="sr-only">
@@ -317,11 +327,11 @@ const UploadMeme = () => {
           </div>
           <button
             type="submit"
-            className={`${primaryClassName} w-full`}
+            className={widePrimaryClassName}
             // Not `disabled`, which would drop the focus out of the dialog
             aria-disabled={status !== 'editing'}
           >
-            {{ editing: 'Post', uploading: 'Posting…', uploaded: 'Posted!' }[status]}
+            {{ editing: 'Post', uploading: 'Posting…', uploaded: 'Posted' }[status]}
             {status === 'uploaded' && (
               <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
             )}

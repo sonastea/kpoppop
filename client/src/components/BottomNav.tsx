@@ -1,9 +1,4 @@
-import {
-  faArrowUpFromBracket,
-  faHouse,
-  faMessage,
-  faUser,
-} from '@fortawesome/free-solid-svg-icons';
+import { faHouse, faMessage, faPlus, faUser } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -46,7 +41,7 @@ const BottomNav = ({ username, unread, onUpload }: BottomNavProps) => {
     >
       {link('Home', '/', faHouse)}
       <button type="button" className={`${itemClassName} text-muted`} onClick={onUpload}>
-        <FontAwesomeIcon className={iconClassName} icon={faArrowUpFromBracket} />
+        <FontAwesomeIcon className={iconClassName} icon={faPlus} />
         Upload
       </button>
       {link(

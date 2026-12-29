@@ -20,12 +20,13 @@ const MemePage = () => {
   return (
     <>
       {/* The posts are in front of it, so it only shows next to them, and once they end */}
-      <Crowd />
+      {/* The photocards need all of the space on a low screen */}
+      <Crowd className="[@media(max-height:36rem)]:hidden" />
       <div
         className="relative grid min-h-screen-mobile lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-7
           lg:pr-5 xl:grid-cols-[minmax(0,40rem)_21rem] xl:justify-between"
       >
-        <div className="min-w-0 md:border-x">
+        <div className="min-w-0 md:border-r">
           <h1 className="sr-only">Kpop memes</h1>
           <Composer onUpload={upload} />
           <Memes

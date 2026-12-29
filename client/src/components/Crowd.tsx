@@ -37,23 +37,43 @@ const TIERS = Array.from({ length: 9 }, (_, tier) => {
   return { once: dots(0, 0.74), ponce: dots(0.74, 1), size: 1.6 + near * 3, near };
 });
 
-type Fan = { x: number; y: number; scale: number; seed: number };
+type Point = { x: number; y: number };
+/** `tilt` is how far their lightstick leans outwards, and `hand` is where they hold it. */
+type Fan = Point & { scale: number; seed: number; tilt: number; hand: Point };
 
 const row = (count: number, y: number, scale: number, offset: number): Fan[] =>
   Array.from({ length: count }, (_, i) => {
     const seed = offset + i;
+    // Some stretch as far as they can, others keep their elbow next to them
+    const reach = random(seed + 0.9);
     return {
       x: Math.round(((i + 0.5 + (random(seed) - 0.5) * 0.25) / count) * WIDTH),
       y: Math.round(y + random(seed + 0.3) * 44 * scale),
       scale: scale * (0.86 + random(seed + 0.5) * 0.24),
       seed,
+      tilt: (random(seed + 0.8) - 0.45) * 30,
+      hand: { x: 60 - reach * 10, y: -34 - reach * 52 },
     };
   });
 
-const MIDDLE = row(19, 296, 0.5, 400);
-const FRONT = row(9, 352, 0.92, 700);
+// The last ones are picked so that no two lights are in the same place
+const MIDDLE = row(19, 296, 0.5, 434);
+const FRONT = row(10, 352, 0.92, 721);
 /** Which one of them has a banner instead of a lightstick. */
-const WITH_BANNER = 6;
+const WITH_BANNER = 7;
+
+/** Those who hold it in their left hand, because there is more space for the light on that side. */
+const LEFT_HANDED = new Set<Fan>();
+const lights = [-90, -45, 0, 45, 90].map((x) => FRONT[WITH_BANNER].x + x);
+for (const fan of [...FRONT.filter((_, i) => i !== WITH_BANNER), ...MIDDLE]) {
+  const { x, scale, hand, tilt } = fan;
+  const [left, right] = [-1, 1].map((side) => {
+    const light = x + side * scale * (hand.x + Math.sin((tilt * Math.PI) / 180) * 60);
+    return { light, space: Math.min(...lights.map((other) => Math.abs(other - light))) };
+  });
+  if (left.space > right.space) LEFT_HANDED.add(fan);
+  lights.push(Math.max(left.space, right.space) === left.space ? left.light : right.light);
+}
 
 /** Seen from behind, so it's all about the hair. */
 const HAIR = [
@@ -66,15 +86,13 @@ const HAIR = [
   // Short
   'M2-34C-10-37-25-29-26-12C-27 0-24 8-21 14C-19 24-15 30-12 35H12C15 30 19 24 21 14C24 8 27 0 26-12' +
     'C25-26 14-35 2-34Z',
-  // A bucket hat, with some hair below it
-  'M-18-33C-10-38 10-38 18-33L25-11C33-7 39-1 40 5C36 8 31 9 27 10C28 20 30 28 28 34C12 39-12 39-28 34' +
-    'C-30 28-28 20-27 10C-31 9-36 8-40 5C-39-1-33-7-25-11Z',
+  // A bun on top
+  'M0-33C-20-33-27-18-27-2C-27 14-20 28-12 35H12C20 28 27 14 27-2C27-18 20-33 0-33Z' +
+    'M-14-41A14 12 0 0 0 14-41A14 12 0 0 0-14-41Z',
   // A bob
   'M0-33C-20-33-28-18-29 0C-30 14-34 23-32 32C-21 38-10 35 0 38C10 35 21 38 32 32C34 23 30 14 29 0' +
     'C28-18 20-33 0-33Z',
 ];
-
-type Point = { x: number; y: number };
 
 /** From the shoulder to the wrist, thinner towards the hand. `bend` is how far the elbow sticks out. */
 const armPath = ({ x, y }: Point, bend: number) =>
@@ -107,8 +125,8 @@ const Body = ({ seed, hair, style, isLit = true }: BodyProps) => {
   // Never the same as who is next to them
   const head = HAIR[hair ?? (seed * 2) % HAIR.length];
   const shoulders =
-    'M-130 320L-86 130C-84 82-60 66-34 57C-17 51-13 44-13 26H13C13 44 17 51 34 57C60 66 84 82 86 130' +
-    'L130 320Z';
+    'M-88 320L-80 124C-79 84-60 66-34 57C-17 51-13 44-13 26H13C13 44 17 51 34 57C60 66 79 84 80 124' +
+    'L88 320Z';
   // Their own light is on the side where they hold it
   const light = (d: string) =>
     isLit && <path d={d} fill="url(#crowd-side)" className={litClassName} style={style} />;
@@ -126,14 +144,10 @@ const Body = ({ seed, hair, style, isLit = true }: BodyProps) => {
 };
 
 const Person = ({ fan, stick }: { fan: Fan; stick: 'near' | 'far' }) => {
-  const { x, y, scale, seed } = fan;
-  const isLeftHanded = random(seed + 0.7) > 0.5;
-  const tilt = (random(seed + 0.8) - 0.45) * 30;
+  const { x, y, scale, seed, tilt, hand } = fan;
+  const isLeftHanded = LEFT_HANDED.has(fan);
   const size = 0.5 + random(seed + 0.1) * 0.08;
-  // Some stretch as far as they can, others keep their elbow next to them
-  const reach = random(seed + 0.9);
-  const hand = { x: 60 - reach * 10, y: -34 - reach * 52 };
-  const arm = armPath(hand, 16 - reach * 16);
+  const arm = armPath(hand, (hand.x - 50) * 1.6);
   // The lights go on from left to right
   const style = { transitionDelay: `${Math.round((x / WIDTH) * 500)}ms` };
 
@@ -187,7 +201,7 @@ const PersonWithBanner = ({ fan: { x, y, scale, seed } }: { fan: Fan }) => {
         kpoppop
       </text>
       {sides.map((side) => (
-        <g key={side} transform={`translate(${side * 88} -62) scale(${side} 1)`}>
+        <g key={side} transform={`translate(${side * 85} -62) scale(${-side} 1)`}>
           <Grip />
           <g className={litClassName} fill="url(#crowd-hand)">
             <Grip />
@@ -244,8 +258,8 @@ const Crowd = ({ className = '' }: { className?: string }) => {
     <div
       ref={ref}
       aria-hidden
-      className={`crowd pointer-events-none fixed inset-x-0 bottom-(--bottom-nav)
-        h-[clamp(17rem,46vh,27rem)] overflow-hidden ${className}`}
+      className={`crowd pointer-events-none fixed right-0 bottom-(--bottom-nav) left-(--crowd-left)
+        h-(--crowd-height) overflow-hidden ${className}`}
     >
       <Layer>
         <defs>

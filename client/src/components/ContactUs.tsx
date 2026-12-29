@@ -6,7 +6,7 @@ import { largePrimaryClassName } from './styles';
 const ContactUs = () => (
   <Notice
     quiet
-    title="Talk to the crew"
+    title="Contact us"
     text="Found a bug, lost your account or have an idea? Send us an email."
   >
     <a className={largePrimaryClassName} href="mailto:help@kpoppop.com">

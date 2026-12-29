@@ -152,14 +152,17 @@ const EditProfile = () => {
 
   if (hasFailed)
     return (
-      <Notice title="Signal lost" text="Unable to load your settings. Please try again later." />
+      <Notice
+        title="Your settings won’t load"
+        text="Check your connection, or try again in a moment."
+      />
     );
 
   const isChanged =
     !!data && (!!banner || !!photo || hasNewLink || displayname !== (data.displayname ?? ''));
 
   return (
-    <div className="min-h-screen-mobile w-full md:border-x" aria-busy={!data}>
+    <div className="min-h-screen-mobile w-full md:border-r" aria-busy={!data}>
       <h1 className="sr-only">Edit profile</h1>
       <div className="relative w-full">
         <div inert>
@@ -218,7 +221,7 @@ const EditProfile = () => {
                     Cancel
                   </button>
                   <button className={primaryClassName} type="submit">
-                    {{ editing: 'Save', saving: 'Saving…', saved: 'Saved!' }[status]}
+                    {{ editing: 'Save', saving: 'Saving…', saved: 'Saved' }[status]}
                     {status === 'saved' && (
                       <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
                     )}
@@ -230,7 +233,7 @@ const EditProfile = () => {
 
           <Card
             title="Social links"
-            description={`Add up to ${MAX_LINKS} links to your profile. These save right away.`}
+            description={`Up to ${MAX_LINKS}. Added and removed links are saved right away.`}
           >
             {socials.length > 0 && (
               <ul ref={socialsRef} className="mb-5 space-y-2">
@@ -274,7 +277,7 @@ const EditProfile = () => {
                   id="social-url"
                   label="Link URL"
                   hint="For example: https://twitter.com/OfficialKpoppop"
-                  error={errors.url && 'Please enter a URL'}
+                  error={errors.url && 'Enter a link, like https://example.com'}
                   {...register('url', { required: true, pattern: regex })}
                 />
                 <div className="text-right">

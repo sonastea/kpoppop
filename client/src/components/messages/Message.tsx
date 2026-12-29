@@ -51,7 +51,7 @@ const Message = memo((props: MessageModalProps) => {
           ref={bubbleRef}
           className={`inline-block rounded-photocard px-4 py-2 text-left ${
             isAuthor
-              ? 'ml-auto self-end rounded-br-none bg-primary font-semibold text-on-primary'
+              ? 'ml-auto self-end rounded-br-none bg-primary font-medium text-on-primary'
               : 'self-start rounded-bl-none bg-raised'
             }`}
         >
@@ -73,8 +73,8 @@ const Message = memo((props: MessageModalProps) => {
       {!showDate && !mostRecent && (
         <div
           className={`mx-3 flex-1 shrink-0 content-center text-xs whitespace-nowrap text-muted
-          opacity-0 transition-opacity duration-150 group-hover:opacity-100
-          pointer-coarse:opacity-100 ${isAuthor ? 'text-start' : 'text-end'}`}
+          opacity-0 transition-opacity duration-150 group-hover:opacity-100 pointer-coarse:sr-only
+          ${isAuthor ? 'text-start' : 'text-end'}`}
         >
           {date}
         </div>

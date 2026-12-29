@@ -24,7 +24,7 @@ const Composer = ({ onUpload }: { onUpload: () => void }) => (
     </svg>
     <span>
       <span className="block text-lg font-bold group-hover:text-accent">Upload a meme</span>
-      <span className="block text-muted">Take the stage with a photo or a GIF</span>
+      <span className="block text-muted">A photo, or a GIF up to 2 MB</span>
     </span>
   </button>
 );
