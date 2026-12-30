@@ -35,7 +35,10 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
 
   return (
     <li
+      // Doesn't lay out the ones that are scrolled away, which can all move down for a new message.
+      // What is in them is as high as the photo.
       className={`flex cursor-pointer border-b px-4 py-3 transition-colors duration-150
+        [contain-intrinsic-size:auto_3rem] [content-visibility:auto]
         ${isOpen ? 'bg-tint' : 'hover:bg-raised'}`}
       onClick={openConversation}
     >

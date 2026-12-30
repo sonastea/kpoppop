@@ -13,7 +13,11 @@ import MessagesSkeleton, {
   pageClassName,
 } from 'components/messages/MessagesSkeleton';
 import NewConversation from 'components/messages/NewConversation';
-import { getSavedConversations, saveConversations } from 'components/messages/savedConversations';
+import {
+  flushConversations,
+  getSavedConversations,
+  saveConversations,
+} from 'components/messages/savedConversations';
 import MessagesSocket, { ATTEMPTS_UNTIL_NOTICE, sendEvent } from 'components/messages/socket';
 import UserCard, { UserCardProps } from 'components/messages/UserCard';
 import usePendingMessages, { type Pending } from 'components/messages/usePendingMessages';
@@ -25,6 +29,7 @@ import {
   secondaryClassName,
 } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
+import useReorderMotion from 'hooks/useReorderMotion';
 import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -156,7 +161,11 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const newConversationRef = useRef<HTMLButtonElement>(null);
   // The one with the latest message goes to the top
-  const [conversationsRef] = useAutoAnimate<HTMLUListElement>(listMotion);
+  const conversationsRef = useRef<HTMLUListElement>(null);
+  useReorderMotion(
+    conversationsRef,
+    useMemo(() => conversations.map(({ convid }) => convid), [conversations])
+  );
   // They move down for starting another one
   const [columnRef] = useAutoAnimate<HTMLDivElement>(listMotion);
   /** Whether the list takes the place of a conversation on phones, instead of being there first. */
@@ -314,6 +323,17 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     setUnreadCount(conversations.reduce((sum, { unread }) => sum + unread, 0));
     saveConversations(userId, conversations);
   }, [conversations, isLive, userId]);
+
+  useEffect(() => {
+    // The last event that phones are sure to send, and the one for reloading
+    document.addEventListener('visibilitychange', flushConversations);
+    window.addEventListener('pagehide', flushConversations);
+    return () => {
+      document.removeEventListener('visibilitychange', flushConversations);
+      window.removeEventListener('pagehide', flushConversations);
+      flushConversations();
+    };
+  }, []);
 
   const write = (text: string) => {
     if (recipient) setDrafts((drafts) => ({ ...drafts, [recipient.id]: text }));

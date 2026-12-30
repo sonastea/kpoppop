@@ -1,6 +1,10 @@
 import Messages, { type MessageProps } from 'components/user/Messages';
 import { fetchOlderMessages, fetchRecentConversations } from 'components/messages/MessagesAPI';
-import { saveConversations } from 'components/messages/savedConversations';
+import {
+  flushConversations,
+  getSavedConversations,
+  saveConversations,
+} from 'components/messages/savedConversations';
 import * as fc from 'fast-check';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { shortDate } from 'utils/format';
@@ -65,6 +69,12 @@ const conversation = (user: number): UserCardProps => ({
   unread: 0,
   messages: [message(user, false, `hello from ${user}`, 1)],
 });
+
+/** What this tab had before it was opened again. */
+const saveInbox = (conversations: UserCardProps[]) => {
+  saveConversations(ME, conversations);
+  flushConversations();
+};
 
 const card = (user: number) =>
   screen
@@ -355,7 +365,7 @@ describe('Before the chat server responds', () => {
 
   test('Shows what this tab had, but only connects once the session is checked', () => {
     localStorage.setItem('userID', `${ME}`);
-    saveConversations(ME, [conversation(2)]);
+    saveInbox([conversation(2)]);
     const connections = vi.fn();
     vi.stubGlobal(
       'WebSocket',
@@ -380,7 +390,7 @@ describe('Before the chat server responds', () => {
     ['somebody else logged in', '9'],
     ['they logged out in another tab', null],
   ])('Does not show what this tab had when %s', (_, userID) => {
-    saveConversations(ME, [conversation(2)]);
+    saveInbox([conversation(2)]);
     if (userID) localStorage.setItem('userID', userID);
     render(<Messages />, { Context: { session: 'checking' } });
     expect(screen.queryByText('user2')).not.toBeInTheDocument();
@@ -388,7 +398,7 @@ describe('Before the chat server responds', () => {
 
   test('A message waits for it, and is sent once even when you said the same before', () => {
     localStorage.setItem('userID', `${ME}`);
-    saveConversations(ME, [conversation(2)]);
+    saveInbox([conversation(2)]);
     render(<Messages />);
     fireEvent.click(card(2));
     const before = FakeSocket.latest.raw.length;
@@ -409,7 +419,7 @@ describe('Before the chat server responds', () => {
 test('Opening a card while connecting does not fail, and marks it as read afterwards', () => {
   localStorage.setItem('userID', `${ME}`);
   const unread = { ...conversation(2), unread: 1 };
-  saveConversations(ME, [unread]);
+  saveInbox([unread]);
   render(<Messages />);
   FakeSocket.latest.readyState = 0;
   fireEvent.click(card(2));
@@ -418,6 +428,18 @@ test('Opening a card while connecting does not fail, and marks it as read afterw
   FakeSocket.latest.readyState = 1;
   receiveConversations([unread]);
   expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2 }]);
+});
+
+test.each(['leaving the page', 'hiding the tab', 'reloading'])('Saves the inbox when %s', (how) => {
+  localStorage.setItem('userID', `${ME}`);
+  const { unmount } = render(<Messages />);
+  receiveConversations([conversation(2)]);
+  expect(getSavedConversations(ME)).toBeUndefined();
+
+  if (how === 'leaving the page') unmount();
+  else if (how === 'hiding the tab') fireEvent(document, new Event('visibilitychange'));
+  else fireEvent(window, new Event('pagehide'));
+  expect(getSavedConversations(ME)).toMatchObject([{ convid: 'c2' }]);
 });
 
 test('Stays on the screen while reconnecting', () => {
@@ -732,7 +754,7 @@ describe('Older messages', () => {
 
   test('What this tab had does not say that there are none before it', async () => {
     localStorage.setItem('userID', `${ME}`);
-    saveConversations(ME, [{ ...conversation(2), messages: range(41, 100) }]);
+    saveInbox([{ ...conversation(2), messages: range(41, 100) }]);
     render(<Messages />);
     fireEvent.click(card(2));
     scrollTo(list(), 0);

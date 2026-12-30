@@ -22,7 +22,22 @@ export const getSavedConversations = (userId?: number): UserCardProps[] | undefi
 
 export const hasSavedConversations = () => sessionStorage.getItem(KEY) !== null;
 
-export const saveConversations = (userId: number, conversations: UserCardProps[]) => {
+/** Writing the whole inbox takes longer than showing a message, so not for each one of a few. */
+const SAVE_DELAY = 1000;
+
+let unsaved: { userId: number; conversations: UserCardProps[] } | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const forgetUnsaved = () => {
+  clearTimeout(timer);
+  timer = unsaved = undefined;
+};
+
+/** Saves what `saveConversations` is still waiting with, for when there may be no later. */
+export const flushConversations = () => {
+  if (!unsaved) return;
+  const { userId, conversations } = unsaved;
+  forgetUnsaved();
   try {
     const recent = conversations.map((conversation) => ({
       ...conversation,
@@ -35,4 +50,14 @@ export const saveConversations = (userId: number, conversations: UserCardProps[]
   }
 };
 
-export const forgetConversations = () => sessionStorage.removeItem(KEY);
+/** Within a second, with the latest ones by then. */
+export const saveConversations = (userId: number, conversations: UserCardProps[]) => {
+  unsaved = { userId, conversations };
+  timer ??= setTimeout(flushConversations, SAVE_DELAY);
+};
+
+/** Also what isn't saved yet, which would come back after logging out otherwise. */
+export const forgetConversations = () => {
+  forgetUnsaved();
+  sessionStorage.removeItem(KEY);
+};
