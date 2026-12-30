@@ -3,12 +3,12 @@ import type { IAuthContext } from 'contexts/AuthContext';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { forbidden, meme } from 'utils/fixtures';
 import { render, screen, user, waitFor, within } from 'utils/test-utils';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import useReportMemeStore from '../hooks/useReportMeme';
 import { fetchMeme, hideMeme, likeMeme, removeMeme, reportMeme, unlikeMeme } from '../MemeAPI';
 import Post from '../Post';
 
 vi.mock('../MemeAPI');
-vi.mock('components/user/UserAPI');
 
 const renderPost = (Context?: Partial<IAuthContext>) => {
   vi.mocked(fetchMeme).mockResolvedValue(meme);
@@ -21,6 +21,9 @@ const renderPost = (Context?: Partial<IAuthContext>) => {
     { Context }
   );
 };
+
+// Whatever is being reported would open its dialog in the next test too
+afterEach(() => useReportMemeStore.setState(useReportMemeStore.getInitialState()));
 
 describe('`Post` component', () => {
   test('Find contents of the post, like and unlike the post', async () => {
@@ -106,6 +109,7 @@ describe('`Post` component', () => {
     expect(await dialog.findByText('Reported.')).toBeInTheDocument();
     expect(reportMeme).toHaveBeenCalledExactlyOnceWith(meme.id, 'spam');
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   test('Guests see only a login prompt in the meme menu', async () => {

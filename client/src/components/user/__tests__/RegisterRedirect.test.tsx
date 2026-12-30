@@ -36,10 +36,16 @@ test('Creating an account happens once, and can be tried again when it fails', a
   await userEvent.type(await screen.findByLabelText('Username'), 'korra');
   await userEvent.type(screen.getByLabelText('Email'), 'fan@example.com');
   await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Creating…' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Creating…' }));
   expect(createLocalLinkedUser).toHaveBeenCalledOnce();
 
   fail();
   expect(await screen.findByText(/^Unable to create your account/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+
+  vi.mocked(createLocalLinkedUser).mockReturnValue(new Promise(() => {}));
+  await userEvent.click(await screen.findByRole('button', { name: 'Create account' }));
+  await screen.findByRole('button', { name: 'Creating…' });
+  const [first, ...others] = vi.mocked(createLocalLinkedUser).mock.calls;
+  expect(first[0]).toMatchObject({ username: 'korra', email: 'fan@example.com' });
+  expect(others).toEqual([first]);
 });

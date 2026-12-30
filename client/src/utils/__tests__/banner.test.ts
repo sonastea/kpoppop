@@ -2,8 +2,8 @@ import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { bannerFor } from '../banner';
 
-test('Every username has a banner that stays the same, and is a valid image', () => {
-  fc.assert(
+test('Every username has a banner that stays the same, and is a valid image', async () => {
+  await fc.assert(
     fc.property(fc.string({ unit: 'binary', minLength: 1 }), (username) => {
       const banner = bannerFor(username);
       expect(bannerFor(username)).toBe(banner);

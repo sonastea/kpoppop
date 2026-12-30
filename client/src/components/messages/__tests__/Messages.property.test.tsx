@@ -687,13 +687,16 @@ describe('Older messages', () => {
 
   test('Do not scroll down, and neither does a new message while reading them', async () => {
     const scroll = vi.fn();
-    Element.prototype.scrollTo = scroll;
     open(range(101, 150));
+    const shown = list();
+    // Not on all of them, because a frame of the last test can still be on its way
+    shown.scrollTo = scroll;
     const { respond } = defer();
     scrollTo(list(), 100);
     await respond(range(51, 100));
     FakeSocket.latest.receive(Message.encode(range(151, 151)[0]).finish());
     await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(list()).toBe(shown);
     expect(scroll).not.toHaveBeenCalled();
     expect(list().scrollTop).toBe(100 + 50 * HEIGHT);
     expect(numbers()).toEqual(numbersFrom(51, 151));

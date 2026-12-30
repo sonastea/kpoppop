@@ -2,8 +2,8 @@ import * as fc from 'fast-check';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { comment, meme } from 'utils/fixtures';
-import { act, fireEvent, render, screen, user, within } from 'utils/test-utils';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { fireEvent, render, screen, user, waitFor, within } from 'utils/test-utils';
+import { expect, test, vi } from 'vitest';
 import type { CommentProps } from '../InteractiveComments';
 import { deleteComment, editComment, fetchMeme } from '../MemeAPI';
 import Post from '../Post';
@@ -23,16 +23,6 @@ const shownComments = () =>
     (p) => p.textContent
   );
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-const settle = () => act(() => new Promise((resolve) => setImmediate(resolve)));
-
 const renderPost = async (comments: CommentProps[]) => {
   const _count = { comments: comments.length, likes: 0 };
   vi.mocked(fetchMeme).mockResolvedValue({ ...meme, comments, _count });
@@ -43,10 +33,7 @@ const renderPost = async (comments: CommentProps[]) => {
       </Routes>
     </MemoryRouter>
   );
-  await vi.waitFor(async () => {
-    await settle();
-    screen.getByPlaceholderText('Add comment');
-  });
+  await screen.findByPlaceholderText('Add comment');
 };
 
 test('The list and the count match any mix of adding and deleting', async () => {
@@ -80,17 +67,12 @@ test('The list and the count match any mix of adding and deleting', async () => 
             // The API responds with the id of the user, not of the comment
             vi.mocked(deleteComment).mockResolvedValue({ id: user.id });
             fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[index]);
-            const dialog = await vi.waitFor(async () => {
-              await settle();
-              return screen.getByRole('dialog');
-            });
+            const dialog = await screen.findByRole('dialog');
             fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
             expect(deleteComment).toHaveBeenLastCalledWith(own[index].id);
             expected = expected.filter((comment) => comment !== own[index]);
           }
-          await settle();
-          await vi.waitFor(async () => {
-            await settle();
+          await waitFor(() => {
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
             expect(shownComments()).toEqual(expected.map(({ text }) => text));
           });
@@ -134,10 +116,12 @@ test('Text is only sent when it is not blank and at most 640 characters', async 
       const counter = () => form.getByText(/^\d+\/640$/, { ignore: 'textarea' });
       fireEvent.change(box, { target: { value: text } });
       expect(counter()).toHaveTextContent(`${text.length}/640`);
-      fireEvent.click(form.getByText(isEdit ? 'Save' : 'Comment'));
-      await settle();
+      fireEvent.click(form.getByRole('button', { name: isEdit ? 'Save' : 'Comment' }));
 
       const valid = text.trim() !== '' && text.length <= 640;
+      // Only an invalid one is refused right away
+      if (valid && isEdit) await waitFor(() => expect(editor).toHaveClass('hidden'));
+      else if (valid) await waitFor(() => expect(box).toHaveValue(''));
       expect(sent.mock.calls).toEqual(valid ? [[text]] : []);
       expect(error).toHaveBeenCalledTimes(valid ? 0 : 1);
       if (isEdit) {

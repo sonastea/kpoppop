@@ -132,7 +132,10 @@ describe('`EditProfile` component', () => {
     await userEvent.type(input, 'https://example.com');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/but not your new link/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const add = screen.getByRole('button', { name: 'Add' });
+    // Does nothing until it's done saving
+    await waitFor(() => expect(add).toHaveAttribute('aria-disabled', 'false'));
+    await userEvent.click(add);
     expect(await screen.findByText(/^Unable to add your link/)).toBeInTheDocument();
     expect(input).toHaveValue('https://example.com');
 
@@ -154,7 +157,7 @@ describe('`EditProfile` component', () => {
     await userEvent.type(input, 'Mock Name{Enter}');
     expect(await screen.findByText(/^Unable to save your profile/)).toBeInTheDocument();
     expect(input).toHaveValue('Mock Name');
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
   });
 
   test.each([

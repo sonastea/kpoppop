@@ -14,7 +14,6 @@ import Notice from '../Notice';
 
 vi.mock('components/meme/MemeAPI');
 vi.mock('components/user/UserAPI');
-vi.mock('components/meme/UploadMeme', () => ({ default: () => null }));
 
 /** Without a variant like `hover:` or an opacity, because those let the lights through. */
 const OPAQUE = /(^|\s)bg-(page|card|raised|primary)(?=\s|$)/;
@@ -121,6 +120,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+let visits = 0;
+
 const settle = async () => {
   await act(() => new Promise((resolve) => setImmediate(resolve)));
   await act(() => vi.advanceTimersByTimeAsync(2000));
@@ -131,9 +132,11 @@ test.each(Object.entries(pages))(
   async (_, page) => {
     await fc.assert(
       fc.asyncProperty(page, async ({ ui, path = '/', setUp }) => {
+        // The feed would continue where the last visit with the same key left it
+        const visit = { pathname: path, key: `visit ${++visits}` };
         setUp?.();
         render(
-          <MemoryRouter initialEntries={[path]}>
+          <MemoryRouter initialEntries={[visit]}>
             <Routes>
               <Route path="/" element={ui} />
               <Route path="/user/:username" element={ui} />

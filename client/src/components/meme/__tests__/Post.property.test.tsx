@@ -32,7 +32,11 @@ test.each([
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 });
 
-test('Any other error can be tried again', async () => {
+/** How browsers show the title of a tab. */
+const tabTitle = (title: string) =>
+  `${title} · kpoppop`.replace(/[\t\n\f\r ]+/g, ' ').replace(/^ | $/g, '');
+
+test('Any other error can be tried again, and the tab is named after what came of it', async () => {
   const failure = fc.record(
     {
       statusCode: fc.integer({ min: 400, max: 599 }).filter((status) => status !== 404),
@@ -41,18 +45,48 @@ test('Any other error can be tried again', async () => {
     },
     { requiredKeys: ['statusCode'] }
   );
+  const missing = fc.constantFrom({}, null, { statusCode: 404, message: 'Not Found' });
+  const found = fc.string({ minLength: 3 }).map((title) => ({ ...meme, title }));
 
   await fc.assert(
-    fc.asyncProperty(failure, async (response) => {
-      renderPost(response);
-      const retry = await screen.findByRole('button', { name: 'Try again' });
-      expect(screen.queryByText('Meme not found')).not.toBeInTheDocument();
-      expect(document.title).toMatch(/^This meme won’t load/);
+    fc.asyncProperty(
+      fc.array(failure, { minLength: 1, maxLength: 3 }),
+      fc.oneof(missing, found),
+      async (failures, outcome) => {
+        vi.mocked(fetchMeme).mockClear();
+        // From the page before it
+        document.title = 'Something else · kpoppop';
+        renderPost(failures[0]);
+        for (const response of [...failures.slice(1), outcome]) {
+          const retry = await screen.findByRole('button', { name: 'Try again' });
+          expect(screen.queryByText('Meme not found')).not.toBeInTheDocument();
+          // Changes right after the page does
+          await waitFor(() => expect(document.title).toBe(tabTitle('This meme won’t load')));
 
-      vi.mocked(fetchMeme).mockResolvedValue({});
-      fireEvent.click(retry);
-      expect(await screen.findByText('Meme not found')).toBeInTheDocument();
-    })
+          vi.mocked(fetchMeme).mockResolvedValue(response);
+          fireEvent.click(retry);
+          expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+        }
+
+        const isFound = !!outcome && 'title' in outcome;
+        const title = isFound ? outcome.title : 'Meme not found';
+        const heading = await screen.findByRole('heading', { level: 1 });
+        expect(heading.textContent).toBe(title);
+        // A meme can be called that too
+        expect(screen.queryAllByRole('article')).toHaveLength(isFound ? 1 : 0);
+        expect(vi.mocked(fetchMeme).mock.calls).toEqual([...failures, outcome].map(() => [80085]));
+        await waitFor(() => expect(document.title).toBe(tabTitle(title)));
+      }
+    ),
+    {
+      // The title of the visit before this one was still there
+      examples: [
+        [[{ statusCode: 434, message: '', error: '!' }], {}],
+        [[{ statusCode: 500 }], { ...meme, title: '하트가 뭐예요?' }],
+        [[{ statusCode: 500 }], { ...meme, title: '\u00a0two  spaces ' }],
+        [[{ statusCode: 500 }], { ...meme, title: 'Meme not found' }],
+      ],
+    }
   );
 });
 

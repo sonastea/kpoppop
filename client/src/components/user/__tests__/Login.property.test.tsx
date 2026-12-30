@@ -1,14 +1,15 @@
 import * as fc from 'fast-check';
 import useLoginPrompt from 'hooks/useLoginPrompt';
 import { MemoryRouter } from 'react-router';
-import { act, fireEvent, render, screen } from 'utils/test-utils';
+import { fireEvent, render, screen, waitFor } from 'utils/test-utils';
 import { beforeEach, expect, test, vi } from 'vitest';
 import Login from '../Login';
 import LoginModal from '../LoginModal';
 
 beforeEach(() => useLoginPrompt.getState().ask({ title: 'Log in to like this meme' }));
 
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+/** Says that it's busy until the response was handled. */
+const submitButton = () => document.querySelector('#loginForm [type=submit]');
 
 const failure = fc.record({
   status: fc.oneof(fc.constant(401), fc.integer({ min: 400, max: 599 })),
@@ -47,7 +48,8 @@ test.each(forms)(
         fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'mockUser' } });
         fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } });
         fireEvent.submit(document.getElementById('loginForm')!);
-        await settle();
+        expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
+        await waitFor(() => expect(submitButton()).toHaveAttribute('aria-disabled', 'false'));
 
         expect(login).toHaveBeenCalledOnce();
         expect(updateUser.mock.calls).toEqual(status === 201 ? [[body]] : []);

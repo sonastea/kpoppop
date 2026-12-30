@@ -40,13 +40,13 @@ test('Save sends the edits, unless they were cancelled', async () => {
           const banner = screen.getByLabelText('Edit banner');
           fireEvent.change(banner, { target: { files } });
         }
-        if (cancel) fireEvent.click(screen.getByText('Cancel'));
+        if (cancel) fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
         const expected = cancel ? (displayname ?? '') : draft;
         expect(input).toHaveValue(expected);
         expect(screen.queryAllByText('new banner.png')).toHaveLength(pickBanner && !cancel ? 1 : 0);
 
-        fireEvent.click(screen.getByText('Save'));
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(updateProfile).toHaveBeenCalledOnce());
         expect(saved()).toEqual({ displayname: expected, hasBanner: pickBanner && !cancel });
       }

@@ -1,7 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { AuthProvider, useAuth, type User } from 'contexts/AuthContext';
 import * as fc from 'fast-check';
-import { act } from 'react';
 import { expect, test, vi } from 'vitest';
 
 const CurrentUser = () => {
@@ -42,7 +41,9 @@ test('You are logged in exactly when the API says so, whoever was remembered', a
           </AuthProvider>
         );
         expect(screen.getByTestId('session')).toHaveTextContent('checking');
-        await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+        await waitFor(() =>
+          expect(screen.getByTestId('session')).not.toHaveTextContent('checking')
+        );
 
         const loggedIn = 'username' in session;
         const stored = JSON.parse(sessionStorage.getItem('current-user')!);
