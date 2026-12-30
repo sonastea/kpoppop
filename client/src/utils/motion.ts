@@ -27,8 +27,11 @@ export const listMotion = { duration: 200, easing: EASE_OUT, animations: { add: 
 export const fadeIn = (element: HTMLElement) =>
   element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: EASE_OUT });
 
-/** Moves a chat bubble from your side of the conversation to where it is, and out of your color. */
-export const slideAcross = (bubble: HTMLElement) => {
+/**
+ * Moves a chat bubble from your side of the conversation to where it is, and out of your color. Only
+ * emoji don't have one.
+ */
+export const slideAcross = (bubble: HTMLElement, isPlain = false) => {
   const row = bubble.closest('li')!.getBoundingClientRect();
   const { left, right } = bubble.getBoundingClientRect();
   // As far from the right as it is from the left now
@@ -37,11 +40,13 @@ export const slideAcross = (bubble: HTMLElement) => {
     [
       {
         offset: 0,
-        backgroundColor: 'var(--primary)',
-        color: 'var(--on-primary)',
-        // The corner that points at who wrote it
-        borderBottomLeftRadius: 'var(--radius-photocard)',
-        borderBottomRightRadius: '0',
+        ...(!isPlain && {
+          backgroundColor: 'var(--primary)',
+          color: 'var(--on-primary)',
+          // The corner that points at who wrote it
+          borderBottomLeftRadius: '1.25rem',
+          borderBottomRightRadius: 'var(--radius-photocard)',
+        }),
         ...(!reducesMotion() && { transform: `translateX(${distance}px)` }),
       },
     ],

@@ -224,16 +224,53 @@ test('Only a message that just came in is animated', () => {
   openInbox([2]);
   fireEvent.click(card(2));
   const list = screen.getByRole('list', { name: 'Conversation with user2' });
-  const bubble = (text: string) => within(list).getByText(text).closest('li');
+  const isAnimated = (text: string) => !!within(list).getByText(text).closest('.animate-bubble');
   const receive = (content: string, day: number) =>
     FakeSocket.latest.receive(Message.encode(message(2, false, content, day)).finish());
 
   receive('first', 2);
   receive('second', 3);
   // Also once there is another one, which would stop it halfway
-  expect(bubble('first')).toHaveClass('animate-appear');
-  expect(bubble('second')).toHaveClass('animate-appear');
-  expect(bubble('hello from 2')).not.toHaveClass('animate-appear');
+  expect(isAnimated('first')).toBe(true);
+  expect(isAnimated('second')).toBe(true);
+  expect(isAnimated('hello from 2')).toBe(false);
+});
+
+test('Tells how many messages came in while reading older ones, and goes there', () => {
+  openInbox([2]);
+  receiveConversations([
+    {
+      ...conversation(2),
+      messages: Array.from({ length: 40 }, (_, i) => message(2, false, `number ${i}.`, 1)),
+    },
+  ]);
+  fireEvent.click(card(2));
+  const list = screen.getByRole('list', { name: 'Conversation with user2' });
+  const button = screen.getByText('Go to the latest message').closest('button')!;
+  const receive = (fromSelf: boolean, content: string) =>
+    FakeSocket.latest.receive(
+      Message.encode({ ...message(2, fromSelf, content, 2), fromSelf: false }).finish()
+    );
+  expect(button).toHaveAttribute('inert');
+  receive(false, 'followed');
+  expect(button).toHaveAttribute('inert');
+
+  fireEvent.scroll(list);
+  list.scrollTop = 900;
+  fireEvent.scroll(list);
+  expect(button).not.toHaveAttribute('inert');
+  expect(button).not.toHaveTextContent('unread');
+  receive(false, 'one');
+  receive(false, 'two');
+  // From another device
+  receive(true, 'mine');
+  expect(button).toHaveTextContent('2 unread');
+  expect(list.scrollTop).toBe(900);
+
+  fireEvent.click(button);
+  expect(list.scrollTop).toBe(list.scrollHeight);
+  expect(button).toHaveAttribute('inert');
+  expect(button).not.toHaveTextContent('unread');
 });
 
 test('An answer to somebody new goes to them', () => {

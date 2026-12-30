@@ -1,8 +1,11 @@
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { MessageProps, OlderStatus } from 'components/user/Messages';
+import useGlideToEnd from 'hooks/useGlideToEnd';
 import { memo, type UIEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { smoothly } from 'utils/motion';
+import { dayName } from 'utils/format';
+import { BUBBLE_DURATION } from './bubble';
+import JumpToLatest from './JumpToLatest';
 import Message from './Message';
 import PendingMessage from './PendingMessage';
 import type { Pending } from './usePendingMessages';
@@ -23,17 +26,23 @@ type MessagesListProps = {
 };
 
 const HOUR = 3600000;
-const DAY = 24 * HOUR;
 /** How many messages to show at first, and to add when somebody scrolls up to the oldest one. */
 const PAGE = 50;
 /** How close to the oldest one that is, in pixels. */
 const NEAR_TOP = 800;
 
-const dayOf = ({ createdAt }: MessageProps) => createdAt.split('T')[0];
+/** How close to the end somebody still follows the conversation, in pixels. */
+const NEAR_END = 80;
+
+type Written = Pick<MessageProps, 'from' | 'fromSelf' | 'createdAt'>;
+
+const isSameDay = (a: Written, b: Written) =>
+  new Date(a.createdAt).toDateString() === new Date(b.createdAt).toDateString();
 /** Whether somebody took so long to write the next one that it's good to know when this one was. */
-const isPauseBetween = (message: MessageProps, next: MessageProps) =>
-  dayOf(next) !== dayOf(message) ||
-  Date.parse(next.createdAt) - Date.parse(message.createdAt) > HOUR;
+const isPauseBetween = (message: Written, next: Written) =>
+  !isSameDay(message, next) || Date.parse(next.createdAt) - Date.parse(message.createdAt) > HOUR;
+/** Notes to yourself are on the other side, like those of somebody else. */
+const isBy = (user: number, { from, fromSelf }: Written) => from === user && !fromSelf;
 const beforeLatest = (messages: MessageProps[]) => Math.max(0, messages.length - PAGE);
 /** How many messages were added before the one that was first, or -1 when that one is gone. */
 const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =>
@@ -62,14 +71,21 @@ const MessagesList = memo((props: MessagesListProps) => {
   const hasStatus = useRef(false);
   hasStatus.current ||= hasOlder;
 
+  const { glide, stop, isGliding } = useGlideToEnd(listRef);
   /** Whether to follow new messages, or somebody is reading what was said before. */
   const isAtBottom = useRef(true);
+  /** The latest message from when somebody scrolled up. */
+  const [lastSeen, setLastSeen] = useState<MessageProps>();
+  const follow = () => {
+    isAtBottom.current = true;
+    setLastSeen(undefined);
+  };
   const previousTop = useRef(0);
   const previous = useRef<{
     height: number;
     hidden: number;
     isPartial: boolean;
-    pending: number;
+    pending: Pending[];
     first?: MessageProps;
     last?: MessageProps;
   }>(undefined);
@@ -83,26 +99,36 @@ const MessagesList = memo((props: MessagesListProps) => {
       height,
       hidden,
       isPartial,
-      pending: pending.length,
+      pending,
       first: messages[0],
       last: messages[messages.length - 1],
     };
 
     const added = countAdded(before?.first, messages);
     // What somebody was reading isn't there anymore when it's less than 0
-    if (before && (pending.length > before.pending || added < 0)) isAtBottom.current = true;
+    if (before && (pending.length > before.pending.length || added < 0)) follow();
     const hasMoreAbove =
       before?.hidden !== hidden || before?.isPartial !== isPartial || added !== 0;
 
     if (!before || (isAtBottom.current && hasMoreAbove)) {
+      stop();
       list.scrollTop = height;
     } else if (isAtBottom.current) {
-      // Not with `scrollIntoView`, which scrolls the page as well
-      requestAnimationFrame(() => list.scrollTo({ top: list.scrollHeight, behavior: smoothly() }));
+      glide();
     } else if (hasMoreAbove) {
       list.scrollTop += height - before.height;
     }
   }, [messages, pending, hidden, isPartial]);
+
+  // What somebody writes can get higher, and the keyboard of a phone takes space as well
+  useEffect(() => {
+    const list = listRef.current!;
+    const observer = new ResizeObserver(() => {
+      if (isAtBottom.current && !isGliding()) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [isGliding]);
 
   const showOlder = ({ scrollTop }: HTMLUListElement) => {
     if (scrollTop >= NEAR_TOP) return;
@@ -122,9 +148,13 @@ const MessagesList = memo((props: MessagesListProps) => {
 
   const handleScroll = ({ currentTarget: list }: UIEvent<HTMLUListElement>) => {
     const { scrollHeight, scrollTop, clientHeight } = list;
-    if (scrollHeight - scrollTop - clientHeight < 80) isAtBottom.current = true;
-    // It also moves on its own, but only down
-    else if (scrollTop < previousTop.current) isAtBottom.current = false;
+    if (scrollHeight - scrollTop - clientHeight < NEAR_END) {
+      follow();
+      // It also moves on its own, but only down
+    } else if (scrollTop < previousTop.current) {
+      isAtBottom.current = false;
+      setLastSeen((seen) => seen ?? messages[messages.length - 1]);
+    }
     previousTop.current = scrollTop;
 
     // It can have changed since the last render, like when the window gets narrower
@@ -132,79 +162,128 @@ const MessagesList = memo((props: MessagesListProps) => {
     showOlder(list);
   };
 
-  /** Your messages that the server just confirmed are the last ones. */
-  const confirmed = Math.max(0, (previous.current?.pending ?? 0) - pending.length);
+  const jumpToLatest = () => {
+    // The button goes away. A mouse leaves the focus in what somebody is writing.
+    if (document.activeElement?.id !== 'message-input')
+      listRef.current?.focus({ preventScroll: true });
+    follow();
+    glide();
+  };
+
+  /** Your messages that the server just confirmed, which are the last ones. */
+  const confirmed = (previous.current?.pending ?? []).filter(
+    (before) => !pending.some(({ id }) => id === before.id)
+  );
+  const confirmedFrom = messages.length - confirmed.length;
 
   // Not what comes with the inbox, and not without ids because those can't be told apart
   const lastId = previous.current?.isPartial ? 0 : previous.current?.last?.id;
   const newFrom = lastId ? messages.findIndex(({ id }) => id === lastId) + 1 : 0;
 
-  const today = Date.parse(new Date().toISOString().split('T')[0]);
+  /** How long ago a message appeared, when that was just now. */
+  const ageOf = (index: number, { fromSelf }: MessageProps) => {
+    // Yours were already here while they were sending. Notes to yourself slide over instead.
+    if (index >= confirmedFrom) {
+      const age = performance.now() - confirmed[index - confirmedFrom].sentAt;
+      return !fromSelf && age < BUBBLE_DURATION ? age : undefined;
+    }
+    return !confirmed.length && newFrom > 0 && index >= newFrom ? 0 : undefined;
+  };
+
+  const userId = Number(localStorage.getItem('userID'));
+  /** What you're sending, as if it was already sent. Nothing moves then once it is. */
+  const sending: Written = { from: userId, fromSelf: false, createdAt: new Date().toISOString() };
+  const continues = (before: Written | undefined, message: Written) =>
+    !!before && isBy(userId, before) === isBy(userId, message) && !isPauseBetween(before, message);
+  const latest = messages[messages.length - 1];
+
+  const seen = lastSeen
+    ? messages.findIndex(
+        (message) => message === lastSeen || (message.id && message.id === lastSeen.id)
+      )
+    : -1;
+  const unseen = seen < 0 ? [] : messages.slice(seen + 1).filter((m) => !isBy(userId, m));
 
   return (
-    <ul
-      ref={listRef}
-      // Keeps its own place when older messages are added, not every browser does. `relative` keeps
-      // what is only for screen readers inside of it, that would make the page higher otherwise.
-      className="messages-scroll-bar relative min-h-0 w-full flex-1 overflow-auto py-3
-        -outline-offset-2 [overflow-anchor:none] md:animate-fade"
-      aria-label={`Conversation with ${name}`}
-      // Not every browser lets the keyboard scroll it otherwise
-      tabIndex={0}
-      onScroll={handleScroll}
+    // Messages fade out into what is below them, but not the scrollbar
+    <div
+      className="relative flex min-h-0 flex-1 flex-col after:pointer-events-none after:absolute
+        after:right-5 after:bottom-0 after:left-0 after:h-4 after:bg-linear-to-t after:from-page
+        after:to-transparent"
     >
-      {hasStatus.current && hidden === 0 && (
-        <li className="flex h-12 items-center justify-center px-4 text-sm text-muted">
-          <div role="status">
-            {olderStatus === 'loading' && (
-              <>
-                <FontAwesomeIcon icon={faSpinner} spin />
-                <span className="sr-only">Loading older messages</span>
-              </>
-            )}
-            {olderStatus === 'failed' && (
-              <>
-                Older messages won’t load.{' '}
-                <button
-                  type="button"
-                  className="min-h-6 font-bold text-ink underline"
-                  onClick={retryOlder}
-                >
-                  Try again
-                </button>
-              </>
-            )}
-          </div>
-        </li>
-      )}
-      {messages.slice(hidden).map((message, index) => {
-        const day = dayOf(message);
-        const next = messages[hidden + index + 1];
-        const daysFromNow = (today - Date.parse(day)) / DAY;
-        // What you're sending is from today too. It would move up once it's sent if this one still
-        // had its time below it until then.
-        const isBeforePending = pending.length > 0 && daysFromNow === 0;
-        const mostRecent = next ? isPauseBetween(message, next) : !isBeforePending;
+      <ul
+        ref={listRef}
+        // Keeps its own place when older messages are added, not every browser does. `relative` keeps
+        // what is only for screen readers inside of it, that would make the page higher otherwise.
+        className="messages-scroll-bar relative min-h-0 w-full flex-1 overflow-auto pt-3
+          -outline-offset-2 [overflow-anchor:none] md:animate-fade"
+        aria-label={`Conversation with ${name}`}
+        // Not every browser lets the keyboard scroll it otherwise
+        tabIndex={0}
+        onScroll={handleScroll}
+        // Whoever scrolls is in charge, a tap isn't that
+        onWheel={({ deltaY }) => deltaY < 0 && stop()}
+        onTouchMove={stop}
+        onKeyDown={stop}
+        onMouseDown={({ target, currentTarget }) => target === currentTarget && stop()}
+      >
+        {hasStatus.current && hidden === 0 && (
+          <li className="flex h-12 items-center justify-center px-4 text-sm text-muted">
+            <div role="status">
+              {olderStatus === 'loading' && (
+                <>
+                  <FontAwesomeIcon icon={faSpinner} spin />
+                  <span className="sr-only">Loading older messages</span>
+                </>
+              )}
+              {olderStatus === 'failed' && (
+                <>
+                  Older messages won’t load.{' '}
+                  <button
+                    type="button"
+                    className="min-h-6 font-bold text-ink underline"
+                    onClick={retryOlder}
+                  >
+                    Try again
+                  </button>
+                </>
+              )}
+            </div>
+          </li>
+        )}
+        {messages.slice(hidden).map((message, i) => {
+          const index = hidden + i;
+          const before = messages[index - 1];
+          const next = messages[index + 1] ?? (pending.length ? sending : undefined);
 
-        return (
-          <Message
-            key={message.id || `index-${hidden + index}`}
-            daysFromNow={daysFromNow}
+          return (
+            <Message
+              key={message.id || `index-${index}`}
+              message={message}
+              name={name}
+              isMine={isBy(userId, message)}
+              day={before && isSameDay(before, message) ? undefined : dayName(message.createdAt)}
+              isContinued={continues(before, message)}
+              isLast={!next || !continues(message, next)}
+              showTime={!next || isPauseBetween(message, next)}
+              crossesOver={message.fromSelf && index >= confirmedFrom}
+              age={ageOf(index, message)}
+            />
+          );
+        })}
+        {pending.map((message, index) => (
+          <PendingMessage
+            key={`pending-${message.id}`}
             message={message}
-            mostRecent={mostRecent}
-            showDate={mostRecent && daysFromNow === 0}
-            name={name}
-            // Yours were already here while they were sending
-            isNew={!confirmed && newFrom > 0 && hidden + index >= newFrom}
-            // Notes to yourself end up on the other side
-            crossesOver={message.fromSelf && hidden + index >= messages.length - confirmed}
+            day={index === 0 && !(latest && isSameDay(latest, sending)) ? 'Today' : undefined}
+            isContinued={index > 0 || continues(latest, sending)}
+            isLast={index === pending.length - 1}
+            onRetry={onRetry}
           />
-        );
-      })}
-      {pending.map((message) => (
-        <PendingMessage key={`pending-${message.id}`} message={message} onRetry={onRetry} />
-      ))}
-    </ul>
+        ))}
+      </ul>
+      <JumpToLatest isVisible={!!lastSeen} unseen={unseen.length} onClick={jumpToLatest} />
+    </div>
   );
 });
 

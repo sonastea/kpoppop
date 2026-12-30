@@ -128,11 +128,36 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Goes a bit too far and comes back. Only for what somebody throws in there, like a message. */
+  --ease-spring: linear(
+    0,
+    0.079,
+    0.261,
+    0.476,
+    0.68,
+    0.847,
+    0.969,
+    1.045,
+    1.084,
+    1.095,
+    1.087,
+    1.07,
+    1.05,
+    1.03,
+    1.014,
+    1.003,
+    0.996,
+    0.992,
+    0.991,
+    0.992,
+    1
+  );
 
   /* For what shows up on a page that is already there. Use `backwards` for a delay. */
   --animate-fade: fade 200ms var(--ease-out) backwards;
   --animate-appear: appear 200ms var(--ease-out) backwards;
   --animate-pop: pop 200ms var(--ease-out) backwards;
+  --animate-bubble: bubble 500ms var(--ease-spring) backwards;
   /* Into something, and back out of it */
   --animate-forward: forward 250ms var(--ease-drawer) backwards;
   --animate-back: back 250ms var(--ease-drawer) backwards;
@@ -245,6 +270,11 @@
   flex-direction: column;
   /* Next to the notch of a phone on its side */
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+/* See useGlideToEnd */
+.messages-scroll-bar {
+  padding-bottom: calc(var(--spacing) * 3 + var(--recoil, 0px));
 }
 
 .messages-scroll-bar,
@@ -415,6 +445,15 @@
   }
 }
 
+/* Comes from where it's written, set `transform-origin` to that side */
+@keyframes bubble {
+  from {
+    opacity: 0;
+    scale: 0.8;
+    translate: 0 0.75rem;
+  }
+}
+
 @keyframes forward {
   from {
     opacity: 0;
@@ -438,6 +477,12 @@
   }
 
   @keyframes pop {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes bubble {
     from {
       opacity: 0;
     }

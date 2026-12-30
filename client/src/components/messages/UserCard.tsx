@@ -72,7 +72,12 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
         </div>
         <div className="flex w-full min-w-0 pl-3">
           <div className="flex h-6 min-w-0 flex-auto">
-            <span className="h-6 truncate whitespace-pre text-muted">{latest?.content}</span>
+            <span
+              className={`h-6 truncate whitespace-pre
+                ${user.unread > 0 ? 'font-semibold text-ink' : 'text-muted'}`}
+            >
+              {latest?.content}
+            </span>
           </div>
           {user.unread > 0 && (
             <small

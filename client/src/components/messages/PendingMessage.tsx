@@ -1,41 +1,57 @@
+import { bubbleClassName, spacingClassName } from './bubble';
+import DayDivider from './DayDivider';
 import type { Pending } from './usePendingMessages';
 
-/** One of your messages that the server hasn't confirmed yet. */
-const PendingMessage = ({
-  message,
-  onRetry,
-}: {
+type PendingMessageProps = {
   message: Pending;
+  /** The same as those of a `Message`, so that nothing moves when that takes its place. */
+  day?: string;
+  isContinued: boolean;
+  isLast: boolean;
   onRetry: (id: number) => void;
-}) => (
-  <li
-    className="flex animate-appear flex-row-reverse pr-4 pb-2 wrap-anywhere whitespace-break-spaces"
-  >
-    <div className="flex max-w-[85%] flex-col items-end">
-      <p
-        className={`rounded-photocard rounded-br-none px-4 py-2 font-medium ${
-          message.status === 'failed' ? 'border border-error bg-card' : 'bg-primary text-on-primary'
-          }`}
+};
+
+/** One of your messages that the server hasn't confirmed yet. */
+const PendingMessage = ({ message, day, isContinued, isLast, onRetry }: PendingMessageProps) => {
+  const { content, status } = message;
+  const hasFailed = status === 'failed';
+
+  return (
+    <li
+      className={`${spacingClassName(isLast)} flex flex-row-reverse flex-wrap wrap-anywhere
+        whitespace-break-spaces`}
+    >
+      {day && <DayDivider>{day}</DayDivider>}
+      <div
+        className="flex max-w-[min(85%,34rem)] origin-bottom-right animate-bubble flex-col items-end
+          pr-4"
       >
-        <span className="sr-only">You: </span>
-        {message.content}
-      </p>
-      {message.status === 'failed' ? (
-        <p role="alert" className="mx-1 mt-1 text-xs text-error">
-          Not sent.{' '}
-          <button
-            type="button"
-            className="min-h-6 font-bold underline"
-            onClick={() => onRetry(message.id)}
-          >
-            Try again
-          </button>
+        <p className={bubbleClassName({ text: content, isMine: true, isContinued, hasFailed })}>
+          <span className="sr-only">You: </span>
+          {content}
         </p>
-      ) : (
-        <p className="mx-1 mt-1 text-xs text-muted">Sending…</p>
-      )}
-    </div>
-  </li>
-);
+        {hasFailed ? (
+          <p role="alert" className="mx-1 mt-1 text-xs text-error">
+            Not sent.{' '}
+            <button
+              type="button"
+              className="min-h-6 font-bold underline"
+              onClick={() => onRetry(message.id)}
+            >
+              Try again
+            </button>
+          </p>
+        ) : (
+          isLast && (
+            // Most are sent before anybody could read this
+            <p className="mx-1 mt-1 animate-fade text-xs text-muted [animation-delay:700ms]">
+              Sending…
+            </p>
+          )
+        )}
+      </div>
+    </li>
+  );
+};
 
 export default PendingMessage;

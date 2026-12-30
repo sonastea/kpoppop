@@ -1,6 +1,5 @@
-import { faPaperPlane } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { inputClassName } from 'components/styles';
 import { KeyboardEvent, useRef } from 'react';
 import { hasMouse } from 'utils/pointer';
 
@@ -30,35 +29,43 @@ const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) 
   };
 
   return (
-    <div className="flex items-end gap-2 border-t p-3">
-      <textarea
-        autoFocus={hasMouse()}
-        ref={inputRef}
-        id="message-input"
-        aria-label="Message"
-        // Grows with what is written, up to a few lines
-        className={`${inputClassName} field-sizing-content max-h-36 min-h-11 min-w-0 flex-1
-          resize-none overflow-y-auto wrap-anywhere`}
-        placeholder="Write a message"
-        rows={1}
-        // The chat server closes the connection for more than 16 KB
-        maxLength={5000}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        onKeyDown={handleKeyDown}
-      />
-      <button
-        type="button"
-        aria-label="Send"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary
-          text-on-primary transition-[background-color,color,scale] duration-150 ease-out
-          hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted
-          disabled:active:scale-100 motion-safe:active:scale-95"
-        disabled={isBlank}
-        onClick={send}
+    <div className="px-3 pt-1 pb-3">
+      <div
+        className="flex items-end rounded-[1.375rem] border border-edge bg-card -outline-offset-1
+          outline-accent has-[textarea:focus]:outline-2"
       >
-        <FontAwesomeIcon icon={faPaperPlane} />
-      </button>
+        <textarea
+          autoFocus={hasMouse()}
+          ref={inputRef}
+          id="message-input"
+          aria-label="Message"
+          // Grows with what is written, up to a few lines
+          className="field-sizing-content max-h-36 min-h-[2.625rem] min-w-0 flex-1 resize-none
+            overflow-y-auto bg-transparent py-[0.5625rem] pl-4 wrap-anywhere outline-none
+            placeholder:text-muted"
+          placeholder="Write a message"
+          rows={1}
+          // The chat server closes the connection for more than 16 KB
+          maxLength={5000}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        <button
+          type="button"
+          aria-label="Send"
+          // Easier to hit than it looks
+          className="relative m-1 grid size-[2.125rem] shrink-0 place-items-center rounded-full
+            bg-primary text-on-primary transition-[background-color,color,scale] duration-150
+            ease-out after:absolute after:-inset-1.5 hover:bg-primary-hover
+            disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted
+            disabled:active:scale-100 motion-safe:active:scale-90 motion-safe:disabled:scale-90"
+          disabled={isBlank}
+          onClick={send}
+        >
+          <FontAwesomeIcon icon={faArrowUp} />
+        </button>
+      </div>
     </div>
   );
 };

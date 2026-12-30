@@ -9,6 +9,8 @@ export type Pending = {
   to: number;
   convid: string;
   content: string;
+  /** When it showed up, on the clock of `performance.now()`. */
+  sentAt: number;
   /**
    * `checking` is before sending it again, because it can have been saved the first time. Also what
    * it is without a connection, `reconcile` sends it once there is one.
@@ -104,7 +106,8 @@ const usePendingMessages = ({ transmit, refresh }: Connection) => {
 
   const send = (message: Pick<Pending, 'to' | 'convid' | 'content'>, isConnected: boolean) => {
     const status = isConnected ? 'sending' : 'checking';
-    const added: Pending = { ...message, id: nextId.current++, status };
+    const id = nextId.current++;
+    const added: Pending = { ...message, id, status, sentAt: performance.now() };
     update([...latest.current, added]);
     setStatus(added.id, status);
     if (isConnected) transmit(added);
