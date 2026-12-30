@@ -177,14 +177,22 @@ const Person = ({ fan, stick }: { fan: Fan; stick: 'near' | 'far' }) => {
   );
 };
 
+type BannerProps = { fan: Fan; text?: string };
+
+/** For a wide banner, with the elbow further out than `armPath` can put it. */
+const WIDE_ARM =
+  'M34 58C52 52 68 38 80 14C90 -6 106 -30 114 -58L130 -58C127 -26 117 6 104 30C94 50 84 74 72 96L34 96Z';
+
 /** Fans bring these for their favorites. */
-const PersonWithBanner = ({ fan: { x, y, scale, seed } }: { fan: Fan }) => {
-  const hand = { x: 80, y: -58 };
-  const arm = armPath(hand, 10);
+const PersonWithBanner = ({ fan: { x, y, scale, seed }, text = 'kpoppop' }: BannerProps) => {
+  // Longer texts need a wider banner, with their hands further apart
+  const wider = text.length > 9 ? 42 : 0;
+  const arm = wider ? WIDE_ARM : armPath({ x: 80, y: -58 }, 10);
   const sides = [1, -1];
 
   return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+    // Further away from the light on the left when it's wide
+    <g transform={`translate(${wider ? x + 16 : x} ${y}) scale(${scale})`}>
       <Body seed={seed} hair={0} isLit={false} />
       {sides.map((side) => (
         <g key={side} transform={`scale(${side} 1)`}>
@@ -192,16 +200,20 @@ const PersonWithBanner = ({ fan: { x, y, scale, seed } }: { fan: Fan }) => {
           <path d={arm} fill="url(#crowd-arm)" className={litClassName} />
         </g>
       ))}
-      <path d="M-98-104Q0-94 98-106L96-58Q0-46-96-57Z" className="fill-once" />
+      <path
+        d={`M${-98 - wider}-104Q0-94 ${98 + wider}-106L${96 + wider}-58Q0-46 ${-96 - wider}-57Z`}
+        className="fill-once"
+      />
       <text
         y="-66"
         textAnchor="middle"
-        className="fill-on-primary font-display text-[29px] tracking-normal"
+        fontSize={wider ? 19 : 29}
+        className="fill-on-primary font-display tracking-normal"
       >
-        kpoppop
+        {text}
       </text>
       {sides.map((side) => (
-        <g key={side} transform={`translate(${side * 85} -62) scale(${-side} 1)`}>
+        <g key={side} transform={`translate(${side * (85 + wider)} -62) scale(${-side} 1)`}>
           <Grip />
           <g className={litClassName} fill="url(#crowd-hand)">
             <Grip />
@@ -224,10 +236,23 @@ const Layer = ({ children, className = '' }: { children: ReactNode; className?: 
 );
 
 /**
+ * The middle of the crowd is in the middle of this, so it moves left when this starts further left.
+ * The right end of a wide banner is 1.295 times the height of the crowd away from the middle, and
+ * this leaves 1.5rem next to it.
+ */
+const BANNER_IN_VIEW = 'left-[min(0px,100%-var(--crowd-height)*2.59-3rem)]';
+
+type CrowdProps = {
+  className?: string;
+  /** What is on the banner that one of them holds up, which stays on the screen when it's set. */
+  banner?: string;
+};
+
+/**
  * The audience behind the page, seen from the back row: an arena full of small lights, and people
  * who hold up their lightstick. The lights are on in the dark theme.
  */
-const Crowd = ({ className = '' }: { className?: string }) => {
+const Crowd = ({ className = '', banner }: CrowdProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const cheers = useCheer((state) => state.cheers);
   const seen = useRef(cheers);
@@ -235,8 +260,9 @@ const Crowd = ({ className = '' }: { className?: string }) => {
   useEffect(() => {
     if (cheers === seen.current) return;
     seen.current = cheers;
+    if (reducesMotion()) return;
     // The posts cover all of it on phones
-    if (reducesMotion() || !window.matchMedia('(min-width: 48rem)').matches) return;
+    if (!banner && !window.matchMedia('(min-width: 48rem)').matches) return;
     // From the front to the back, and only up: there is nothing below their shoulders
     [...ref.current!.querySelectorAll('[data-row]')]
       .reverse()
@@ -261,99 +287,101 @@ const Crowd = ({ className = '' }: { className?: string }) => {
       className={`crowd pointer-events-none fixed right-0 bottom-(--bottom-nav) left-(--crowd-left)
         h-(--crowd-height) overflow-hidden ${className}`}
     >
-      <Layer>
-        <defs>
-          <linearGradient id="crowd-haze" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0.15" stopColor="#ff5fa2" stopOpacity="0" />
-            <stop offset="0.75" stopColor="#ff5fa2" stopOpacity="0.2" />
-            <stop offset="1" stopColor="#ff5fa2" stopOpacity="0.08" />
-          </linearGradient>
-        </defs>
-        {/* What all of those lights do to the air */}
-        <rect
-          width={WIDTH}
-          height={HEIGHT}
-          fill="url(#crowd-haze)"
-          className="opacity-0 transition-opacity duration-500 dark:opacity-100"
-        />
-        {TIERS.map(({ once, ponce, size, near }) => (
-          <g
-            key={near}
-            fill="none"
-            strokeLinecap="round"
-            className="opacity-70 dark:opacity-(--near)"
-            style={{ '--near': 0.4 + near * 0.5 } as CSSProperties}
-          >
-            <g className="opacity-0 blur-[3px] transition-opacity duration-300 dark:opacity-60">
-              <path d={once} strokeWidth={size * 2.4} className="stroke-once" />
-              <path d={ponce} strokeWidth={size * 2.4} className="stroke-ponce" />
+      <div className={`absolute inset-y-0 right-0 ${banner ? BANNER_IN_VIEW : 'left-0'}`}>
+        <Layer>
+          <defs>
+            <linearGradient id="crowd-haze" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0.15" stopColor="#ff5fa2" stopOpacity="0" />
+              <stop offset="0.75" stopColor="#ff5fa2" stopOpacity="0.2" />
+              <stop offset="1" stopColor="#ff5fa2" stopOpacity="0.08" />
+            </linearGradient>
+          </defs>
+          {/* What all of those lights do to the air */}
+          <rect
+            width={WIDTH}
+            height={HEIGHT}
+            fill="url(#crowd-haze)"
+            className="opacity-0 transition-opacity duration-500 dark:opacity-100"
+          />
+          {TIERS.map(({ once, ponce, size, near }) => (
+            <g
+              key={near}
+              fill="none"
+              strokeLinecap="round"
+              className="opacity-70 dark:opacity-(--near)"
+              style={{ '--near': 0.4 + near * 0.5 } as CSSProperties}
+            >
+              <g className="opacity-0 blur-[3px] transition-opacity duration-300 dark:opacity-60">
+                <path d={once} strokeWidth={size * 2.4} className="stroke-once" />
+                <path d={ponce} strokeWidth={size * 2.4} className="stroke-ponce" />
+              </g>
+              <path d={once} strokeWidth={size} className="stroke-line dark:stroke-once-300" />
+              <path d={ponce} strokeWidth={size} className="stroke-line dark:stroke-ponce-300" />
             </g>
-            <path d={once} strokeWidth={size} className="stroke-line dark:stroke-once-300" />
-            <path d={ponce} strokeWidth={size} className="stroke-line dark:stroke-ponce-300" />
-          </g>
-        ))}
-      </Layer>
-      <Layer className="fill-(--fan) [--fan:var(--crowd-far)]">
-        <defs>
-          <radialGradient id="crowd-glow">
-            <stop offset="0.25" stopColor="#ff5fa2" stopOpacity="0.55" />
-            <stop offset="1" stopColor="#ff5fa2" stopOpacity="0" />
-          </radialGradient>
-          {/* Too small to see what is inside of the flower */}
-          <g id="crowd-far">
-            <path d="M54 96h12v112h-12z" className="fill-card dark:fill-raised" />
-            <g className="fill-once-300 dark:fill-raised">
-              <Nine distance={33} r={15.5} />
-            </g>
-            <circle cx="60" cy="58" r="30" className="fill-card dark:fill-raised" />
-          </g>
-          <g id="crowd-far-lit">
-            <circle cx="60" cy="58" r="96" fill="url(#crowd-glow)" />
-            <g className="fill-once">
-              <Nine distance={33} r={15.5} />
-            </g>
-            <circle cx="60" cy="58" r="31" className="fill-once-200" />
-          </g>
-        </defs>
-        <g data-row>
-          {MIDDLE.map((fan) => (
-            <Person key={fan.seed} fan={fan} stick="far" />
           ))}
-        </g>
-      </Layer>
-      <Layer className="fill-(--fan) [--fan:var(--crowd-near)]">
-        <defs>
-          <LightstickDefs id="crowd" />
-          <linearGradient id="crowd-side" x1="1" x2="0">
-            <stop offset="0" stopColor="#ff5fa2" stopOpacity="0.4" />
-            <stop offset="0.18" stopColor="#ff5fa2" stopOpacity="0.14" />
-            <stop offset="0.45" stopColor="#ff5fa2" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="crowd-arm" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ff8fa6" stopOpacity="0.75" />
-            <stop offset="0.6" stopColor="#ff5fa2" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="crowd-hand" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#fcc89b" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#ff5fa2" stopOpacity="0.5" />
-          </linearGradient>
-          <g id="crowd-near">
-            <LightstickBody id="crowd" />
+        </Layer>
+        <Layer className="fill-(--fan) [--fan:var(--crowd-far)]">
+          <defs>
+            <radialGradient id="crowd-glow">
+              <stop offset="0.25" stopColor="#ff5fa2" stopOpacity="0.55" />
+              <stop offset="1" stopColor="#ff5fa2" stopOpacity="0" />
+            </radialGradient>
+            {/* Too small to see what is inside of the flower */}
+            <g id="crowd-far">
+              <path d="M54 96h12v112h-12z" className="fill-card dark:fill-raised" />
+              <g className="fill-once-300 dark:fill-raised">
+                <Nine distance={33} r={15.5} />
+              </g>
+              <circle cx="60" cy="58" r="30" className="fill-card dark:fill-raised" />
+            </g>
+            <g id="crowd-far-lit">
+              <circle cx="60" cy="58" r="96" fill="url(#crowd-glow)" />
+              <g className="fill-once">
+                <Nine distance={33} r={15.5} />
+              </g>
+              <circle cx="60" cy="58" r="31" className="fill-once-200" />
+            </g>
+          </defs>
+          <g data-row>
+            {MIDDLE.map((fan) => (
+              <Person key={fan.seed} fan={fan} stick="far" />
+            ))}
           </g>
-          <g id="crowd-near-lit">
-            <LightstickLight id="crowd" />
+        </Layer>
+        <Layer className="fill-(--fan) [--fan:var(--crowd-near)]">
+          <defs>
+            <LightstickDefs id="crowd" />
+            <linearGradient id="crowd-side" x1="1" x2="0">
+              <stop offset="0" stopColor="#ff5fa2" stopOpacity="0.4" />
+              <stop offset="0.18" stopColor="#ff5fa2" stopOpacity="0.14" />
+              <stop offset="0.45" stopColor="#ff5fa2" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="crowd-arm" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ff8fa6" stopOpacity="0.75" />
+              <stop offset="0.6" stopColor="#ff5fa2" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="crowd-hand" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fcc89b" stopOpacity="0.9" />
+              <stop offset="1" stopColor="#ff5fa2" stopOpacity="0.5" />
+            </linearGradient>
+            <g id="crowd-near">
+              <LightstickBody id="crowd" />
+            </g>
+            <g id="crowd-near-lit">
+              <LightstickLight id="crowd" />
+            </g>
+          </defs>
+          <g data-row>
+            {FRONT.map((fan, i) =>
+              i === WITH_BANNER ? (
+                <PersonWithBanner key={fan.seed} fan={fan} text={banner} />
+              ) : (
+                <Person key={fan.seed} fan={fan} stick="near" />
+              )
+            )}
           </g>
-        </defs>
-        <g data-row>
-          {FRONT.map((fan, i) =>
-            i === WITH_BANNER ? (
-              <PersonWithBanner key={fan.seed} fan={fan} />
-            ) : (
-              <Person key={fan.seed} fan={fan} stick="near" />
-            )
-          )}
-        </g>
-      </Layer>
+        </Layer>
+      </div>
     </div>
   );
 };

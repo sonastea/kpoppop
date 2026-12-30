@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { meme } from 'utils/fixtures';
 import { act, fireEvent, render, user } from 'utils/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import ContactUs from '../ContactUs';
 import Notice from '../Notice';
 
 vi.mock('components/meme/MemeAPI');
@@ -59,6 +60,8 @@ const pages: Record<string, fc.Arbitrary<Page>> = {
       children: fc.option(text, { nil: undefined }),
     })
     .map((props) => ({ ui: <Notice {...props} /> })),
+
+  '/src/components/ContactUs.tsx': fc.constant({ ui: <ContactUs /> }),
 
   '/src/components/user/FormParts.tsx': fc
     .record({ title: text, text: fc.option(text, { nil: undefined }), children: text })
