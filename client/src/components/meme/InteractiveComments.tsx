@@ -80,9 +80,12 @@ const InteractiveComments = ({
     try {
       const data = await request('POST', `/meme/comment/${memeId}`, { comment });
       if (data.createdAt) {
-        setComment('');
-        // It grew with what was written
-        if (boxRef.current) boxRef.current.style.height = '';
+        // Unless they're already writing the next one
+        if (!boxRef.current || boxRef.current.value === comment) {
+          setComment('');
+          // It grew with what was written
+          if (boxRef.current) boxRef.current.style.height = '';
+        }
         setComments((prev) => [data, ...prev]);
         onCountChange?.(1);
       } else {

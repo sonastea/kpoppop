@@ -685,6 +685,34 @@ describe('Older messages', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
+  test('Only offer to try again for the messages before the ones that are there', async () => {
+    const response = fc.constantFrom('fail' as const, 'respond' as const);
+    // The same messages, some new ones, or ones that nothing is known before of
+    const newer = fc.constantFrom(0, 20, 100);
+
+    await fc.assert(
+      fc.asyncProperty(response, newer, fc.boolean(), async (response, newer, reconnects) => {
+        vi.mocked(fetchOlderMessages).mockReset().mockResolvedValue([]);
+        open(range(101, 150));
+        const older = defer();
+        scrollTo(list(), 0);
+        expect(fetchOlderMessages).toHaveBeenLastCalledWith('c2', 101);
+        if (reconnects) inbox(range(101 + newer, 150 + newer));
+        const isReplaced = reconnects && newer === 100;
+        scrollTo(list(), 0);
+
+        if (response === 'fail') await older.fail();
+        else await older.respond(range(51, 100));
+        expect(screen.queryAllByRole('button', { name: 'Try again' })).toHaveLength(
+          response === 'fail' && !isReplaced ? 1 : 0
+        );
+        // Nobody has to ask for those before the new ones
+        if (isReplaced) expect(fetchOlderMessages).toHaveBeenLastCalledWith('c2', 201);
+      }),
+      { examples: [['fail', 100, true]] }
+    );
+  });
+
   test('Do not scroll down, and neither does a new message while reading them', async () => {
     const scroll = vi.fn();
     open(range(101, 150));

@@ -1,8 +1,10 @@
+import userEvent from '@testing-library/user-event';
 import * as fc from 'fast-check';
-import { fireEvent, render, screen, user, waitFor } from 'utils/test-utils';
+import { act, fireEvent, render, screen, user, waitFor } from 'utils/test-utils';
+import type { User } from 'contexts/AuthContext';
 import { beforeEach, expect, test, vi } from 'vitest';
 import EditProfile from '../EditProfile';
-import { fetchUser, fetchUserSettings, updateProfile } from '../UserAPI';
+import { addSocialMediaLink, fetchUser, fetchUserSettings, updateProfile } from '../UserAPI';
 
 vi.mock('../UserAPI');
 
@@ -52,6 +54,86 @@ test('Save sends the edits, unless they were cancelled', async () => {
       }
     ),
     { plugins: [fc.beforeEach(() => void vi.mocked(updateProfile).mockClear())] }
+  );
+});
+
+test('The rest of the page shows what was saved, also when the new link was not', async () => {
+  const profile = fc.record({
+    displayname: fc.option(fc.string({ minLength: 1 })),
+    photo: fc.option(fc.webUrl()),
+  });
+
+  await fc.assert(
+    fc.asyncProperty(
+      profile,
+      profile,
+      fc.boolean(),
+      fc.boolean(),
+      // Not before the session is checked, which this can be faster than
+      fc.boolean(),
+      async (before, after, isDiscord, linkFails, isKnown) => {
+        const settings = { ...user, ...before, banner: null, socialMedias: [] };
+        const saved = { ...settings, ...after };
+        vi.mocked(fetchUserSettings).mockResolvedValue(settings);
+        vi.mocked(updateProfile).mockResolvedValue(isDiscord ? { user: saved } : saved);
+        vi.mocked(addSocialMediaLink).mockResolvedValue({ statusCode: 500 });
+        const updateUser = vi.fn();
+        const discord = isDiscord ? { discordId: '12345678901234567' } : {};
+        const current = { ...user, ...before, ...discord } as User;
+        const { unmount } = render(<EditProfile />, {
+          Context: { user: isKnown ? current : undefined, updateUser },
+        });
+
+        const url = await screen.findByLabelText('Link URL');
+        if (linkFails) fireEvent.change(url, { target: { value: 'https://example.com' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await screen.findByRole('button', { name: linkFails ? 'Save' : 'Saved' });
+        expect(updateUser.mock.calls).toEqual(isKnown ? [[{ ...current, ...after }]] : []);
+        // Before it reloads
+        unmount();
+      }
+    )
+  );
+});
+
+test('Nothing that is typed while a link is added gets lost', async () => {
+  const text = fc.stringMatching(/^[a-z]{1,5}$/);
+
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom('Add', 'Save'),
+      fc.constantFrom('Link title', 'Link URL'),
+      text,
+      async (button, field, more) => {
+        const settings = { ...user, displayname: null, banner: null, photo: null };
+        vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, socialMedias: [] });
+        vi.mocked(updateProfile).mockResolvedValue(settings);
+        let respond = () => {};
+        vi.mocked(addSocialMediaLink)
+          .mockReset()
+          .mockReturnValue(
+            new Promise((resolve) => {
+              respond = () => resolve({ uuid: 'a', title: 'mine', url: 'https://example.com' });
+            })
+          );
+        const { unmount } = render(<EditProfile />);
+        const title = await screen.findByLabelText('Link title');
+        const url = screen.getByLabelText('Link URL');
+        fireEvent.change(title, { target: { value: 'mine' } });
+        fireEvent.change(url, { target: { value: 'https://example.com' } });
+        fireEvent.click(screen.getByRole('button', { name: button }));
+        await waitFor(() => expect(addSocialMediaLink).toHaveBeenCalledOnce());
+
+        await userEvent.type(screen.getByLabelText(field), more);
+        const [sent] = vi.mocked(addSocialMediaLink).mock.calls[0];
+        const values = [title, url].map((input) => (input as HTMLInputElement).value);
+        await act(async () => respond());
+        await waitFor(() => expect(url).toHaveValue(''));
+        // Only what was sent is gone
+        expect(values).toEqual([sent.get('title'), sent.get('url')]);
+        unmount();
+      }
+    )
   );
 });
 

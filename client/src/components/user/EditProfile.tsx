@@ -4,7 +4,9 @@ import { faCheck } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
 import { primaryClassName, secondaryClassName } from 'components/styles';
+import { useAuth } from 'contexts/AuthContext';
 import useDataUrl from 'hooks/useDataUrl';
+import useDelay from 'hooks/useDelay';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
@@ -47,6 +49,8 @@ const EditProfile = () => {
   const [socials, setSocials] = useState<SocialMediaLink[]>([]);
   const [isAdding, setAdding] = useState(false);
   const removing = useRef(new Set<string>());
+  const delay = useDelay();
+  const { user, updateUser } = useAuth();
   const {
     register,
     handleSubmit,
@@ -66,7 +70,7 @@ const EditProfile = () => {
     fetchUserSettings()
       .then((d) => {
         if (d.statusCode === 403) {
-          window.location.href = '/login';
+          delay(() => (window.location.href = '/login'), 0);
           return;
         }
         if (!d.username) throw new Error(d.message);
@@ -120,6 +124,9 @@ const EditProfile = () => {
     try {
       const saved = await updateProfile(formData);
       if (saved.statusCode) throw new Error(saved.message);
+      // Also shown in the nav, which is all that is left of this page when they go to another one
+      const { displayname, photo } = saved.user ?? saved;
+      if (user?.id) updateUser({ ...user, displayname, photo });
       // It's in the preview, and reloading would lose it
       if (hasNewLink && !(await addSocial(newLink))) {
         setStatus('editing');
@@ -127,7 +134,8 @@ const EditProfile = () => {
         return;
       }
       setStatus('saved');
-      setTimeout(() => window.location.reload(), 1000);
+      // Not when they're on another page by now, which would lose what they do there
+      delay(() => window.location.reload(), 1000);
     } catch {
       setStatus('editing');
       toast.error('Unable to save your profile. Please try again.');
@@ -271,6 +279,8 @@ const EditProfile = () => {
                   id="social-title"
                   label="Link title"
                   hint="Text shown for the link"
+                  // It's emptied afterwards
+                  readOnly={isAdding || status !== 'editing'}
                   {...register('title')}
                 />
                 <TextField
@@ -278,6 +288,7 @@ const EditProfile = () => {
                   label="Link URL"
                   hint="For example: https://twitter.com/OfficialKpoppop"
                   error={errors.url && 'Enter a link, like https://example.com'}
+                  readOnly={isAdding || status !== 'editing'}
                   {...register('url', { required: true, pattern: regex })}
                 />
                 <div className="text-right">

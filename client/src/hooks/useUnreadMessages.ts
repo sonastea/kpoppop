@@ -24,13 +24,19 @@ const useUnreadMessages = () => {
   useEffect(() => {
     if (!shouldAsk) return;
     let isCurrent = true;
+    /** The latest requests that were sent, and that the count is from. */
+    let sent = 0;
+    let shown = 0;
 
     const refresh = async () => {
       if (document.hidden) return;
+      const request = ++sent;
       try {
         const { count } = await fetchUnreadCount();
-        // The inbox can have been opened meanwhile
-        if (isCurrent && typeof count === 'number') setUnreadCount(count);
+        // The inbox can have been opened meanwhile, and a later request can have been faster
+        if (!isCurrent || request < shown || typeof count !== 'number') return;
+        shown = request;
+        setUnreadCount(count);
       } catch {
         // The next time may work, and nobody asked for this
       }

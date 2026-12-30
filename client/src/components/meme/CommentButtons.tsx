@@ -2,7 +2,7 @@ import { faEdit, faTrashCan } from '@fortawesome/free-regular-svg-icons';
 import { faTrashCan as fasTrashCan, IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { isModerator, useAuth } from 'contexts/AuthContext';
-import { lazy, Ref, Suspense, useState } from 'react';
+import { lazy, MouseEvent, Ref, Suspense, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { deleteComment, toggleMemeComment } from './MemeAPI';
 
@@ -13,7 +13,7 @@ type CommentButtonProps = {
   icon: IconDefinition;
   highlighted?: boolean;
   isDanger?: boolean;
-  onClick: () => void;
+  onClick: (e: MouseEvent) => void;
   children: string;
 };
 
@@ -53,7 +53,12 @@ const CommentButtons = (props: CommentButtonsProps) => {
     if (!data.id) throw new Error();
   };
 
-  const handleRemove = async () => {
+  /** Doing it again undoes it, so not for a double click. */
+  const isRemoving = useRef(false);
+  const handleRemove = async ({ detail }: MouseEvent) => {
+    // `detail` is 2 for the second click of a double one, which can be after the API responded
+    if (isRemoving.current || detail > 1) return;
+    isRemoving.current = true;
     try {
       const data = await toggleMemeComment(commentId);
       if (!data.id) throw new Error();
@@ -61,6 +66,7 @@ const CommentButtons = (props: CommentButtonsProps) => {
     } catch {
       toast.error('Unable to change this comment. Please try again.');
     }
+    isRemoving.current = false;
   };
 
   if (!isAuthor && !isModerator(user)) return null;

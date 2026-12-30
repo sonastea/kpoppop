@@ -1,7 +1,8 @@
 import { createLocalLinkedUser, linkDiscord, linkedDiscord } from 'components/auth/DiscordAPI';
 import Notice from 'components/Notice';
 import { primaryClassName } from 'components/styles';
-import { useEffect, useState } from 'react';
+import useDelay from 'hooks/useDelay';
+import { useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
@@ -29,6 +30,7 @@ const RegisterRedirect = () => {
   /** Until it fails, or the next page opens. */
   const [isBusy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const delay = useDelay();
   const {
     formState: { errors },
     register,
@@ -36,13 +38,28 @@ const RegisterRedirect = () => {
     setError,
   } = useForm<FormData>();
 
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   // Loads the page, because the session has a username now
-  const goHome = (delay: number) => setTimeout(() => window.location.assign(takeReturnTo()), delay);
+  const goHome = () =>
+    setTimeout(() => {
+      const returnTo = takeReturnTo();
+      if (isMounted.current) window.location.assign(returnTo);
+      // They went to another page meanwhile, so that is where they want to be
+      else window.location.reload();
+    }, 2000);
 
   const checkLinked = async () => {
     setStep('loading');
     try {
       const data = await linkedDiscord();
+      if (!isMounted.current) return;
       if (data.statusCode === 403) {
         if (data.message?.includes('banned')) toast.error(data.message);
         navigate('/');
@@ -50,7 +67,8 @@ const RegisterRedirect = () => {
       }
       if (data.statusCode) throw new Error(data.message);
       setData(data);
-      if (data.linked) goHome(1000);
+      // This page already knows their username
+      if (data.linked) delay(() => window.location.assign(takeReturnTo()), 1000);
       setStep(data.linked ? 'linked' : data.existing ? 'choose' : 'create');
     } catch {
       setStep('failed');
@@ -67,7 +85,7 @@ const RegisterRedirect = () => {
     const response = await createLocalLinkedUser(values).catch(() => undefined);
     if (response?.userId) {
       setFinished(true);
-      goHome(2000);
+      goHome();
       return;
     }
     setBusy(false);
@@ -82,7 +100,7 @@ const RegisterRedirect = () => {
       const response = await linkDiscord({ username: data?.existing, email: data?.email });
       if (!response.linked) throw new Error(response.message);
       setFinished(true);
-      goHome(2000);
+      goHome();
     } catch {
       setBusy(false);
       toast.error('Unable to link your accounts. Please try again later.');

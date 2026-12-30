@@ -1,5 +1,5 @@
 import { inputClassName, primaryClassName } from 'components/styles';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { findUserIfExists } from './MessagesAPI';
 import { UserCardProps } from './UserCard';
 
@@ -13,7 +13,16 @@ const NewConversation = ({
   const [error, setError] = useState<string>();
   const [username, setUsername] = useState<string>('');
 
+  /** Only the response to this one counts, the others are about a name that isn't there anymore. */
+  const latestSearch = useRef(0);
+  const forgetSearch = () => ++latestSearch.current;
+  useEffect(() => () => void forgetSearch(), []);
+
   const findUser = () => {
+    const search = forgetSearch();
+    const fail = (error: string) => {
+      if (search === latestSearch.current) setError(error);
+    };
     // Phones add a space after a suggestion
     const name = username.trim().replace(/^@/, '');
     if (name === '') {
@@ -21,13 +30,14 @@ const NewConversation = ({
     } else {
       findUserIfExists(name).then(
         (user) => {
+          if (search !== latestSearch.current) return;
           if (user.id) {
             setDrafting(false);
             setRecipient(user);
-          } else if (user.errors?.User) setError('Nobody has that username.');
-          else setError('Unable to look for them. Please try again.');
+          } else if (user.errors?.User) fail('Nobody has that username.');
+          else fail('Unable to look for them. Please try again.');
         },
-        () => setError('Unable to look for them. Please try again.')
+        () => fail('Unable to look for them. Please try again.')
       );
     }
   };
@@ -45,6 +55,7 @@ const NewConversation = ({
           placeholder="Their username"
           value={username}
           onChange={(e) => {
+            forgetSearch();
             setUsername(e.target.value);
             setError('');
           }}

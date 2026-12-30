@@ -83,6 +83,7 @@ const Post = () => {
   useTitle(loading ? undefined : (!hasFailed && meme?.title) || missing);
 
   useEffect(() => {
+    let isCurrent = true;
     const loadMeme = async (id: number) => {
       setLoading(true);
       setHasFailed(false);
@@ -90,7 +91,10 @@ const Post = () => {
         const meme = isValidId(id) ? await fetchMeme(id) : undefined;
         if (meme?.statusCode && meme.statusCode !== 404) throw new Error(meme.message);
         // The comments would move down once the media has downloaded otherwise
-        setRatio(meme?.url ? await mediaRatio(meme.url) : undefined);
+        const ratio = meme?.url ? await mediaRatio(meme.url) : undefined;
+        // What is known about it can be newer by now
+        if (!isCurrent) return;
+        setRatio(ratio);
         // The API responds with an empty object when the post doesn't exist
         if (meme?.id) rememberLikes([meme]);
         setMeme(meme);
@@ -98,11 +102,15 @@ const Post = () => {
         useModerationChanges.setState({}, true);
         setCommentsAdded(0);
       } catch {
+        if (!isCurrent) return;
         setHasFailed(true);
       }
       setLoading(false);
     };
     loadMeme(parseInt(memeid!));
+    return () => {
+      isCurrent = false;
+    };
   }, [setMeme, memeid, attempt]);
 
   if (hasFailed)

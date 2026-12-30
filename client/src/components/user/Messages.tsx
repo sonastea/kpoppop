@@ -57,7 +57,8 @@ type MessagesAction =
   | { type: 'SET_RECIPIENT'; recipient: UserCardProps | null }
   | { type: 'FROM_SELF' | 'FROM_USER'; message: MessageProps }
   | { type: 'MARK_READ_MESSAGES'; convid: string; unread?: number }
-  | { type: 'SET_OLDER_STATUS'; convid: string; status: OlderStatus }
+  | { type: 'LOAD_OLDER'; convid: string }
+  | { type: 'OLDER_FAILED'; convid: string; before: number }
   | { type: 'PREPEND_MESSAGES'; convid: string; before: number; messages: MessageProps[] };
 
 /** A chat message is sent as is, so trying is the only way to tell it apart from an event. */
@@ -205,10 +206,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     // Also when that response isn't of use anymore
     if (older[convid] === 'loading') return;
 
-    dispatch({ type: 'SET_OLDER_STATUS', convid, status: 'loading' });
+    dispatch({ type: 'LOAD_OLDER', convid });
     fetchOlderMessages(convid, before).then(
       (messages) => dispatch({ type: 'PREPEND_MESSAGES', convid, before, messages }),
-      () => dispatch({ type: 'SET_OLDER_STATUS', convid, status: 'failed' })
+      () => dispatch({ type: 'OLDER_FAILED', convid, before })
     );
   }, [dispatch]);
 
@@ -615,8 +616,16 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         ),
       };
 
-    case 'SET_OLDER_STATUS':
-      return { ...state, older: { ...state.older, [action.convid]: action.status } };
+    case 'LOAD_OLDER':
+      return { ...state, older: { ...state.older, [action.convid]: 'loading' } };
+
+    case 'OLDER_FAILED': {
+      const { convid, before } = action;
+      const existing = conversations.find((conv) => conv.convid === convid);
+      // The inbox was replaced meanwhile, and nobody asked for the ones before that yet
+      const status = existing?.messages[0]?.id === before ? 'failed' : undefined;
+      return { ...state, older: { ...state.older, [convid]: status } };
+    }
 
     case 'PREPEND_MESSAGES': {
       const { convid, before, messages } = action;

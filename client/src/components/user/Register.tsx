@@ -1,4 +1,5 @@
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
+import useDelay from 'hooks/useDelay';
 import { useRef, useState } from 'react';
 import type ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
@@ -19,6 +20,7 @@ const Register = () => {
   const [accountCreated, setAccountCreated] = useState(false);
   const [recaptcha, setRecaptcha] = useState<string | null>(null);
   const captcha = useRef<ReCAPTCHA>(null);
+  const delay = useDelay();
   const {
     formState: { errors, isSubmitting },
     register,
@@ -60,7 +62,7 @@ const Register = () => {
     const data = await response.json().catch(() => undefined);
     if (data?.id) {
       setAccountCreated(true);
-      setTimeout(() => (window.location.href = '/login'), 2000);
+      delay(() => (window.location.href = '/login'), 2000);
     } else if (data?.errors) {
       setError('username', { type: 'manual', message: data.errors.User });
     } else {

@@ -22,7 +22,8 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
   const [open, setOpen] = useState(true);
   const [status, setStatus] = useState<'writing' | 'sending' | 'sent'>('writing');
   const [message, setMessage] = useState('');
-  const isMounted = useRef(false);
+  /** Not while it fades out either. */
+  const isOpen = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const askToLogIn = useLoginPrompt((state) => state.ask);
   const {
@@ -31,12 +32,15 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
     setError,
     formState: { errors },
   } = useForm<{ description: string }>();
-  const close = () => setOpen(false);
+  const close = () => {
+    isOpen.current = false;
+    setOpen(false);
+  };
 
   useEffect(() => {
-    isMounted.current = true;
+    isOpen.current = true;
     return () => {
-      isMounted.current = false;
+      isOpen.current = false;
       clearTimeout(closeTimer.current);
     };
   }, []);
@@ -46,7 +50,7 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
     setStatus('sending');
     const response = await send(description).catch(() => undefined);
     // The modal can be closed while the report is being sent
-    if (!isMounted.current) return;
+    if (!isOpen.current) return;
 
     if (response?.statusCode === 403) {
       onClose();

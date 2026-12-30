@@ -119,6 +119,50 @@ test.each(Object.entries(modals))(
 );
 
 test.each(Object.entries(modals))(
+  'A %s report asks to log in, but not once it was cancelled',
+  async (_name, { Modal, api, open }) => {
+    // It takes a moment to fade out
+    const cancel = fc.integer({ min: 0, max: 500 });
+    const response = fc.integer({ min: -100, max: 400 });
+
+    await fc.assert(
+      fc.asyncProperty(cancel, response, async (cancel, after) => {
+        const response = cancel + after;
+        fc.pre(response > 0 && after !== 0);
+        useLoginPrompt.getState().ask(null);
+        render(<Modal />);
+        act(() => open(1));
+        await wait(50);
+        fireEvent.change(description()!, { target: { value: 'spam' } });
+        vi.mocked(api).mockImplementation(
+          () => new Promise((resolve) => setTimeout(resolve, response, forbidden))
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+        await wait(cancel);
+        const button = screen.queryByRole('button', { name: 'Cancel' });
+        if (button) fireEvent.click(button);
+        await wait(1000);
+
+        expect(api).toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(useLoginPrompt.getState().prompt !== null).toBe(response < cancel);
+      }),
+      {
+        // While it fades out
+        examples: [[100, 10]],
+        plugins: [
+          fc.afterEach(() => {
+            useReportMemeStore.setState(useReportMemeStore.getInitialState());
+            useReportCommentStore.setState(useReportCommentStore.getInitialState());
+            useReportUserStore.setState(useReportUserStore.getInitialState());
+          }),
+        ],
+      }
+    );
+  }
+);
+
+test.each(Object.entries(modals))(
   'A %s report that fails can be sent again, without writing it again',
   async (_name, { Modal, api, open }) => {
     render(<Modal />);

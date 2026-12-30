@@ -3,6 +3,7 @@ import { faCheck, faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Modal from 'components/Modal';
 import { inputClassName, primaryClassName, widePrimaryClassName } from 'components/styles';
+import useDelay from 'hooks/useDelay';
 import { DragEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { profanityFilter } from 'utils/profanity-filter';
@@ -56,6 +57,7 @@ const UploadMeme = () => {
   const [photoProblem, setPhotoProblem] = useState('');
   const [dragging, setDragging] = useState(false);
   const latestChange = useRef(0);
+  const delay = useDelay();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { showUploadMeme, setShowUploadMeme } = useUploadMemeStore();
   const {
@@ -160,7 +162,8 @@ const UploadMeme = () => {
           return;
         }
         setStatus('uploaded');
-        setTimeout(() => window.location.reload(), 1500);
+        // Not when they're on another page by now, which would lose what they do there
+        delay(() => window.location.reload(), 1500);
         return;
       }
 

@@ -1,5 +1,6 @@
 import { fetchUnreadCount } from 'components/messages/MessagesAPI';
 import NavBar from 'components/NavBar';
+import * as fc from 'fast-check';
 import { MemoryRouter } from 'react-router';
 import { act, render, screen } from 'utils/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -72,6 +73,47 @@ test('Keeps the last count when the API fails', async () => {
   vi.mocked(fetchUnreadCount).mockResolvedValue({ statusCode: 500 });
   await wait(60000);
   expect(messagesLinks('Messages, 3 unread')).toHaveLength(2);
+});
+
+test('A slow response never replaces a newer count', async () => {
+  const request = fc.record({
+    /** Undefined when it fails. */
+    count: fc.option(fc.integer({ min: 0, max: 99 }), { nil: undefined }),
+    /** Which one responds first. */
+    speed: fc.nat(),
+  });
+
+  await fc.assert(
+    fc.asyncProperty(fc.array(request, { minLength: 1, maxLength: 5 }), async (requests) => {
+      setUnreadCount(0);
+      vi.setSystemTime(Date.now() + 1e6);
+      vi.mocked(fetchUnreadCount).mockReset();
+      const responses = requests.map(({ count, speed }, index) => {
+        let respond = () => {};
+        vi.mocked(fetchUnreadCount).mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            respond = () => (count === undefined ? reject(new Error()) : resolve({ count }));
+          })
+        );
+        return { count, speed, index, respond };
+      });
+      renderNav();
+      // Looks at the page again before there was any response
+      for (let i = 1; i < requests.length; i++) {
+        setHidden(true);
+        setHidden(false);
+      }
+      expect(fetchUnreadCount).toHaveBeenCalledTimes(requests.length);
+
+      let newest = { index: -1, count: 0 };
+      for (const { count, index, respond } of responses.sort((a, b) => a.speed - b.speed)) {
+        await act(async () => respond());
+        if (count !== undefined && index > newest.index) newest = { index, count };
+        const label = newest.count ? `Messages, ${newest.count} unread` : 'Messages';
+        expect(messagesLinks(label)).toHaveLength(2);
+      }
+    })
+  );
 });
 
 test('Leaves it to the inbox while that is open', async () => {

@@ -157,6 +157,7 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
   useEffect(() => {
     let cursor = restored?.cursor ?? 0;
     let isFetching = false;
+    let isCurrent = true;
     let reachedEnd = restored?.hasReachedEnd ?? false;
 
     const loadPosts = async () => {
@@ -166,6 +167,8 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
 
       try {
         const memes: Meme[] = await fetchMemes(cursor);
+        // What is known about them can be newer by now
+        if (!isCurrent) return;
         if (!Array.isArray(memes)) throw new Error('Not a list of memes');
         setFailed(false);
         rememberLikes(memes);
@@ -196,6 +199,7 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
     if (!restored) loadPosts();
     window.addEventListener('scroll', handleScroll);
     return () => {
+      isCurrent = false;
       window.removeEventListener('scroll', handleScroll);
       handleScroll.cancel();
       const posts = latestPosts.current;

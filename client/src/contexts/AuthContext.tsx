@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { toast } from 'react-toastify/unstyled';
@@ -73,9 +74,23 @@ export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
     }
   }, []);
 
-  const updateUser = useCallback((user: User) => {
+  /** Since then, the first check of the session is about who was logged in before. */
+  const hasLoggedIn = useRef(false);
+
+  const rememberUser = useCallback((user: User) => {
     sessionStorage.setItem('current-user', JSON.stringify(user));
-    setUser((prev) => ({ ...prev, ...user }));
+    // Not there before a Discord account is linked to one of ours
+    if (user.id) localStorage.setItem('userID', `${user.id}`);
+    else localStorage.removeItem('userID');
+    // Not merged, because it can be somebody else than who was remembered
+    setUser(user);
+  }, []);
+
+  const updateUser = useCallback((user: User) => {
+    hasLoggedIn.current = true;
+    rememberUser(user);
+    // Also when the one before it was banned
+    setSession('checked');
   }, []);
 
   useEffect(() => {
@@ -86,9 +101,9 @@ export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
         if (!response.ok) throw new Error('Failed to fetch');
 
         const data = await response.json();
+        if (hasLoggedIn.current) return;
         if (data.id || data.discordId) {
-          updateUser(data);
-          localStorage.setItem('userID', data.id);
+          rememberUser(data);
         } else {
           // The API still responds with a 200 when there's no session
           isBanned = data.status === 'BANNED';

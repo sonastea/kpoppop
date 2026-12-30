@@ -2,10 +2,10 @@ import * as fc from 'fast-check';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { comment, meme } from 'utils/fixtures';
-import { fireEvent, render, screen, user, waitFor, within } from 'utils/test-utils';
+import { act, fireEvent, render, screen, user, waitFor, within } from 'utils/test-utils';
 import { expect, test, vi } from 'vitest';
 import type { CommentProps } from '../InteractiveComments';
-import { deleteComment, editComment, fetchMeme } from '../MemeAPI';
+import { deleteComment, editComment, fetchMeme, toggleMemeComment } from '../MemeAPI';
 import Post from '../Post';
 
 vi.mock('../MemeAPI');
@@ -23,7 +23,7 @@ const shownComments = () =>
     (p) => p.textContent
   );
 
-const renderPost = async (comments: CommentProps[]) => {
+const renderPost = async (comments: CommentProps[], role = 'USER') => {
   const _count = { comments: comments.length, likes: 0 };
   vi.mocked(fetchMeme).mockResolvedValue({ ...meme, comments, _count });
   render(
@@ -31,7 +31,8 @@ const renderPost = async (comments: CommentProps[]) => {
       <Routes>
         <Route path="/meme/:memeid" element={<Post />} />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter>,
+    { Context: { user: { ...user, role } } }
   );
   await screen.findByPlaceholderText('Add comment');
 };
@@ -139,6 +140,72 @@ test('Text is only sent when it is not blank and at most 640 characters', async 
         ['   ', false],
       ],
     }
+  );
+});
+
+test('What is written while a comment is posted is not lost', async () => {
+  const text = fc.stringMatching(/^[a-z]{1,9}$/);
+
+  await fc.assert(
+    fc.asyncProperty(text, fc.option(text), fc.boolean(), async (first, next, works) => {
+      let respond = () => {};
+      vi.spyOn(globalThis, 'fetch').mockReturnValue(
+        new Promise((resolve) => {
+          const response = works ? { ...makeComment(1, true), text: first } : { statusCode: 500 };
+          respond = () => resolve(Response.json(response));
+        })
+      );
+      await renderPost([]);
+      const box = screen.getByPlaceholderText('Add comment');
+      fireEvent.change(box, { target: { value: first } });
+      fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
+      const written = next === null ? first : `${first} ${next}`;
+      if (next !== null) fireEvent.change(box, { target: { value: written } });
+
+      await act(async () => respond());
+      await screen.findByRole('button', { name: 'Comment' });
+      expect(shownComments()).toEqual(works ? [first] : []);
+      expect(box).toHaveValue(works && next === null ? '' : written);
+    })
+  );
+});
+
+test('Removing a comment as a moderator happens once, however often it is clicked', async () => {
+  const round = fc.record({
+    /** Two for a double click. */
+    clicks: fc.integer({ min: 1, max: 4 }),
+    /** After which one of them the API responds, or else after all of them. */
+    respondsAfter: fc.integer({ min: 1, max: 4 }),
+  });
+
+  await fc.assert(
+    fc.asyncProperty(fc.array(round, { minLength: 1, maxLength: 4 }), async (rounds) => {
+      // The API changes it to the opposite of what it is
+      let active = true;
+      let respond: (() => void)[] = [];
+      vi.mocked(toggleMemeComment).mockImplementation(() => {
+        active = !active;
+        const response = { id: 1, active };
+        return new Promise((resolve) => respond.push(() => resolve(response)));
+      });
+      await renderPost([makeComment(1, false)], 'MODERATOR');
+
+      const respondToAll = async () => {
+        await act(async () => respond.forEach((respond) => respond()));
+        respond = [];
+      };
+
+      for (const [index, { clicks, respondsAfter }] of rounds.entries()) {
+        const button = screen.getByRole('button', { name: /^Removed?$/ });
+        for (let detail = 1; detail <= clicks; detail++) {
+          fireEvent.click(button, { detail });
+          if (detail === respondsAfter) await respondToAll();
+        }
+        await respondToAll();
+        expect(active).toBe(index % 2 === 1);
+        expect(button).toHaveTextContent(active ? /^Remove$/ : /^Removed$/);
+      }
+    })
   );
 });
 
