@@ -18,6 +18,7 @@ const ME = 1;
 
 class FakeSocket {
   static latest: FakeSocket;
+  /** Events, and messages. */
   sent: EventMessage[] = [];
   raw: Uint8Array[] = [];
   readyState = 1;
@@ -29,12 +30,9 @@ class FakeSocket {
     FakeSocket.latest = this;
   }
   send(data: Uint8Array) {
-    this.raw.push(data);
-    try {
-      this.sent.push(EventMessage.decode(data));
-    } catch {
-      // A chat message, those are sent as is
-    }
+    // Chat messages are sent as is, and start with another byte than events
+    if (data[0] === 8) this.sent.push(EventMessage.decode(data));
+    else this.raw.push(data);
   }
   close() {}
   receive(data: Uint8Array) {
@@ -86,6 +84,14 @@ const markedAsRead = () =>
     .filter(({ event }) => event === EventType.MARK_AS_READ)
     .map(({ reqRead }) => reqRead);
 
+/** The chat server has marked everything in it as read. */
+const confirmRead = (user: number) => {
+  const respRead = { convid: `c${user}`, to: ME, from: user, unread: 0, read: true };
+  receiveEvent({ event: EventType.MARK_AS_READ, respRead });
+};
+const receiveEvent = (event: Partial<EventMessage>) =>
+  FakeSocket.latest.receive(EventMessage.encode(EventMessage.create(event)).finish());
+
 // jsdom has no layout: every message is as high as this, and ten of them fit in the list
 const HEIGHT = 50;
 Object.defineProperties(HTMLUListElement.prototype, {
@@ -117,7 +123,9 @@ test('Cards show the latest message, and only the open chat is marked as read', 
       (openUser, messages) => {
         localStorage.setItem('userID', `${ME}`);
         render(<Messages />);
-        const respConvos = { conversations: users.map(conversation) };
+        const respConvos = {
+          conversations: users.map((user) => ({ ...conversation(user), unread: 1 })),
+        };
         FakeSocket.latest.receive(
           EventMessage.encode({ event: EventType.CONVERSATIONS, respConvos }).finish()
         );
@@ -125,8 +133,9 @@ test('Cards show the latest message, and only the open chat is marked as read', 
         const read = { convid: `c${openUser}`, to: ME, from: openUser };
         const expectedRead = openUser ? [read] : [];
         expect(markedAsRead()).toEqual(expectedRead);
+        if (openUser) confirmRead(openUser);
 
-        const unread = new Map(users.map((user) => [user, 0]));
+        const unread = new Map(users.map((user) => [user, user === openUser ? 0 : 1]));
         for (const [index, { user, fromSelf }] of messages.entries()) {
           const latest = message(user, fromSelf, `message ${index}`, index + 2);
           FakeSocket.latest.receive(Message.encode(latest).finish());
@@ -460,7 +469,7 @@ test('Opening a card while connecting does not fail, and marks it as read afterw
   render(<Messages />);
   FakeSocket.latest.readyState = 0;
   fireEvent.click(card(2));
-  expect(FakeSocket.latest.raw).toHaveLength(0);
+  expect(FakeSocket.latest.sent).toHaveLength(0);
 
   FakeSocket.latest.readyState = 1;
   receiveConversations([unread]);
@@ -945,5 +954,191 @@ describe('Older messages', () => {
       });
       expect(screen.getAllByText('Sending…')).toHaveLength(1);
     });
+  });
+});
+
+/** From one to the other, instead of a note to yourself. */
+const from = (sender: number, content: string, day: number, read = false) => ({
+  ...message(2, sender === ME, content, day),
+  fromSelf: false,
+  read,
+});
+const receiveMessage = (message: MessageProps) =>
+  FakeSocket.latest.receive(Message.encode(message).finish());
+
+describe('Messages only count as read', () => {
+  const setHidden = (isHidden: boolean) => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(isHidden);
+    fireEvent(document, new Event('visibilitychange'));
+  };
+  const isUnread = () => expect(card(2)).toHaveTextContent(/1 unread$/);
+  afterEach(() => void vi.restoreAllMocks());
+
+  test('while the tab is visible', () => {
+    openInbox([2]);
+    fireEvent.click(card(2));
+    setHidden(true);
+    receiveMessage(from(2, 'anybody there?', 2));
+    expect(markedAsRead()).toEqual([]);
+    isUnread();
+
+    setHidden(false);
+    expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2 }]);
+    confirmRead(2);
+    expect(card(2)).not.toHaveTextContent('unread');
+    // There is nothing new
+    setHidden(true);
+    setHidden(false);
+    expect(markedAsRead()).toHaveLength(1);
+  });
+
+  test('once somebody is done reading older ones', () => {
+    openInbox([2, 3]);
+    const messages = Array.from({ length: 40 }, (_, i) => message(2, false, `number ${i}.`, 1));
+    receiveConversations([{ ...conversation(2), messages }, conversation(3)]);
+    fireEvent.click(card(2));
+    scrollTo(listOf(2), 900);
+    receiveMessage(from(2, 'below', 2));
+    fireEvent.click(card(2));
+    expect(markedAsRead()).toEqual([]);
+    isUnread();
+
+    scrollTo(listOf(2), 41 * HEIGHT);
+    expect(markedAsRead()).toHaveLength(1);
+
+    // Another one doesn't open where this one was
+    confirmRead(2);
+    scrollTo(listOf(2), 900);
+    fireEvent.click(card(3));
+    receiveMessage(message(3, false, 'hey', 2));
+    expect(markedAsRead().slice(1)).toEqual([{ convid: 'c3', to: ME, from: 3 }]);
+  });
+});
+
+describe('Seen', () => {
+  const open = (messages: MessageProps[]) => {
+    openInbox([2]);
+    receiveConversations([{ ...conversation(2), messages }]);
+    fireEvent.click(card(2));
+  };
+  /** The messages that say so. */
+  const seen = () =>
+    screen
+      .queryAllByText(/Seen$/)
+      .map((label) => label.closest('li')!.querySelector('p:has(.sr-only)')!.lastChild);
+  const see = ({ id }: MessageProps) =>
+    receiveEvent({ event: EventType.SEEN, seen: { convid: 'c2', by: 2, lastId: id } });
+
+  test('is only below the latest one that they have seen', () => {
+    const mine = ['first', 'second', 'third'].map((text) => from(ME, text, 2));
+    open([from(2, 'theirs', 1), ...mine]);
+    expect(seen()).toEqual([]);
+
+    see(mine[1]);
+    expect(seen()).toMatchObject([{ textContent: 'second' }]);
+    see(mine[2]);
+    expect(seen()).toMatchObject([{ textContent: 'third' }]);
+    // Late, and about what is known already
+    see(mine[0]);
+    expect(seen()).toMatchObject([{ textContent: 'third' }]);
+
+    receiveMessage(from(ME, 'fourth', 3));
+    expect(seen()).toMatchObject([{ textContent: 'third' }]);
+    receiveMessage(from(2, 'an answer', 4));
+    expect(seen()).toEqual([]);
+  });
+
+  test('is also there for what was seen before', () => {
+    open([from(ME, 'old', 1, true), from(ME, 'new', 2)]);
+    expect(seen()).toMatchObject([{ textContent: 'old' }]);
+  });
+
+  test('is never about messages from them, or notes to yourself', () => {
+    open([from(2, 'theirs', 1, true)]);
+    expect(seen()).toEqual([]);
+    receiveConversations([
+      { ...conversation(ME), messages: [{ ...message(ME, true, 'note', 1), read: true }] },
+    ]);
+    fireEvent.click(card(ME));
+    expect(seen()).toEqual([]);
+  });
+});
+
+describe('Typing', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+  const isShown = () => {
+    const label = screen.queryByText('user2 is typing');
+    const inList = !!label && !label.closest('[aria-hidden=true]');
+    expect(!!screen.queryByText('Typing…')).toBe(inList);
+    return inList;
+  };
+  const theyType = (typing: boolean) =>
+    receiveEvent({ event: EventType.TYPING, typing: { convid: 'c2', to: ME, from: 2, typing } });
+  /** What they were told since the last time. */
+  const told = () =>
+    FakeSocket.latest.sent
+      .splice(0)
+      .filter(({ event }) => event === EventType.TYPING)
+      .map(({ typing }) => [typing!.to, typing!.convid, typing!.typing]);
+
+  test('shows until they stop, send it, or are gone', () => {
+    openInbox([2, 3]);
+    fireEvent.click(card(2));
+    expect(isShown()).toBe(false);
+    theyType(true);
+    expect(isShown()).toBe(true);
+    theyType(false);
+    expect(isShown()).toBe(false);
+
+    theyType(true);
+    receiveMessage(from(2, 'there', 2));
+    expect(isShown()).toBe(false);
+
+    theyType(true);
+    wait(4000);
+    theyType(true);
+    wait(4000);
+    expect(isShown()).toBe(true);
+    wait(2000);
+    expect(isShown()).toBe(false);
+  });
+
+  test('is told once in a while, and when you stop', () => {
+    openInbox([2, 3]);
+    fireEvent.click(card(2));
+    write('h');
+    write('he');
+    wait(2900);
+    write('hel');
+    expect(told()).toEqual([[2, 'c2', true]]);
+    wait(200);
+    write('hell');
+    expect(told()).toEqual([[2, 'c2', true]]);
+    write('');
+    expect(told()).toEqual([[2, 'c2', false]]);
+    write(' ');
+    expect(told()).toEqual([]);
+
+    // The message says enough
+    write('hi');
+    pressEnter();
+    expect(told()).toEqual([[2, 'c2', true]]);
+    write('and');
+    expect(told()).toEqual([[2, 'c2', true]]);
+
+    fireEvent.click(card(3));
+    expect(told()).toEqual([[2, 'c2', false]]);
+    write('hey');
+    expect(told()).toEqual([[3, 'c3', true]]);
+  });
+
+  test('is not told about notes to yourself', () => {
+    openInbox([ME]);
+    fireEvent.click(card(ME));
+    write('milk');
+    expect(told()).toEqual([]);
   });
 });

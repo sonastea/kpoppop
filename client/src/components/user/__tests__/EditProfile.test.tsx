@@ -9,6 +9,7 @@ import {
   deleteSocialMediaLink,
   fetchUser,
   fetchUserSettings,
+  setShowSeen,
   updateProfile,
 } from '../UserAPI';
 
@@ -59,6 +60,29 @@ describe('`EditProfile` component', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove My page' }));
     expect(deleteSocialMediaLink).toHaveBeenCalledWith('a');
     await waitFor(() => expect(previewedLinks()).toEqual([]));
+  });
+
+  test('Showing what was seen is saved right away, and goes back when that fails', async () => {
+    vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, showSeen: true });
+    vi.mocked(setShowSeen).mockResolvedValueOnce({ success: true });
+    render(
+      <>
+        <EditProfile />
+        <ToastContainer />
+      </>
+    );
+
+    const toggle = await screen.findByRole('switch', { name: 'Show when messages are seen' });
+    expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    expect(setShowSeen).toHaveBeenLastCalledWith(false);
+    expect(toggle).not.toBeChecked();
+
+    vi.mocked(setShowSeen).mockResolvedValueOnce({ statusCode: 500 });
+    await userEvent.click(toggle);
+    expect(setShowSeen).toHaveBeenLastCalledWith(true);
+    expect(await screen.findByText(/^Unable to save this setting/)).toBeInTheDocument();
+    expect(toggle).not.toBeChecked();
   });
 
   test('There is no way to add more than 6 links', async () => {

@@ -14,6 +14,7 @@ import { listMotion, smoothly } from 'utils/motion';
 import { Card, ImageField, TextField } from './EditProfileParts';
 import EditProfilePhoto from './EditProfilePhoto';
 import ProfileHeader from './ProfileHeader';
+import SeenSetting from './SeenSetting';
 import { EditSocialLinkFormData, SocialMediaLink } from './SocialMedias';
 import {
   addSocialMediaLink,
@@ -35,6 +36,7 @@ type EditProfileData = {
   photo?: string | null;
   /** The ones it had when this page opened. */
   socialMedias?: SocialMediaLink[] | null;
+  showSeen?: boolean;
 };
 
 const EditProfile = () => {
@@ -303,6 +305,12 @@ const EditProfile = () => {
               </form>
             )}
           </Card>
+        </div>
+      )}
+      {/* The API can be older than this page */}
+      {data?.showSeen !== undefined && (
+        <div className="border-t">
+          <SeenSetting initial={data.showSeen} />
         </div>
       )}
 

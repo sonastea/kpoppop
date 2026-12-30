@@ -8,6 +8,7 @@ import { BUBBLE_DURATION } from './bubble';
 import JumpToLatest from './JumpToLatest';
 import Message from './Message';
 import PendingMessage from './PendingMessage';
+import TypingIndicator from './TypingIndicator';
 import type { Pending } from './usePendingMessages';
 
 type MessagesListProps = {
@@ -22,7 +23,10 @@ type MessagesListProps = {
   onLoadOlder: () => void;
   /** Who the conversation is with. */
   name: string;
+  isTyping: boolean;
   onRetry: (id: number) => void;
+  /** Whether the latest messages are on the screen, at first and each time that changes. */
+  onFollow: (isFollowing: boolean) => void;
 };
 
 const HOUR = 3600000;
@@ -44,13 +48,26 @@ const isPauseBetween = (message: Written, next: Written) =>
 /** Notes to yourself are on the other side, like those of somebody else. */
 const isBy = (user: number, { from, fromSelf }: Written) => from === user && !fromSelf;
 const beforeLatest = (messages: MessageProps[]) => Math.max(0, messages.length - PAGE);
+/**
+ * Your latest message that they've seen, so they've seen the ones before it too. There is none once
+ * they said something after it, which already tells you.
+ */
+const findSeen = (user: number, messages: MessageProps[]) => {
+  let index = messages.length - 1;
+  while (index >= 0 && isBy(user, messages[index])) {
+    if (messages[index].read) return index;
+    index--;
+  }
+  return -1;
+};
 /** How many messages were added before the one that was first, or -1 when that one is gone. */
 const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =>
   first?.id ? messages.findIndex(({ id }) => id === first.id) : 0;
 
 // Memoized so that typing a message doesn't render the whole conversation on every key
 const MessagesList = memo((props: MessagesListProps) => {
-  const { messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder, name, onRetry } = props;
+  const { messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder } = props;
+  const { name, isTyping, onRetry, onFollow } = props;
   const listRef = useRef<HTMLUListElement>(null);
   /** How many older messages aren't shown. Stays the same when a new one comes in. */
   const [hidden, setHidden] = useState(() => beforeLatest(messages));
@@ -76,15 +93,29 @@ const MessagesList = memo((props: MessagesListProps) => {
   const isAtBottom = useRef(true);
   /** The latest message from when somebody scrolled up. */
   const [lastSeen, setLastSeen] = useState<MessageProps>();
+  const setAtBottom = (isNow: boolean) => {
+    if (isAtBottom.current === isNow) return;
+    isAtBottom.current = isNow;
+    onFollow(isNow);
+  };
+  useEffect(() => onFollow(true), []);
   const follow = () => {
-    isAtBottom.current = true;
+    setAtBottom(true);
     setLastSeen(undefined);
   };
+  /** Only there once they typed something, and stays to give back its space slowly. */
+  const hasTyped = useRef(false);
+  hasTyped.current ||= isTyping;
+  const typingRef = useRef<HTMLLIElement>(null);
+  /** Without who is typing, which comes and goes below what somebody reads. */
+  const heightOf = (list: HTMLElement) =>
+    list.scrollHeight - (typingRef.current?.offsetHeight ?? 0);
   const previousTop = useRef(0);
   const previous = useRef<{
     height: number;
     hidden: number;
     isPartial: boolean;
+    isTyping: boolean;
     pending: Pending[];
     first?: MessageProps;
     last?: MessageProps;
@@ -94,11 +125,12 @@ const MessagesList = memo((props: MessagesListProps) => {
   useLayoutEffect(() => {
     const list = listRef.current!;
     const before = previous.current;
-    const height = list.scrollHeight;
+    const height = heightOf(list);
     previous.current = {
       height,
       hidden,
       isPartial,
+      isTyping,
       pending,
       first: messages[0],
       last: messages[messages.length - 1],
@@ -112,13 +144,15 @@ const MessagesList = memo((props: MessagesListProps) => {
 
     if (!before || (isAtBottom.current && hasMoreAbove)) {
       stop();
-      list.scrollTop = height;
+      list.scrollTop = list.scrollHeight;
     } else if (isAtBottom.current) {
-      glide();
+      const hasStopped = before.isTyping && !isTyping && before.height === height;
+      // The list follows its end by itself while that gets closer
+      if (!hasStopped) glide();
     } else if (hasMoreAbove) {
       list.scrollTop += height - before.height;
     }
-  }, [messages, pending, hidden, isPartial]);
+  }, [messages, pending, hidden, isPartial, isTyping]);
 
   // What somebody writes can get higher, and the keyboard of a phone takes space as well
   useEffect(() => {
@@ -152,13 +186,13 @@ const MessagesList = memo((props: MessagesListProps) => {
       follow();
       // It also moves on its own, but only down
     } else if (scrollTop < previousTop.current) {
-      isAtBottom.current = false;
+      setAtBottom(false);
       setLastSeen((seen) => seen ?? messages[messages.length - 1]);
     }
     previousTop.current = scrollTop;
 
     // It can have changed since the last render, like when the window gets narrower
-    if (previous.current) previous.current.height = scrollHeight;
+    if (previous.current) previous.current.height = heightOf(list);
     showOlder(list);
   };
 
@@ -196,6 +230,7 @@ const MessagesList = memo((props: MessagesListProps) => {
   const continues = (before: Written | undefined, message: Written) =>
     !!before && isBy(userId, before) === isBy(userId, message) && !isPauseBetween(before, message);
   const latest = messages[messages.length - 1];
+  const latestSeen = findSeen(userId, messages);
 
   const seen = lastSeen
     ? messages.findIndex(
@@ -266,6 +301,7 @@ const MessagesList = memo((props: MessagesListProps) => {
               isContinued={continues(before, message)}
               isLast={!next || !continues(message, next)}
               showTime={!next || isPauseBetween(message, next)}
+              isSeen={index === latestSeen}
               crossesOver={message.fromSelf && index >= confirmedFrom}
               age={ageOf(index, message)}
             />
@@ -281,6 +317,15 @@ const MessagesList = memo((props: MessagesListProps) => {
             onRetry={onRetry}
           />
         ))}
+        {hasTyped.current && (
+          <TypingIndicator
+            // Their message takes its place, which it shouldn't slowly make room for
+            key={`typing-${[...messages].reverse().find((m) => !isBy(userId, m))?.id}`}
+            ref={typingRef}
+            name={name}
+            isTyping={isTyping}
+          />
+        )}
       </ul>
       <JumpToLatest isVisible={!!lastSeen} unseen={unseen.length} onClick={jumpToLatest} />
     </div>

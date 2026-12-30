@@ -1,5 +1,5 @@
 import { MESSAGES_WS_URL } from 'Global.d';
-import { ContentMarkAsRead, EventMessage, EventType } from 'proto/ipc/ts/messages';
+import { ContentMarkAsRead, ContentTyping, EventMessage, EventType } from 'proto/ipc/ts/messages';
 import { create } from 'zustand';
 
 type MessagesSocketType = {
@@ -89,9 +89,15 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
   resetAttempts: () => set({ reconnectAttempts: 0, reconnecting: false }),
 }));
 
-export const sendEvent = (ws: WebSocket, event: EventType, reqRead?: ContentMarkAsRead) => {
-  const encoded = EventMessage.encode(EventMessage.create({ event, reqRead })).finish();
+const send = (ws: WebSocket, event: Partial<EventMessage>) => {
+  const encoded = EventMessage.encode(EventMessage.create(event)).finish();
   ws.send(encoded as Uint8Array<ArrayBuffer>);
 };
+
+export const sendEvent = (ws: WebSocket, event: EventType, reqRead?: ContentMarkAsRead) =>
+  send(ws, { event, reqRead });
+
+export const sendTyping = (ws: WebSocket, typing: ContentTyping) =>
+  send(ws, { event: EventType.TYPING, typing });
 
 export default MessagesSocket;

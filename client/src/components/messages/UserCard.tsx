@@ -1,37 +1,23 @@
 import Avatar from 'components/Avatar';
 import { MessageProps } from 'components/user/Messages';
-import { Conversation, EventType } from 'proto/ipc/ts/messages';
+import { Conversation } from 'proto/ipc/ts/messages';
 import { memo } from 'react';
 import { shortDate } from 'utils/format';
-import MessagesSocket, { sendEvent } from './socket';
 
 export interface UserCardProps extends Conversation {
   messages: MessageProps[];
 }
 
 type UserCardComponentProps = {
-  convid: string;
   user: UserCardProps;
   isOpen: boolean;
+  isTyping: boolean;
   setRecipient: (u: UserCardProps | null) => void;
 };
 
 // Memoized so that a message only renders the card of its own conversation
-const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponentProps) => {
+const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardComponentProps) => {
   const latest = user.messages?.slice(-1)[0];
-
-  const openConversation = () => {
-    setRecipient(user);
-    // Once there is a connection, the inbox does this for the one that is open
-    const { ws } = MessagesSocket.getState();
-    if (ws?.readyState === 1) {
-      sendEvent(ws, EventType.MARK_AS_READ, {
-        convid,
-        to: parseInt(localStorage.getItem('userID')!),
-        from: user.id,
-      });
-    }
-  };
 
   return (
     <li
@@ -40,7 +26,7 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
       className={`flex cursor-pointer border-b px-4 py-3 transition-colors duration-150
         [contain-intrinsic-size:auto_3rem] [content-visibility:auto]
         ${isOpen ? 'bg-tint' : 'hover:bg-raised'}`}
-      onClick={openConversation}
+      onClick={() => setRecipient(user)}
     >
       <div className="shrink-0">
         <Avatar
@@ -72,12 +58,16 @@ const UserCard = memo(({ convid, user, isOpen, setRecipient }: UserCardComponent
         </div>
         <div className="flex w-full min-w-0 pl-3">
           <div className="flex h-6 min-w-0 flex-auto">
-            <span
-              className={`h-6 truncate whitespace-pre
-                ${user.unread > 0 ? 'font-semibold text-ink' : 'text-muted'}`}
-            >
-              {latest?.content}
-            </span>
+            {isTyping ? (
+              <span className="h-6 animate-fade truncate text-accent">Typing…</span>
+            ) : (
+              <span
+                className={`h-6 truncate whitespace-pre
+                  ${user.unread > 0 ? 'font-semibold text-ink' : 'text-muted'}`}
+              >
+                {latest?.content}
+              </span>
+            )}
           </div>
           {user.unread > 0 && (
             <small

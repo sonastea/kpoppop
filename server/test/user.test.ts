@@ -307,6 +307,78 @@ describe('Messages', () => {
     expect(await recent(korra)).toMatchObject([{ id: korra.id, convid, unread: 0 }]);
   });
 
+  describe('Seen', () => {
+    const show = (showSeen: unknown, as?: { id?: number; discordId?: string }) =>
+      app.send('put', '/user/show_seen', { as, body: { showSeen } });
+
+    const setUpSeen = async () => {
+      const { korra, asami, talk, say } = await setUp();
+      const { convid } = await talk(korra.id, asami.id);
+      for (let i = 0; i < 3; i++) await say(convid, korra.id, asami.id, { read: i < 2 });
+      const last = await say(convid, korra.id, asami.id);
+
+      /** Which messages have been read, according to what this user gets. */
+      const seenBy = async (as: { id?: number; discordId?: string }) => {
+        const [{ messages }] = await recent(as);
+        const { body } = await app.send(
+          'get',
+          `/user/messages/${convid}?before=${Number(last.id)}`,
+          { as }
+        );
+        // Both of these have to agree
+        expect(messages.slice(0, 3)).toEqual(body);
+        return body.map(({ read }) => read);
+      };
+      return { korra, asami, seenBy };
+    };
+
+    test('Show it by default', async () => {
+      const { korra, seenBy } = await setUpSeen();
+      expect(await seenBy(korra)).toEqual([true, true, false]);
+      const settings = await app.send('get', '/user/profile/settings', { as: korra });
+      expect(settings.body.showSeen).toBe(true);
+    });
+
+    test.each([
+      ['the reader', { discordId: 'd1' }],
+      ['the sender', { id: 1 }],
+    ])('Hide it when %s turned it off, until it is turned on again', async (_, as) => {
+      const { korra, seenBy } = await setUpSeen();
+      expect((await show(false, as)).body).toEqual({ success: true });
+      const settings = await app.send('get', '/user/profile/settings', { as });
+      expect(settings.body.showSeen).toBe(false);
+      expect(await seenBy(korra)).toEqual([false, false, false]);
+      // Reading them still counts
+      expect(await count({ discordId: 'd1' })).toEqual({ count: 2 });
+
+      await show(true, as);
+      expect(await seenBy(korra)).toEqual([true, true, false]);
+    });
+
+    test('Only change your own, and only to yes or no', async () => {
+      const { korra, asami } = await setUpSeen();
+      expect((await show(false)).status).toBe(403);
+      expect((await show(undefined, korra)).status).toBe(400);
+      expect((await show('maybe', korra)).status).toBe(400);
+      await show(false, korra);
+      const users = await app.prisma.user.findMany({ orderBy: { id: 'asc' } });
+      expect(users.map(({ id, showSeen }) => [id, showSeen])).toEqual([
+        [korra.id, false],
+        [asami.id, true],
+        [asami.id + 1, true],
+      ]);
+    });
+
+    test('Nobody else can find out that it is off', async () => {
+      const { korra, asami } = await setUpSeen();
+      await show(false, asami);
+      const [conversation] = await recent(korra);
+      expect(conversation).not.toHaveProperty('showSeen');
+      for (const url of ['/user/asami', '/user/exists-asami', `/user/id-${asami.id}`])
+        expect((await app.send('get', url, { as: korra })).body).not.toHaveProperty('showSeen');
+    });
+  });
+
   describe('Older ones', () => {
     const older = (convid: string, before: unknown, as?: { id?: number; discordId?: string }) =>
       app.send('get', `/user/messages/${convid}?before=${before}`, { as });

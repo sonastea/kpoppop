@@ -21,6 +21,8 @@ model User {
   role                 Role            @default(USER)
   status               UserStatus      @default(ACTIVE)
   refreshtoken         String?
+  /// Whether others can see when this user has seen their messages, and the other way around.
+  showSeen             Boolean         @default(true)
   memes                Meme[]
   likedMemes           UserMemeLike[]
   comments             Comment[]       @relation("CommentsByUser")

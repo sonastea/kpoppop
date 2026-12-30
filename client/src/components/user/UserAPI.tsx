@@ -10,6 +10,8 @@ export const { prefetch: prefetchUserSettings, load: fetchUserSettings } = setti
 
 export const updateProfile = (data: FormData) => request('POST', '/user/update_profile', data);
 
+export const setShowSeen = (showSeen: boolean) => request('PUT', '/user/show_seen', { showSeen });
+
 export const addSocialMediaLink = (data: FormData) => request('PUT', '/user/add_social', data);
 export const deleteSocialMediaLink = (uuid: string) =>
   request('DELETE', '/user/delete_social', { uuid });

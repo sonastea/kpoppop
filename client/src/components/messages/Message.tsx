@@ -16,6 +16,8 @@ type MessageModalProps = {
   isLast: boolean;
   /** Always shows when it was, instead of only while pointing at it. */
   showTime: boolean;
+  /** Whether to say that they've seen it, which is only for the latest one they have. */
+  isSeen: boolean;
   /** Whether it was on your side until now, while it was sending. Only matters when it's added. */
   crossesOver?: boolean;
   /**
@@ -29,7 +31,8 @@ type MessageModalProps = {
 const time = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
 
 const Message = memo((props: MessageModalProps) => {
-  const { message, name, isMine, day, isContinued, isLast, showTime, crossesOver, age } = props;
+  const { message, name, isMine, day, isContinued, isLast, showTime, isSeen, crossesOver, age } =
+    props;
   // The next message would stop the animation otherwise
   const [appearedFor] = useState(age);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -62,7 +65,18 @@ const Message = memo((props: MessageModalProps) => {
             {text}
           </p>
         </div>
-        {showTime && <div className="mx-1 mt-1 text-xs text-muted">{sentAt}</div>}
+        {/* On one line, so that nothing moves for it below the latest message */}
+        {(showTime || isSeen) && (
+          <div className={`mx-1 mt-1 text-xs text-muted ${isLast ? '' : 'mb-1'}`}>
+            {showTime && sentAt}
+            {isSeen && (
+              <span className="animate-fade">
+                {showTime && ' · '}
+                Seen
+              </span>
+            )}
+          </div>
+        )}
       </div>
       {!showTime && (
         <div

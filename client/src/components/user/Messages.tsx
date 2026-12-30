@@ -18,9 +18,14 @@ import {
   getSavedConversations,
   saveConversations,
 } from 'components/messages/savedConversations';
-import MessagesSocket, { ATTEMPTS_UNTIL_NOTICE, sendEvent } from 'components/messages/socket';
+import MessagesSocket, {
+  ATTEMPTS_UNTIL_NOTICE,
+  sendEvent,
+  sendTyping,
+} from 'components/messages/socket';
 import UserCard, { UserCardProps } from 'components/messages/UserCard';
 import usePendingMessages, { type Pending } from 'components/messages/usePendingMessages';
+import { useTypingSignal, useTypingUsers } from 'components/messages/useTyping';
 import Notice from 'components/Notice';
 import {
   headingClassName,
@@ -60,7 +65,9 @@ type MessagesAction =
   | { type: 'SET_RECENT_CONVERSATIONS'; conversations: UserCardProps[] }
   | { type: 'SET_INITIAL_CONVERSATIONS'; conversations: UserCardProps[] }
   | { type: 'SET_RECIPIENT'; recipient: UserCardProps | null }
-  | { type: 'FROM_SELF' | 'FROM_USER'; message: MessageProps }
+  | { type: 'FROM_SELF'; message: MessageProps }
+  | { type: 'FROM_USER'; message: MessageProps; isRead: boolean }
+  | { type: 'SEEN'; convid: string; lastId: number }
   | { type: 'MARK_READ_MESSAGES'; convid: string; unread?: number }
   | { type: 'LOAD_OLDER'; convid: string }
   | { type: 'OLDER_FAILED'; convid: string; before: number }
@@ -187,6 +194,12 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   };
   const pendingMessages = usePendingMessages({ transmit, refresh });
   const { pending } = pendingMessages;
+  const [typingUsers, setTypingUser] = useTypingUsers();
+  const typingSignal = useTypingSignal(({ convid, to }, typing) => {
+    if (ws?.readyState === 1 && userId) sendTyping(ws, { convid, to, from: userId, typing });
+  });
+  const latestSignal = useRef(typingSignal);
+  latestSignal.current = typingSignal;
   const latestPending = useRef(pendingMessages);
   latestPending.current = pendingMessages;
 
@@ -199,9 +212,13 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     [pending, recipient?.id]
   );
 
+  /** Whether the latest messages of the open conversation are there, not older ones. */
+  const isFollowing = useRef(true);
+
   const setRecipient = useCallback(
     (recipient: UserCardProps | null) => {
       setDrafting(false);
+      if (recipient?.id !== latest.current.recipient?.id) latestSignal.current.stop();
       dispatch({ type: 'SET_RECIPIENT', recipient });
     },
     [dispatch]
@@ -240,15 +257,39 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     return close;
   }, [canConnect, connect, close]);
 
+  /** Whether somebody can see what comes in, others are told that they did. */
+  const isReading = useCallback(() => isFollowing.current && !document.hidden, []);
+
+  const markAsRead = useCallback(
+    ({ convid, id }: { convid: string; id: number }) => {
+      if (ws?.readyState !== 1) return;
+      const to = parseInt(localStorage.getItem('userID')!);
+      sendEvent(ws, EventType.MARK_AS_READ, { convid, to, from: id });
+    },
+    [ws]
+  );
+
+  /** What was unread when it opened, and what came in while nobody was looking or offline. */
+  const readOpenConversation = useCallback(() => {
+    const open = findConversation(latest.current);
+    if (open?.unread && isReading()) markAsRead(open);
+  }, [isReading, markAsRead]);
+
+  const setFollowing = useCallback(
+    (value: boolean) => {
+      isFollowing.current = value;
+      readOpenConversation();
+    },
+    [readOpenConversation]
+  );
+
+  useEffect(() => {
+    document.addEventListener('visibilitychange', readOpenConversation);
+    return () => document.removeEventListener('visibilitychange', readOpenConversation);
+  }, [readOpenConversation]);
+
   useEffect(() => {
     if (!ws) return;
-
-    const markAsRead = ({ convid, id }: UserCardProps) =>
-      sendEvent(ws, EventType.MARK_AS_READ, {
-        convid,
-        to: parseInt(localStorage.getItem('userID')!),
-        from: id,
-      });
 
     const handleMessage = (message: MessageProps) => {
       const { recipient, conversations } = latest.current;
@@ -257,16 +298,17 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       // the same, which would be lost.
       if (message.id && conversation?.messages.some(({ id }) => id === message.id)) return;
 
-      if (message.from === parseInt(localStorage.getItem('userID')!))
-        latestPending.current.confirm(message);
-      dispatch({ type: message.fromSelf ? 'FROM_SELF' : 'FROM_USER', message });
+      const isMine = message.from === parseInt(localStorage.getItem('userID')!);
+      const isRead = !isMine && message.from === recipient?.id && isReading();
+      if (isMine) latestPending.current.confirm(message);
+      else setTypingUser(message.from, false);
+      if (message.fromSelf) dispatch({ type: 'FROM_SELF', message });
+      else dispatch({ type: 'FROM_USER', message, isRead });
       if (message.to === parseInt(localStorage.getItem('userID')!)) {
         const name = conversation?.displayname || conversation?.username || message.fromUser;
         setAnnouncement(`${name}: ${message.content}`);
       }
-      if (!message.fromSelf && recipient && conversation?.id === recipient.id) {
-        markAsRead(conversation);
-      }
+      if (isRead) markAsRead({ convid: message.convid, id: message.from });
     };
 
     ws.onopen = () => {
@@ -296,10 +338,13 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
         latestPending.current.reconcile(before, conversations);
         dispatch({ type: 'SET_INITIAL_CONVERSATIONS', conversations });
         // What came in while there was no connection is on the screen now
-        const open = conversations.find(({ id }) => id === latest.current.recipient?.id);
-        if (open?.unread) markAsRead(open);
+        readOpenConversation();
       } else if (event.event === EventType.MARK_AS_READ && event.respRead) {
         dispatch({ type: 'MARK_READ_MESSAGES', ...event.respRead });
+      } else if (event.event === EventType.SEEN && event.seen) {
+        dispatch({ type: 'SEEN', ...event.seen });
+      } else if (event.event === EventType.TYPING && event.typing) {
+        setTypingUser(event.typing.from, event.typing.typing);
       }
     };
 
@@ -316,7 +361,16 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       setLive(false);
       reconnect();
     };
-  }, [ws, dispatch, reconnect, resetAttempts]);
+  }, [
+    ws,
+    dispatch,
+    reconnect,
+    resetAttempts,
+    isReading,
+    markAsRead,
+    readOpenConversation,
+    setTypingUser,
+  ]);
 
   useEffect(() => {
     if (!isLive || !userId) return;
@@ -335,8 +389,15 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     };
   }, []);
 
-  const write = (text: string) => {
+  const setText = (text: string) => {
     if (recipient) setDrafts((drafts) => ({ ...drafts, [recipient.id]: text }));
+  };
+
+  const write = (text: string) => {
+    setText(text);
+    if (!recipient || !conversation || recipient.id === userId) return;
+    if (text.trim()) typingSignal.type({ convid: conversation.convid, to: recipient.id });
+    else typingSignal.stop();
   };
 
   const send = (content: string) => {
@@ -344,7 +405,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     // The one in `conversations` knows the id of a conversation that was just started
     const convid =
       conversations.find(({ id }) => id === recipient.id)?.convid ?? recipient.convid ?? '';
-    write('');
+    setText('');
+    typingSignal.reset();
     pendingMessages.send({ to: recipient.id, convid, content }, isLive);
   };
 
@@ -450,9 +512,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
           >
             {conversations.map((user) => (
               <UserCard
-                convid={user.convid ?? ''}
                 user={user}
                 isOpen={user.id === recipient?.id}
+                isTyping={!!typingUsers[user.id]}
                 setRecipient={setRecipient}
                 key={user.convid}
               />
@@ -503,7 +565,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
               olderStatus={hasOlder ? state.older[convid] : undefined}
               onLoadOlder={loadOlder}
               name={recipient.displayname || recipient.username}
+              isTyping={!!typingUsers[recipient.id]}
               onRetry={retry}
+              onFollow={setFollowing}
             />
             <MessageInputBox
               key={`input-${recipient.id}`}
@@ -587,16 +651,16 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
     }
 
     case 'FROM_USER': {
-      const { message } = action;
+      const { message, isRead } = action;
       const existing = conversations.find(({ convid }) => convid === message.convid);
 
       if (existing) {
         // Your own message comes back like this too, maybe after closing the conversation
-        const isRead = existing.id === recipient?.id || message.from !== existing.id;
+        const isUnread = !isRead && message.from === existing.id;
         const conversation = {
           ...existing,
           messages: [...existing.messages, message],
-          unread: isRead ? existing.unread : existing.unread + 1,
+          unread: isUnread ? existing.unread + 1 : existing.unread,
         };
         return {
           ...state,
@@ -615,7 +679,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         photo: message.fromPhoto,
         status: 'ACTIVE',
         username: message.fromUser || recipient?.username || '',
-        unread: isOpen || isAuthor ? 0 : 1,
+        unread: isRead || isAuthor ? 0 : 1,
       };
       return {
         ...state,
@@ -635,6 +699,25 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
           conv.convid === action.convid ? { ...conv, unread: action.unread ?? conv.unread } : conv
         ),
       };
+
+    case 'SEEN': {
+      const { convid, lastId } = action;
+      const isNew = ({ id, from, read }: MessageProps, by: number) =>
+        !read && id > 0 && id <= lastId && from !== by;
+      return {
+        ...state,
+        conversations: conversations.map((conv) =>
+          conv.convid === convid && conv.messages.some((message) => isNew(message, conv.id))
+            ? {
+                ...conv,
+                messages: conv.messages.map((message) =>
+                  isNew(message, conv.id) ? { ...message, read: true } : message
+                ),
+              }
+            : conv
+        ),
+      };
+    }
 
     case 'LOAD_OLDER':
       return { ...state, older: { ...state.older, [action.convid]: 'loading' } };

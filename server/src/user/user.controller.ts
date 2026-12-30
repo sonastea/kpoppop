@@ -9,6 +9,7 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  ParseBoolPipe,
   ParseIntPipe,
   ParseUUIDPipe,
   Post,
@@ -179,6 +180,17 @@ export class UserController {
     if (id) user = await this.userService.updateProfile({ id }, data);
     if (discordId) user = await this.userService.updateProfile({ discordId }, data);
     return res.json(user);
+  }
+
+  /** Whether to show when messages were seen, which works in both directions. */
+  @UseGuards(SessionGuard)
+  @SkipThrottle()
+  @Put('show_seen')
+  async setShowSeen(
+    @Session() session: Record<string, any>,
+    @Body('showSeen', ParseBoolPipe) showSeen: boolean
+  ): Promise<{ success: boolean }> {
+    return { success: await this.userService.setShowSeen(session.passport.user, showSeen) };
   }
 
   /** For the badge in the nav. The chat server marks messages as read, in the same database. */

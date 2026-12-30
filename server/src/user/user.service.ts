@@ -59,10 +59,14 @@ type ChatMessage = {
 const messageColumns = Prisma.sql`m.id, m."convId"::text AS convid, m."recipientId" AS "to",
   m."userId" AS "from", m.content, m."createdAt", m."fromSelf", m.read`;
 
-/** The database has a bigint, which can't be sent as JSON. */
-const withNumericId = (message: ChatMessage): ChatMessage => ({
+/**
+ * The database has a bigint, which can't be sent as JSON. Nobody can see what was seen when one of
+ * the users in the conversation turned that off, the chat server does the same.
+ */
+const toSend = (message: ChatMessage, users: { showSeen: boolean }[]): ChatMessage => ({
   ...message,
   id: Number(message.id),
+  read: message.read && users.every(({ showSeen }) => showSeen),
 });
 
 const visibleMemes: Prisma.MemeWhereInput = { active: true, flagged: false };
@@ -219,7 +223,7 @@ export class UserService {
 
     const conversations = await this.prisma.conversation.findMany({
       where: { users: { some: { id: user.id } } },
-      select: { convid: true, users: { select: UserCardData } },
+      select: { convid: true, users: { select: { ...UserCardData, showSeen: true } } },
     });
     const ids = conversations.map(({ convid }) => convid);
     const [messages, unread] = await Promise.all([
@@ -240,17 +244,20 @@ export class UserService {
     ]);
 
     const messagesOf = new Map<string, ChatMessage[]>(ids.map((id) => [id, []]));
-    for (const message of messages) messagesOf.get(message.convid).push(withNumericId(message));
+    for (const message of messages) messagesOf.get(message.convid).push(message);
     const unreadOf = new Map(unread.map(({ convId, _count }) => [convId, _count]));
 
     return conversations
-      .map(({ convid, users }) => ({
+      .map(({ convid, users }) => {
         // Only you are in the one with notes to yourself
-        ...(users.find(({ id }) => id !== user.id) ?? users[0]),
-        convid,
-        messages: messagesOf.get(convid),
-        unread: unreadOf.get(convid) ?? 0,
-      }))
+        const { showSeen, ...card } = users.find(({ id }) => id !== user.id) ?? users[0];
+        return {
+          ...card,
+          convid,
+          messages: messagesOf.get(convid).map((message) => toSend(message, users)),
+          unread: unreadOf.get(convid) ?? 0,
+        };
+      })
       .filter(({ messages }) => messages.length > 0);
   }
 
@@ -269,7 +276,7 @@ export class UserService {
         convId: convid,
         convid: { users: { some: whereSessionUser(sessionUser) } },
       },
-      select: { id: true },
+      select: { id: true, convid: { select: { users: { select: { showSeen: true } } } } },
     });
     if (!found) return;
 
@@ -281,7 +288,7 @@ export class UserService {
         WHERE id = ${found.id} AND "convId" = ${convid}::uuid
       )
       ORDER BY m."createdAt" DESC, m.id DESC LIMIT ${OLDER_MESSAGES}`;
-    return messages.reverse().map(withNumericId);
+    return messages.reverse().map((message) => toSend(message, found.convid.users));
   }
 
   async getUserProfile(where: UserIdentifier): Promise<any> {
@@ -290,6 +297,7 @@ export class UserService {
         where: { id: where.id },
         select: {
           ...UserProfileData,
+          showSeen: true,
 
           socialMedias: {
             select: {
@@ -305,6 +313,7 @@ export class UserService {
           user: {
             select: {
               ...UserProfileData,
+              showSeen: true,
 
               socialMedias: {
                 select: {
@@ -317,6 +326,14 @@ export class UserService {
       });
       return discordUser.user;
     }
+  }
+
+  async setShowSeen(sessionUser: UserIdentifier, showSeen: boolean): Promise<boolean> {
+    const { count } = await this.prisma.user.updateMany({
+      where: whereSessionUser(sessionUser),
+      data: { showSeen },
+    });
+    return count > 0;
   }
 
   async updateProfile(where: UserIdentifier, data: Prisma.UserUpdateInput): Promise<any> {
