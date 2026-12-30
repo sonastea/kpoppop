@@ -23,7 +23,8 @@
   --shell: 100%;
   /* The crowd behind the page starts next to the nav, which would be hard to read on top of it */
   --crowd-left: calc((100% - min(100%, var(--shell))) / 2 + var(--rail));
-  --crowd-height: min(46vh, 27rem);
+  /* The people are as wide as the screen, so wide screens need more to fit their lights */
+  --crowd-height: min(30vh, max(16rem, 17vw));
 
   @media (width >= 40rem) {
     --top-nav: calc(64px + env(safe-area-inset-top));
@@ -72,8 +73,10 @@
   /* What is still loading, which nothing else shows the shape of */
   --skeleton: color-mix(in srgb, var(--ink) 7%, var(--page));
   /* The people behind the page */
-  --crowd-far: color-mix(in srgb, var(--accent) 13%, var(--page));
-  --crowd-near: color-mix(in srgb, var(--accent) 27%, var(--page));
+  --crowd-far: color-mix(in srgb, var(--accent) 10%, var(--page));
+  --crowd-near: color-mix(in srgb, var(--accent) 20%, var(--page));
+  /* Never as bright as what the page is about */
+  --crowd-opacity: 0.82;
 }
 
 [data-theme='dark'] {
@@ -93,8 +96,9 @@
   --error: #ff9494;
   --danger: #c92a2a;
   --skeleton: var(--raised);
-  --crowd-far: color-mix(in srgb, var(--primary) 13%, var(--page));
-  --crowd-near: color-mix(in srgb, black 45%, var(--page));
+  --crowd-far: color-mix(in srgb, var(--primary) 9%, var(--page));
+  --crowd-near: color-mix(in srgb, black 30%, var(--page));
+  --crowd-opacity: 0.74;
 }
 
 @theme inline {
@@ -318,6 +322,7 @@
 /* Fades out into the page, however high the screen is */
 .crowd {
   mask-image: linear-gradient(transparent, black 35%);
+  opacity: var(--crowd-opacity);
 }
 
 /* A photocard that catches the light. Follows the hover of its link. */

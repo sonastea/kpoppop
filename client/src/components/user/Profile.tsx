@@ -203,7 +203,8 @@ const Profile = () => {
       {isEmpty && <Crowd />}
       <div
         // Leaves space for the crowd below the text
-        className={`relative min-h-screen-mobile w-full md:border-r ${isEmpty ? 'pb-[50vh]' : ''}`}
+        className={`relative min-h-screen-mobile w-full md:border-r
+          ${isEmpty ? 'pb-(--crowd-height)' : ''}`}
       >
         <div className={isEmpty ? `pb-4 ${overCrowdClassName}` : ''}>
           <ProfileHeader

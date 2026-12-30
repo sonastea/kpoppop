@@ -4,7 +4,8 @@ import { reducesMotion } from 'utils/motion';
 import { LightstickBody, LightstickDefs, LightstickLight, Nine } from './Lightstick';
 
 const WIDTH = 1600;
-const HEIGHT = 440;
+/** Ends below their shoulders, so that it's mostly their lights. */
+const HEIGHT = 380;
 
 /** Between 0 and 1. Always the same for a number, so that nobody moves between renders. */
 const random = (seed: number) => {
@@ -202,7 +203,8 @@ const PersonWithBanner = ({ fan: { x, y, scale, seed }, text = 'kpoppop' }: Bann
       ))}
       <path
         d={`M${-98 - wider}-104Q0-94 ${98 + wider}-106L${96 + wider}-58Q0-46 ${-96 - wider}-57Z`}
-        className="fill-once"
+        // Lighter behind small text, to keep it readable
+        className={wider ? 'fill-once-400' : 'fill-once'}
       />
       <text
         y="-66"
@@ -237,10 +239,10 @@ const Layer = ({ children, className = '' }: { children: ReactNode; className?: 
 
 /**
  * The middle of the crowd is in the middle of this, so it moves left when this starts further left.
- * The right end of a wide banner is 1.295 times the height of the crowd away from the middle, and
+ * The right end of a wide banner is 1.5 times the height of the crowd away from the middle, and
  * this leaves 1.5rem next to it.
  */
-const BANNER_IN_VIEW = 'left-[min(0px,100%-var(--crowd-height)*2.59-3rem)]';
+const BANNER_IN_VIEW = 'left-[min(0px,100%-var(--crowd-height)*3-3rem)]';
 
 type CrowdProps = {
   className?: string;
@@ -288,7 +290,8 @@ const Crowd = ({ className = '', banner }: CrowdProps) => {
         h-(--crowd-height) overflow-hidden ${className}`}
     >
       <div className={`absolute inset-y-0 right-0 ${banner ? BANNER_IN_VIEW : 'left-0'}`}>
-        <Layer>
+        {/* Fainter than the people, whose lights need to stay clear */}
+        <Layer className="opacity-73 dark:opacity-68">
           <defs>
             <linearGradient id="crowd-haze" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0.15" stopColor="#ff5fa2" stopOpacity="0" />
@@ -323,7 +326,7 @@ const Crowd = ({ className = '', banner }: CrowdProps) => {
         <Layer className="fill-(--fan) [--fan:var(--crowd-far)]">
           <defs>
             <radialGradient id="crowd-glow">
-              <stop offset="0.25" stopColor="#ff5fa2" stopOpacity="0.55" />
+              <stop offset="0.25" stopColor="#ff5fa2" stopOpacity="0.38" />
               <stop offset="1" stopColor="#ff5fa2" stopOpacity="0" />
             </radialGradient>
             {/* Too small to see what is inside of the flower */}

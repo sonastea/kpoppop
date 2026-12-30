@@ -93,10 +93,7 @@ const CopyButton = () => {
 
 const ContactUs = () => (
   // Phones have less space for the crowd, and only need to scroll past the lights in front
-  <div
-    className="relative min-h-screen-mobile max-lg:pb-(--crowd-height) max-md:pb-38
-      max-md:[--crowd-height:17rem]"
-  >
+  <div className="relative min-h-screen-mobile max-lg:pb-(--crowd-height) max-md:pb-32">
     <Crowd banner={ADDRESS} />
     <div
       className={`${overCrowdClassName} gap-x-12 px-5 pt-8 pb-3 max-md:after:h-8 md:px-10

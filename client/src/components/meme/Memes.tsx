@@ -57,7 +57,10 @@ const FeedStatus = (props: FeedStatusProps) => {
   const showsCrowd = hasReachedEnd || (isEmpty && hasFailed);
 
   return (
-    <div role="status" className={showsCrowd ? 'min-h-[75vh]' : ''}>
+    <div
+      role="status"
+      className={showsCrowd ? 'min-h-[min(60vh,calc(var(--crowd-height)+14rem))]' : ''}
+    >
       <div
         className={`px-4 text-muted sm:px-6 ${
           showsCrowd ? `pt-12 pb-4 ${overCrowdClassName}` : 'bg-page py-5'
