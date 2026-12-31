@@ -1,0 +1,92 @@
+name: Server
+on:
+  push:
+    branches: ['master']
+    paths: ['.github/workflows/server.yml', 'server/**']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Like 2.0.0, major, minor or patch. Follows from the commits when empty.'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # Without a cache, every release changes the lockfile that it would depend on
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          # npm unpacks more than twice as fast when it doesn't write many files at once
+          UV_THREADPOOL_SIZE: 1
+
+      - name: Generate the Prisma client
+        run: npx prisma generate
+
+      - name: Check types
+        run: npx tsc --noEmit
+
+      - name: Test
+        # Leaves one CPU alone otherwise, which can be half of them
+        run: npm test -- --maxWorkers=100%
+
+  # Apart from the tests, so that no dependency can write to the repository
+  release-server:
+    needs: test-server
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    # One at a time, so that two of them never release the same version. The others wait, instead of
+    # only the last one.
+    concurrency:
+      group: server-release
+      queue: max
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Can be newer than what was tested
+          ref: master
+          # The version follows from the commits since the last release
+          fetch-depth: 0
+
+      - name: Install node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # What is pushed with the token of GitHub doesn't start this again
+      - name: Release the next version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          tested=$(git rev-parse "$GITHUB_SHA:server")
+          current=$(git rev-parse HEAD:server)
+          if [ "$tested" != "$current" ]; then
+            echo "::warning::The server changed in the meantime, so nothing was released. The next run does that."
+            # That one doesn't know about the version that somebody asked for
+            [ -z "$VERSION" ]
+            exit
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node server/scripts/release.mjs "$VERSION"
+          git push origin HEAD:master

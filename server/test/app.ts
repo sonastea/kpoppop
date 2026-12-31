@@ -4,7 +4,6 @@ import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { execFileSync } from 'child_process';
 import { NextFunction, Request, Response } from 'express';
 import { readFileSync } from 'fs';
 import { PrismaPGlite } from 'pglite-prisma-adapter';
@@ -25,6 +24,7 @@ import { configureSessions } from 'src/sessions';
 import { UserController } from 'src/user/user.controller';
 import { UserService } from 'src/user/user.service';
 import request from 'supertest';
+import { inject } from 'vitest';
 
 type SessionUser = { id?: number; discordId?: string };
 
@@ -38,8 +38,7 @@ export const createApp = async ({
   hasSessions?: boolean;
 } = {}) => {
   const database = new PGlite();
-  const schema = ['migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma'];
-  await database.exec(execFileSync('npx', ['prisma', ...schema, '--script'], { encoding: 'utf8' }));
+  await database.exec(inject('schema'));
   // Not in the schema, because Prisma doesn't know about triggers
   const triggers = 'prisma/migrations/20261231030000_count_meme_likes/migration.sql';
   await database.exec(readFileSync(triggers, 'utf8'));

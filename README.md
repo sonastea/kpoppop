@@ -64,15 +64,21 @@ Reference for creating [ssl certificate](https://stackoverflow.com/questions/101
 
 ## Releasing the server
 
-pm2 shows the version of `server/package.json`, so release before you deploy:
+pm2 shows the version of `server/package.json`. After a push to `master` that changes `server/`, GitHub
+runs the tests and commits the next version. Wait for that before you pull on the server, and pull it
+yourself before you push again.
+
+To choose the version, use "Run workflow" of the Server workflow on GitHub, or release before you push:
 
 ```sh
-cd server && npm run release
+cd server
+npm run release            # The next version
+npm run release -- 2.0.0   # Or this one. `major`, `minor` and `patch` work as well
 ```
 
-It runs the tests, and commits the next version. That follows from the commits to `server/` since the
-last release: a breaking change (`feat!:` or `BREAKING CHANGE:`) is a major one, `feat` a minor one,
-and `fix`, `perf`, `refactor` and `build` a patch. Building warns about commits that aren't released.
+The next version follows from the commits to `server/` since the last release: a breaking change
+(`feat(server)!:` or `BREAKING CHANGE:`) is a major one, `feat` a minor one, and `fix`, `perf`,
+`refactor` and `build` a patch. Building warns about commits that aren't released.
 
 ## nginx
 

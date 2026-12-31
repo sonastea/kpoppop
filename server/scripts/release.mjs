@@ -1,6 +1,7 @@
 // Keeps the version, which is what pm2 shows, in line with the commits since the last release:
-//   npm run release    sets the next version and commits it
-//   --check            only warns when there is something to release, on every build
+//   npm run release             sets the next version and commits it
+//   npm run release -- 2.0.0    or the one you want, `major`, `minor` and `patch` work as well
+//   --check                     only warns when there is something to release, on every build
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -25,10 +26,22 @@ const nextVersion = (version, part) => {
   return numbers.map((n, i) => (i < index ? n : i === index ? n + 1 : 0)).join('.');
 };
 
+/** The version that somebody asked for. */
+const chosenVersion = (version, choice) => {
+  if (ORDER.includes(choice)) return nextVersion(version, choice);
+  if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(choice))
+    throw new Error(`"${choice}" has to be like 2.0.0, or one of ${ORDER.join(', ')}.`);
+  const [from, to] = [version, choice].map((version) => version.split('.').map(Number));
+  const changed = to.findIndex((n, i) => n !== from[i]);
+  if (changed < 0 || to[changed] < from[changed])
+    throw new Error(`${choice} has to be higher than ${version}.`);
+  return choice;
+};
+
 const findRelease = () => {
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const isRelease = '--grep=^chore\\(server\\): release v';
-  const last = git('log', '-1', '--format=%H', '-E', isRelease).trim();
+  // Not with `--grep`, which also finds commits that only mention a release below their subject
+  const [, last] = /^(\w+) chore\(server\): release v/m.exec(git('log', '--format=%H %s')) ?? [];
   if (!last) throw new Error('There is no earlier release to compare with.');
   const range = `${last}..HEAD`;
   const commits = git('log', '--format=%B%x00', range, '--', '.', ':!test')
@@ -51,7 +64,15 @@ if (process.argv.includes('--check')) {
     // Without git, like in a container, there is nothing to compare with
   }
 } else {
-  const { version, commits, next } = findRelease();
+  const { version, commits, next: following } = findRelease();
+  const choice = process.argv[2];
+  let next = following;
+  try {
+    if (choice) next = chosenVersion(version, choice);
+  } catch ({ message }) {
+    console.error(message);
+    process.exit(1);
+  }
   if (!next) {
     console.log(`Nothing to release since v${version}.`);
   } else if (git('status', '--porcelain', '--', '.').trim()) {
@@ -59,7 +80,8 @@ if (process.argv.includes('--check')) {
     process.exitCode = 1;
   } else {
     const options = { cwd: root, stdio: 'inherit' };
-    execFileSync('npm', ['version', next, '--no-git-tag-version'], options);
+    const flags = ['--no-git-tag-version', '--ignore-scripts'];
+    execFileSync('npm', ['version', next, ...flags], options);
     const message = `chore(server): release v${next}`;
     git('commit', '-m', message, '--', 'package.json', 'package-lock.json');
     console.log(`${message}, with ${commits.length} commit(s) since v${version}`);
