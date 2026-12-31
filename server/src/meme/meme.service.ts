@@ -2,6 +2,11 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { PrismaService } from '../database/prisma.service';
 import { Meme, Prisma } from '@prisma/client';
 import { whereSessionUser } from '../auth/session-user';
+import { UserProfileData } from '../user/user.service';
+import { visibleMemes } from './visible-memes';
+
+/** How many comments to send at a time. */
+const COMMENTS = 30;
 
 @Injectable()
 export class MemeService {
@@ -39,23 +44,13 @@ export class MemeService {
 
   /** The most liked posts, and the newest ones first when they have as many likes. */
   async popular(take: number) {
-    const liked = await this.prisma.userMemeLike.groupBy({
-      by: ['memeId'],
-      where: { meme: { active: true, flagged: false } },
-      _count: { memeId: true },
-      orderBy: [{ _count: { memeId: 'desc' } }, { memeId: 'desc' }],
+    const totals = await this.prisma.memeLikeTotal.findMany({
+      where: { likes: { gt: 0 }, meme: visibleMemes },
+      orderBy: [{ likes: 'desc' }, { memeId: 'desc' }],
       take,
+      select: { likes: true, meme: { select: { id: true, title: true, url: true } } },
     });
-    const memes = await this.prisma.meme.findMany({
-      where: { id: { in: liked.map(({ memeId }) => memeId) }, active: true, flagged: false },
-      select: { id: true, title: true, url: true },
-    });
-    const memeOf = new Map(memes.map((meme) => [meme.id, meme]));
-
-    return liked.flatMap(({ memeId, _count }) => {
-      const meme = memeOf.get(memeId);
-      return meme ? [{ ...meme, likes: _count.memeId }] : [];
-    });
+    return totals.map(({ meme, likes }) => ({ ...meme, likes }));
   }
 
   async totalLikes(params: { where: Prisma.MemeWhereUniqueInput }) {
@@ -116,16 +111,24 @@ export class MemeService {
     return this.prisma.comment.count({ where: { memeId, active: true } });
   }
 
-  async comments(params: {
-    where: Prisma.MemeWhereUniqueInput;
-    select: Prisma.MemeSelect;
-  }): Promise<any> {
-    const { where, select } = params;
-    const meme = await this.prisma.meme.findUnique({
-      where,
-      select,
+  /**
+   * The newest comments, or the ones before another comment. It doesn't have to be there anymore.
+   * Selecting them with the post would load all of them first, `take` only applies after that.
+   */
+  async comments(memeId: number, before?: number) {
+    return this.prisma.comment.findMany({
+      where: { memeId, active: true, id: { lt: before } },
+      orderBy: { id: 'desc' },
+      take: COMMENTS,
+      select: {
+        id: true,
+        text: true,
+        createdAt: true,
+        updatedAt: true,
+        edited: true,
+        user: { select: UserProfileData },
+      },
     });
-    return meme;
   }
 
   async commentMeme(params: {

@@ -50,6 +50,9 @@ model Meme {
   title     String         @db.VarChar(320)
   url       String?
   path      String?
+  /// How large the picture shows. Not there for the ones that are older than this, or can't be read.
+  width     Int?
+  height    Int?
   resource  MemeResource
   authorId  Int
   active    Boolean        @default(true)
@@ -61,6 +64,7 @@ model Meme {
   removedAt DateTime?      @db.Timestamptz()
   author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
   likes     UserMemeLike[]
+  likeTotal MemeLikeTotal?
   comments  Comment[]      @relation("CommentsForMeme")
   reports   ReportMeme[]   @relation("MemeForReport")
 
@@ -80,7 +84,7 @@ model Comment {
   updatedAt     DateTime?       @updatedAt @db.Timestamptz()
   ReportComment ReportComment[]
 
-  @@index([memeId])
+  @@index([memeId, id])
 }
 
 model SocialMedia {
@@ -171,6 +175,16 @@ model UserMemeLike {
 
   @@unique([userId, memeId])
   @@index([memeId])
+}
+
+/// How many likes a post has, to find the ones with the most without counting all of them. Triggers on
+/// `UserMemeLike` keep this up to date, so nothing else should write to it.
+model MemeLikeTotal {
+  meme   Meme @relation(fields: [memeId], references: [id], onDelete: Cascade)
+  memeId Int  @id
+  likes  Int
+
+  @@index([likes, memeId])
 }
 
 enum Role {

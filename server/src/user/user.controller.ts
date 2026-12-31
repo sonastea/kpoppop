@@ -211,6 +211,16 @@ export class UserController {
     return this.userService.getUserCard({ id });
   }
 
+  /** For scrolling down on a profile, which only comes with the newest posts. */
+  @Get('id-:id/memes')
+  @SkipThrottle()
+  async getMemesBefore(
+    @Param('id', ParseIdPipe) id: number,
+    @Query('before', ParseIdPipe) before: number
+  ): Promise<any> {
+    return this.userService.getMemes(id, before);
+  }
+
   @Get(':name')
   @SkipThrottle()
   async getUser(@Param('name', { schema: text }) username: string): Promise<any> {

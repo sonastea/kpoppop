@@ -46,6 +46,7 @@ const ROUTES: [Method, string][] = [
   ['get', '/user/messages/:text'],
   ['get', '/user/exists-:text'],
   ['get', '/user/id-:id'],
+  ['get', '/user/id-:id/memes?before=6'],
   ['get', '/user/:text'],
   ['put', '/user/add_social'],
   ['delete', '/user/delete_social'],

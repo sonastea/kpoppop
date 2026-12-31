@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, ParseIntPipe, PipeTransform } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Optional,
+  ParseIntPipe,
+  PipeTransform,
+} from '@nestjs/common';
 import { MAX_ID } from 'src/validation';
 
 /**
@@ -8,8 +14,14 @@ import { MAX_ID } from 'src/validation';
 @Injectable()
 export class ParseIdPipe implements PipeTransform {
   private readonly parseInt = new ParseIntPipe();
+  private readonly isOptional: boolean;
+
+  constructor(@Optional() { optional = false }: { optional?: boolean } = {}) {
+    this.isOptional = optional;
+  }
 
   async transform(value: string): Promise<number> {
+    if (this.isOptional && value === undefined) return;
     const id = await this.parseInt.transform(value, { type: 'custom' });
     if (id < 1 || id > MAX_ID) throw new BadRequestException('Validation failed (ID is expected)');
     return id;

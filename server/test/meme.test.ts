@@ -137,6 +137,57 @@ describe('Popular posts', () => {
   });
 });
 
+test('The most liked posts are right after any mix of likes and moderation', async () => {
+  const which = fc.nat({ max: 3 });
+  const step = fc.oneof(
+    fc.record({ type: fc.constantFrom('like', 'unlike'), which, user: which }),
+    fc.record({ type: fc.constantFrom('toggle', 'delete'), which })
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.array(step, { maxLength: 25 }), async (steps) => {
+      await app.reset();
+      const users: User[] = [];
+      for (const name of 'abcd') users.push(await app.createUser(name, { role: 'MODERATOR' }));
+      const posts: number[] = [];
+      for (const { id } of users) posts.push((await app.createMeme(id)).id);
+      const liked = new Map(posts.map((id) => [id, new Set<number>()]));
+      const hidden = new Set<number>();
+
+      // At once, as far as they are about something else
+      await Promise.all(
+        posts.map(async (id, index) => {
+          for (const step of steps.filter(({ which }) => which === index)) {
+            const as = users['user' in step ? step.user : 0];
+            if (step.type === 'like') {
+              await app.send('put', `/meme/like/${id}`, { as });
+              liked.get(id)?.add(as.id);
+            } else if (step.type === 'unlike') {
+              await app.send('delete', `/meme/like/${id}`, { as });
+              liked.get(id)?.delete(as.id);
+            } else if (step.type === 'toggle') {
+              await app.send('put', `/meme/toggle/${id}`, { as });
+              if (!hidden.delete(id)) hidden.add(id);
+            } else {
+              await app.prisma.userMemeLike.deleteMany({ where: { memeId: id } });
+              await app.prisma.meme.delete({ where: { id } });
+              liked.delete(id);
+              return;
+            }
+          }
+        })
+      );
+
+      const expected = [...liked]
+        .map(([id, { size }]) => [id, size])
+        .filter(([id, likes]) => likes > 0 && !hidden.has(id))
+        .sort(([a, likesOfA], [b, likesOfB]) => likesOfB - likesOfA || b - a);
+      const { body } = await app.send('get', '/meme/popular');
+      expect(body.map(({ id, likes }) => [id, likes])).toEqual(expected);
+    }),
+    { numRuns: 40 }
+  );
+}, 60_000);
+
 describe('Likes', () => {
   test('Can be added once and removed', async () => {
     const { id } = await app.createMeme(korra.id);
@@ -234,6 +285,50 @@ describe('Comments', () => {
     expect(body.comments.map(({ text }) => text)).toEqual(['second', 'first']);
     expect(body.comments[1].user).toMatchObject({ username: 'other' });
     expect(body._count.comments).toBe(2);
+  });
+
+  test('Come with the newest ones, and the others follow without gaps or repeats', async () => {
+    const { id: memeId } = await app.createMeme(korra.id);
+    const { id: another } = await app.createMeme(korra.id);
+    // All at the same time, and some of them hidden or below another post
+    await app.prisma.comment.createMany({
+      data: Array.from({ length: 80 }, (_, i) => ({
+        text: `${i}`,
+        userId: other.id,
+        memeId: i % 8 === 0 ? another : memeId,
+        active: i % 8 !== 1,
+        createdAt: new Date(0),
+      })),
+    });
+    const expected = Array.from({ length: 80 }, (_, i) => i)
+      .filter((i) => i % 8 > 1)
+      .map(String)
+      .reverse();
+
+    const { body } = await app.send('get', `/meme/${memeId}`);
+    expect(body.comments).toHaveLength(30);
+    expect(body._count.comments).toBe(60);
+    const url = `/meme/comment/${memeId}`;
+    const last = body.comments[29].id;
+    const before = async (id: number) =>
+      (await app.send('get', `${url}?before=${id}`)).body.comments;
+    const next = await before(last);
+    expect([...body.comments, ...next].map(({ text }) => text)).toEqual(expected);
+    expect(await before(next[29].id)).toEqual([]);
+
+    // Somebody can delete the last one before the next ones are asked for
+    await app.prisma.comment.delete({ where: { id: last } });
+    expect(await before(last)).toEqual(next);
+    expect((await app.send('get', url)).body.comments[0]).toEqual(body.comments[0]);
+    for (const wrong of ['', '0', 'abc'])
+      expect((await app.send('get', `${url}?before=${wrong}`)).status).toBe(400);
+  });
+
+  test("Can't be seen when the post can't", async () => {
+    const { id } = await app.createMeme(korra.id);
+    await add(other, id);
+    await app.prisma.meme.update({ where: { id }, data: { active: false } });
+    expect((await app.send('get', `/meme/comment/${id}`)).status).toBe(404);
   });
 
   test('Can only be edited and deleted by their author', async () => {

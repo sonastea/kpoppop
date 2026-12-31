@@ -8,13 +8,14 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Session,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { MemeService } from './meme.service';
-import { Comment, Meme, MemeResource, Prisma } from '@prisma/client';
+import { Meme, MemeResource, Prisma } from '@prisma/client';
 import Joi from 'joi';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { SessionGuard } from 'src/auth/guards/session.guard';
@@ -27,10 +28,12 @@ import { UserProfileData } from 'src/user/user.service';
 import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
 import { FileSizeExtValidator } from './pipes/file-size-ext';
 import { ParseIdPipe } from 'src/pipes/parse-id.pipe';
+import { measureImage } from 'src/storage/measure-image';
 import { storeImage } from 'src/storage/store-image';
 import { uploadOptions } from 'src/storage/upload-options';
 import { body, id, MAX_ID, shortText, text } from 'src/validation';
 import { linkPreview } from './link-preview';
+import { visibleMemes } from './visible-memes';
 import { withCounts } from './with-counts';
 
 const photoBaseUrl = 'https://ik.imagekit.io/qxhlbjhesx/';
@@ -67,6 +70,7 @@ export class MemeController {
       {
         title,
         url: photoBaseUrl + (await storeImage(file)),
+        ...measureImage(file.buffer),
         resource: MemeResource.URL,
         authorId,
         flagged: flagged || file.flagged,
@@ -115,16 +119,15 @@ export class MemeController {
         id: true,
         title: true,
         url: true,
+        width: true,
+        height: true,
         createdAt: true,
         likes: {
           where: { user: whereSessionUser(session.passport?.user) },
           select: { userId: true },
         },
       },
-      where: {
-        active: { equals: true },
-        flagged: { equals: false },
-      },
+      where: { ...visibleMemes },
     };
 
     // Not with `cursor`, which skips a post when the last one was hidden in the meantime
@@ -149,67 +152,49 @@ export class MemeController {
   @Header('Content-Type', 'text/html; charset=utf-8')
   async getLinkPreview(@Param('id', ParseIdPipe) id: number): Promise<string> {
     const meme = await this.memeService.post({
-      where: { id, active: { equals: true }, flagged: { equals: false } },
+      where: { id, ...visibleMemes },
       select: { id: true, title: true, url: true, author: { select: { username: true } } },
     });
     if (!meme) throw new NotFoundException('Post not found.');
     return linkPreview(meme as any);
   }
 
+  /** With the newest comments, `getMemeComments` has the ones before them. */
   @Get(':id')
   @SkipThrottle()
   async getMeme(
     @Param('id', ParseIdPipe) id: number,
     @Session() session?: Record<string, any>
   ): Promise<Meme | object> {
-    const meme = await this.memeService.post({
-      where: {
-        id,
-        active: { equals: true },
-        flagged: { equals: false },
-      },
-      select: {
-        author: {
-          select: { id: true, username: true, photo: true },
-        },
-        id: true,
-        title: true,
-        url: true,
-        createdAt: true,
-        likes: {
-          where: { user: whereSessionUser(session.passport?.user) },
-          select: { id: true },
-        },
-        _count: {
-          select: {
-            comments: { where: { active: true } },
-            likes: true,
+    const [meme, comments] = await Promise.all([
+      this.memeService.post({
+        where: { id, ...visibleMemes },
+        select: {
+          author: {
+            select: { id: true, username: true, photo: true },
           },
-        },
-        comments: {
-          orderBy: {
-            createdAt: 'desc',
+          id: true,
+          title: true,
+          url: true,
+          width: true,
+          height: true,
+          createdAt: true,
+          likes: {
+            where: { user: whereSessionUser(session.passport?.user) },
+            select: { id: true },
           },
-          select: {
-            id: true,
-            text: true,
-            createdAt: true,
-            updatedAt: true,
-            edited: true,
-            user: {
-              select: {
-                ...UserProfileData,
-              },
+          _count: {
+            select: {
+              comments: { where: { active: true } },
+              likes: true,
             },
           },
-          where: {
-            active: { equals: true },
-          },
         },
-      },
-    });
+      }),
+      this.memeService.comments(id),
+    ]);
     if (meme === null) return {};
-    return meme;
+    return { ...meme, comments };
   }
 
   @Get('likes/:id')
@@ -248,37 +233,18 @@ export class MemeController {
     return this.memeService.unlikeMeme(id, userId);
   }
 
-  @Throttle({ default: { limit: 15, ttl: seconds(60) } })
-  // @SkipThrottle()
+  @Throttle({ default: { limit: 60, ttl: seconds(60) } })
   @Get('comment/:id')
-  async getMemeComments(@Param('id', ParseIdPipe) memeId: number): Promise<Comment[]> {
-    const meme = await this.memeService.comments({
-      where: { id: memeId },
-      select: {
-        comments: {
-          orderBy: {
-            createdAt: 'desc',
-          },
-          select: {
-            id: true,
-            text: true,
-            createdAt: true,
-            updatedAt: true,
-            edited: true,
-            user: {
-              select: {
-                ...UserProfileData,
-              },
-            },
-          },
-          where: {
-            active: { equals: true },
-          },
-        },
-      },
+  async getMemeComments(
+    @Param('id', ParseIdPipe) memeId: number,
+    @Query('before', new ParseIdPipe({ optional: true })) before?: number
+  ): Promise<any> {
+    const meme = await this.memeService.post({
+      where: { id: memeId, ...visibleMemes },
+      select: { id: true },
     });
     if (!meme) throw new NotFoundException('Post not found.');
-    return meme;
+    return { comments: await this.memeService.comments(memeId, before) };
   }
 
   @Get('comments/:id')

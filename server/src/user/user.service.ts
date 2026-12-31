@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { SessionUser, whereSessionUser } from '../auth/session-user';
 import { PrismaService } from '../database/prisma.service';
+import { visibleMemes } from '../meme/visible-memes';
 import { withCounts } from '../meme/with-counts';
 
 export const UserProfileData: Prisma.UserSelect = {
@@ -31,8 +32,8 @@ const UserCardData = {
   status: true,
 } satisfies Prisma.UserSelect;
 
-/** Enough to fill the screen. */
-const RECENT_MESSAGES = 30;
+/** How many posts of a profile to send at a time. It fills rows of 2, 3 and 4. */
+const PROFILE_MEMES = 24;
 
 /** How many older messages to send at a time. Fewer tell the client that there are no more. */
 const OLDER_MESSAGES = 50;
@@ -60,8 +61,6 @@ const toSend = (message: ChatMessage, users: { showSeen: boolean }[]): ChatMessa
   id: Number(message.id),
   read: message.read && users.every(({ showSeen }) => showSeen),
 });
-
-const visibleMemes: Prisma.MemeWhereInput = { active: true, flagged: false };
 
 @Injectable()
 export class UserService {
@@ -122,29 +121,7 @@ export class UserService {
   async getUser(data: Prisma.UserWhereUniqueInput): Promise<any> {
     const user = await this.prisma.user.findUnique({
       where: data,
-      select: {
-        ...UserProfileData,
-
-        memes: {
-          orderBy: {
-            id: 'desc',
-          },
-          select: {
-            id: true,
-            title: true,
-            url: true,
-          },
-          where: visibleMemes,
-        },
-
-        socialMedias: {
-          select: {
-            uuid: true,
-            title: true,
-            url: true,
-          },
-        },
-      },
+      select: { ...UserProfileData, socialMedias: { select: SocialMediaLinkData } },
     });
 
     if (user === null) {
@@ -156,11 +133,23 @@ export class UserService {
     }
 
     // Selecting `_count` instead would count the posts and likes of every user first
-    const [likedMemes, memes] = await Promise.all([
+    const [memes, total, likedMemes] = await Promise.all([
+      this.getMemes(user.id),
+      this.prisma.meme.count({ where: { ...visibleMemes, authorId: user.id } }),
       this.prisma.userMemeLike.count({ where: { userId: user.id } }),
-      withCounts(this.prisma, user.memes),
     ]);
-    return { ...user, memes, _count: { memes: user.memes.length, likedMemes } };
+    return { ...user, memes, _count: { memes: total, likedMemes } };
+  }
+
+  /** The newest posts of a user, or the ones before another post. */
+  async getMemes(authorId: number, before?: number) {
+    const memes = await this.prisma.meme.findMany({
+      where: { ...visibleMemes, authorId, id: { lt: before } },
+      orderBy: { id: 'desc' },
+      take: PROFILE_MEMES,
+      select: { id: true, title: true, url: true },
+    });
+    return withCounts(this.prisma, memes);
   }
 
   async getUserCard(where: Prisma.UserWhereUniqueInput): Promise<any> {
@@ -183,7 +172,10 @@ export class UserService {
     });
   }
 
-  /** Like the conversations of the chat server, but only with the latest messages of each. */
+  /**
+   * Like the conversations of the chat server, but only with the latest message of each. The site
+   * asks for the ones before it with `getMessagesBefore` when somebody opens one.
+   */
   async getRecentConversations(sessionUser: SessionUser): Promise<any[]> {
     const user = await this.prisma.user.findFirst({
       where: whereSessionUser(sessionUser),
@@ -197,15 +189,14 @@ export class UserService {
     });
     const ids = conversations.map(({ convid }) => convid);
     const [messages, unread] = await Promise.all([
-      // `take` would load every message first, and then leave most of them out
+      // `take` would load every message first, and then leave out all but one
       this.prisma.$queryRaw<ChatMessage[]>`
         SELECT ${messageColumns}
         FROM unnest(${ids}::uuid[]) AS c(convid)
         CROSS JOIN LATERAL (
           SELECT * FROM "Message" WHERE "convId" = c.convid
-          ORDER BY "createdAt" DESC, id DESC LIMIT ${RECENT_MESSAGES}
-        ) m
-        ORDER BY m."createdAt", m.id`,
+          ORDER BY "createdAt" DESC, id DESC LIMIT 1
+        ) m`,
       this.prisma.message.groupBy({
         by: ['convId'],
         where: { recipientId: user.id, read: false, fromSelf: false, convId: { in: ids } },
@@ -213,22 +204,21 @@ export class UserService {
       }),
     ]);
 
-    const messagesOf = new Map<string, ChatMessage[]>(ids.map((id) => [id, []]));
-    for (const message of messages) messagesOf.get(message.convid).push(message);
+    const latestOf = new Map(messages.map((message) => [message.convid, message]));
     const unreadOf = new Map(unread.map(({ convId, _count }) => [convId, _count]));
 
     return conversations
+      .filter(({ convid }) => latestOf.has(convid))
       .map(({ convid, users }) => {
         // Only you are in the one with notes to yourself
         const { showSeen, ...card } = users.find(({ id }) => id !== user.id) ?? users[0];
         return {
           ...card,
           convid,
-          messages: messagesOf.get(convid).map((message) => toSend(message, users)),
+          messages: [toSend(latestOf.get(convid), users)],
           unread: unreadOf.get(convid) ?? 0,
         };
-      })
-      .filter(({ messages }) => messages.length > 0);
+      });
   }
 
   /**

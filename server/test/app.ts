@@ -6,6 +6,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { execFileSync } from 'child_process';
 import { NextFunction, Request, Response } from 'express';
+import { readFileSync } from 'fs';
 import { PrismaPGlite } from 'pglite-prisma-adapter';
 import { AuthController } from 'src/auth/auth.controller';
 import { AuthService } from 'src/auth/auth.service';
@@ -39,6 +40,9 @@ export const createApp = async ({
   const database = new PGlite();
   const schema = ['migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma'];
   await database.exec(execFileSync('npx', ['prisma', ...schema, '--script'], { encoding: 'utf8' }));
+  // Not in the schema, because Prisma doesn't know about triggers
+  const triggers = 'prisma/migrations/20261231030000_count_meme_likes/migration.sql';
+  await database.exec(readFileSync(triggers, 'utf8'));
   const prisma = new PrismaClient({ adapter: new PrismaPGlite(database) });
 
   const module = await Test.createTestingModule({

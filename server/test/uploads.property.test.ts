@@ -6,6 +6,7 @@ import * as firebase from 'firebase-admin';
 import { request as httpRequest } from 'http';
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, type TestApp } from './app';
+import { png } from './images';
 import { badReply, createOutside, json, type Reply, within } from './outside';
 
 let app: TestApp;
@@ -59,7 +60,7 @@ const mockServers = (
     if (host === 'detector') {
       const isRight =
         path === '/v1/models/private_detector:predict' &&
-        JSON.parse(body).instances[0].b64 === PICTURE.toString('base64');
+        JSON.parse(body).instances[0].b64 === picture.toString('base64');
       return isRight ? detector : json({ error: 'Malformed request' }, 400);
     }
     const { searchParams } = new URL(path, 'http://storage');
@@ -88,10 +89,15 @@ const mockServers = (
 const probability = (value: unknown) => json({ predictions: [[value, 0]] });
 const FINE = probability(0);
 
-type Upload = { filename?: string; contentType?: string; flagged?: boolean };
+type Upload = { filename?: string; contentType?: string; flagged?: boolean; picture?: Buffer };
 const upload = async (
   as: { id: number },
-  { filename = 'meme.png', contentType = 'image/png', flagged = false }: Upload = {}
+  {
+    filename = 'meme.png',
+    contentType = 'image/png',
+    flagged = false,
+    picture = PICTURE,
+  }: Upload = {}
 ) =>
   within(
     5000,
@@ -100,7 +106,7 @@ const upload = async (
       .field('title', 'Meme')
       .field('url', '')
       .field('flagged', `${flagged}`)
-      .attach('file', PICTURE, { filename, contentType })
+      .attach('file', picture, { filename, contentType })
   );
 const feed = async () => (await app.send('post', '/meme/posts', { body: { cursor: 0 } })).body;
 
@@ -305,6 +311,20 @@ describe('The storage', () => {
       { numRuns: 60 }
     );
   }, 60_000);
+});
+
+test('Posts say how large their picture is, unless that is unknown', async () => {
+  const korra = await app.createUser('korra');
+  for (const [picture, size] of [
+    [png(1080, 1350), { width: 1080, height: 1350 }],
+    [PICTURE, { width: null, height: null }],
+  ] as const) {
+    mockServers(FINE, { picture });
+    const { status, body } = await upload(korra, { picture });
+    expect(status).toBe(201);
+    expect((await feed())[0]).toMatchObject({ id: body.id, ...size });
+    expect((await app.send('get', `/meme/${body.id}`)).body).toMatchObject(size);
+  }
 });
 
 test('Needs a session, before anything is sent to others', async () => {

@@ -46,6 +46,36 @@ describe('Profiles', () => {
     expect(memes[0]._count).toEqual({ comments: 0, likes: 2 });
   });
 
+  test('Come with the newest posts, and have the others for whoever scrolls down', async () => {
+    const korra = await app.createUser('korra');
+    const other = await app.createUser('other');
+    const post = { title: 'Meme', url: 'a.png', resource: 'URL' as const, authorId: korra.id };
+    const hidden = { ...post, active: false };
+    await app.prisma.meme.createMany({
+      data: Array.from({ length: 60 }, (_, i) =>
+        i % 10 === 0 ? hidden : i % 10 === 1 ? { ...post, authorId: other.id } : post
+      ),
+    });
+    const visible = await app.prisma.meme.findMany({
+      where: { authorId: korra.id, active: true },
+      orderBy: { id: 'desc' },
+    });
+    await app.send('put', `/meme/like/${visible[47].id}`, { as: other });
+
+    const { body } = await app.send('get', '/user/korra');
+    expect(body.memes).toHaveLength(24);
+    expect(body._count.memes).toBe(48);
+    const before = async (id: number) =>
+      (await app.send('get', `/user/id-${korra.id}/memes?before=${id}`)).body;
+    const next = await before(body.memes[23].id);
+    expect([...body.memes, ...next].map(({ id }) => id)).toEqual(visible.map(({ id }) => id));
+    expect(Object.keys(next[0])).toEqual(Object.keys(body.memes[0]));
+    expect(next[23]._count).toEqual({ comments: 0, likes: 1 });
+    expect(await before(next[23].id)).toEqual([]);
+    for (const query of ['', '?before=', '?before=0', '?before=abc'])
+      expect((await app.send('get', `/user/id-${korra.id}/memes${query}`)).status).toBe(400);
+  });
+
   test.each(['exists', 'id'])('Look up who to message with %s', async (by) => {
     const { id } = await app.createUser('korra', { password: 'hash', displayname: 'Korra' });
     const lookup = async (value: string | number) =>
@@ -256,7 +286,7 @@ describe('Messages', () => {
     expect(await count({ discordId: 'nobody' })).toEqual({ count: 0 });
   });
 
-  test('List the latest messages of your own conversations', async () => {
+  test('List your own conversations with their latest message', async () => {
     const { korra, asami, bolin, talk, say } = await setUp();
     const { convid } = await talk(korra.id, asami.id);
     const { convid: other } = await talk(asami.id, bolin.id);
@@ -272,10 +302,8 @@ describe('Messages', () => {
       { id: asami.id, convid, username: 'asami', status: 'ACTIVE', unread: 35 },
     ]);
     const { messages } = conversations[0];
-    expect(messages.map(({ content }) => content)).toEqual(
-      Array.from({ length: 30 }, (_, i) => `${i + 10}`)
-    );
-    expect(messages[29]).toEqual({
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toEqual({
       id: expect.any(Number),
       convid,
       to: korra.id,
@@ -319,14 +347,19 @@ describe('Messages', () => {
 
       /** Which messages have been read, according to what this user gets. */
       const seenBy = async (as: { id?: number; discordId?: string }) => {
-        const [{ messages }] = await recent(as);
         const { body } = await app.send(
           'get',
           `/user/messages/${convid}?before=${Number(last.id)}`,
           { as }
         );
         // Both of these have to agree
-        expect(messages.slice(0, 3)).toEqual(body);
+        for (const message of body) {
+          const others = { convId: convid, id: { gt: message.id } };
+          await app.prisma.message.updateMany({ where: others, data: { convId: null } });
+          expect((await recent(as))[0].messages).toEqual([message]);
+          const all = { convId: null };
+          await app.prisma.message.updateMany({ where: all, data: { convId: convid } });
+        }
         return body.map(({ read }) => read);
       };
       return { korra, asami, seenBy };
@@ -410,7 +443,7 @@ describe('Messages', () => {
     ])('Page through all messages %s', async (_, sameTime) => {
       const { korra, convid, ids } = await setUpHistory(130, sameTime);
       const { messages } = (await recent(korra))[0];
-      expect(messages.map(({ id }) => id)).toEqual(ids.slice(-30));
+      expect(messages.map(({ id }) => id)).toEqual(ids.slice(-1));
 
       const seen = messages.map(({ id }) => id);
       const sizes = [];
@@ -421,7 +454,7 @@ describe('Messages', () => {
         seen.unshift(...body.map(({ id }) => id));
       } while (sizes[sizes.length - 1] === 50);
 
-      expect(sizes).toEqual([50, 50, 0]);
+      expect(sizes).toEqual([50, 50, 29]);
       expect(seen).toEqual(ids);
     });
 
