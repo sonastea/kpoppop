@@ -13,12 +13,14 @@ import { CaptchaService } from 'src/auth/captcha.service';
 import { DiscordController } from 'src/auth/discord.controller';
 import { DiscordAuthService } from 'src/auth/discord.service';
 import { LocalSerializer } from 'src/auth/serializers/local.serializer';
+import { DiscordStrategy } from 'src/auth/strategies/discord.strategy';
 import { LocalStrategy } from 'src/auth/strategies/local.strategy';
 import { PrismaService } from 'src/database/prisma.service';
 import { configureHttp } from 'src/http';
 import { LimitsService } from 'src/limits/limits.service';
 import { MemeController } from 'src/meme/meme.controller';
 import { MemeService } from 'src/meme/meme.service';
+import { configureSessions } from 'src/sessions';
 import { UserController } from 'src/user/user.controller';
 import { UserService } from 'src/user/user.service';
 import request from 'supertest';
@@ -26,7 +28,14 @@ import request from 'supertest';
 type SessionUser = { id?: number; discordId?: string };
 
 /** The real controllers, guards and queries on an in-memory Postgres. */
-export const createApp = async ({ limit }: { limit?: number } = {}) => {
+export const createApp = async ({
+  limit,
+  hasSessions,
+}: {
+  limit?: number;
+  /** The real ones, with a cookie. The `session` header doesn't work then. */
+  hasSessions?: boolean;
+} = {}) => {
   const database = new PGlite();
   const schema = ['migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma'];
   await database.exec(execFileSync('npx', ['prisma', ...schema, '--script'], { encoding: 'utf8' }));
@@ -43,6 +52,7 @@ export const createApp = async ({ limit }: { limit?: number } = {}) => {
       DiscordAuthService,
       LocalSerializer,
       LocalStrategy,
+      ...(hasSessions ? [DiscordStrategy] : []),
       MemeService,
       UserService,
       { provide: PrismaService, useValue: prisma },
@@ -56,26 +66,29 @@ export const createApp = async ({ limit }: { limit?: number } = {}) => {
 
   const app = module.createNestApplication<NestExpressApplication>({ logger: false });
   configureHttp(app);
+  if (hasSessions) configureSessions(app);
   // Stands in for express-session: the `session` header says who is logged in
-  app.use((req: Request, _res: Response, next: NextFunction) => {
-    const user = req.get('session');
-    const callback = (done?: () => void) => done?.();
-    Object.assign(req, {
-      session: {
-        regenerate: callback,
-        save: callback,
-        destroy: callback,
-        ...(user && { passport: { user: JSON.parse(user) } }),
-      },
+  else
+    app.use((req: Request, _res: Response, next: NextFunction) => {
+      const user = req.get('session');
+      const callback = (done?: () => void) => done?.();
+      Object.assign(req, {
+        session: {
+          regenerate: callback,
+          save: callback,
+          destroy: callback,
+          ...(user && { passport: { user: JSON.parse(user) } }),
+        },
+      });
+      next();
     });
-    next();
-  });
   // Otherwise supertest listens on another port for each request, until there are none left
   await app.listen(0, '127.0.0.1');
   let requests = 0;
 
   return {
     prisma,
+    server: app.getHttpServer(),
     close: () => app.close(),
     reset: () => prisma.$executeRaw`TRUNCATE "User" RESTART IDENTITY CASCADE`,
 
@@ -95,7 +108,9 @@ export const createApp = async ({ limit }: { limit?: number } = {}) => {
     },
 
     createUser: (username: string, data: Partial<Prisma.UserCreateInput> = {}) =>
-      prisma.user.create({ data: { username, email: `${username}@example.com`, ...data } }),
+      prisma.user.create({
+        data: { username, email: `${username}@example.com`, password: 'hash', ...data },
+      }),
 
     createMeme: (authorId: number, data: Partial<Prisma.MemeUncheckedCreateInput> = {}) =>
       prisma.meme.create({

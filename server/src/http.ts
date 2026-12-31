@@ -1,6 +1,7 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { NextFunction, Request, Response } from 'express';
+import { AbortedUploadFilter } from './filters/aborted-upload.filter';
 import { PrismaExceptionFilter } from './filters/prisma-exception.filter';
 
 /** What every response needs, no matter who asks for it. */
@@ -12,7 +13,11 @@ export const configureHttp = (app: NestExpressApplication) => {
   app.disable('x-powered-by');
   // For parameters with a `schema`
   app.useGlobalPipes(new StandardSchemaValidationPipe());
-  app.useGlobalFilters(new PrismaExceptionFilter(app.getHttpAdapter()));
+  // The last one that fits handles it
+  app.useGlobalFilters(
+    new AbortedUploadFilter(app.getHttpAdapter()),
+    new PrismaExceptionFilter(app.getHttpAdapter())
+  );
 
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.set({

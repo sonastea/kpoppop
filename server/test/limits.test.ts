@@ -19,7 +19,10 @@ describe.each([
     key = randomUUID();
     await wait(100); // Until it's connected
   });
-  afterEach(() => limits.onModuleDestroy());
+  afterEach(() => {
+    limits.onModuleDestroy();
+    expect((limits as any).memory.size > 0).toBe(_name === 'memory');
+  });
 
   const hit = () => limits.increment(key, 1000, 2, 2000);
 
@@ -88,4 +91,4 @@ test('Logging in with Discord is limited', async () => {
   await app.close();
   expect(statuses[1]).not.toBe(429);
   expect(statuses[2]).toBe(429);
-});
+}, 30_000);

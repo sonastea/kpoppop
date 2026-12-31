@@ -57,6 +57,8 @@ model Meme {
   createdAt DateTime       @default(now()) @db.Timestamptz()
   updatedAt DateTime?      @updatedAt @db.Timestamptz()
   updatedBy String?        @ignore
+  /// When its author removed it. Nobody can show it again then.
+  removedAt DateTime?      @db.Timestamptz()
   author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
   likes     UserMemeLike[]
   comments  Comment[]      @relation("CommentsForMeme")

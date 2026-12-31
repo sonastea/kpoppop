@@ -1,6 +1,6 @@
 import { Context, ContextOf, On, Once } from 'necord';
-import { Injectable, Logger } from '@nestjs/common';
-import { minutes } from '@nestjs/throttler';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { minutes, seconds } from '@nestjs/throttler';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -11,14 +11,25 @@ import {
   MessageFlags,
   TextChannel,
 } from 'discord.js';
+import { setTimeout } from 'timers/promises';
 import { LimitsService } from 'src/limits/limits.service';
 import { MemeService } from 'src/meme/meme.service';
+import { MAX_ID } from 'src/validation';
 import { pgListenerProvider } from '../database/pg-listener.service';
 
 type NewMeme = { id: number; title: string; url: string | null; authorId: number };
 
 /** The most that Discord allows. */
 const MAX_TITLE = 256;
+
+/** Discord refuses the whole message when it's too long, blank, or ends in half of an emoji. */
+const titleOf = (title: string) =>
+  title
+    .slice(0, MAX_TITLE)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trim() || 'Untitled';
+
+const isId = (id: number) => Number.isInteger(id) && id >= 1 && id <= MAX_ID;
 
 /** The buttons below a meme, without the one that was used last. */
 const buttons = (used?: string) =>
@@ -43,6 +54,8 @@ const buttons = (used?: string) =>
 @Injectable()
 export class BotGateway {
   private readonly logger = new Logger(BotGateway.name);
+  /** On top of the ones by the library, which are right after each other. */
+  private readonly retryDelays = [seconds(2), seconds(15), minutes(1)];
 
   constructor(
     private readonly client: Client,
@@ -53,25 +66,48 @@ export class BotGateway {
     this.listener.subscriber.notifications.on('new_meme', (meme) => this.askForApproval(meme));
   }
 
-  async askForApproval({ id, title, url, authorId }: NewMeme) {
+  async askForApproval(meme: NewMeme) {
     try {
+      const { id, title, url, authorId } = meme;
       if (!(await this.limits.claim(`new_meme:${id}`, minutes(5)))) return;
       this.logger.log(`Asking for approval of meme ${id}`);
 
       const embed = new EmbedBuilder()
         .setColor('#f45990')
-        .setTitle(title.slice(0, MAX_TITLE))
+        .setTitle(titleOf(title))
         .setImage(url)
         .setURL(url)
         .addFields(
           { name: 'authorId: ', value: `${authorId}`, inline: true },
           { name: 'memeId: ', value: `${id}`, inline: true }
         );
-      const channel = await this.client.channels.fetch(process.env.DISCORD_CHANNEL_ID);
-      await (channel as TextChannel).send({ embeds: [embed], components: [buttons()] });
+      await this.retry(async () => {
+        const channel = await this.client.channels.fetch(process.env.DISCORD_CHANNEL_ID);
+        const message = await (channel as TextChannel).send({
+          embeds: [embed],
+          components: [buttons()],
+          // Discord doesn't post it again when only its response got lost, or when another process
+          // sent it because Redis is down
+          nonce: `meme-${id}`,
+          enforceNonce: true,
+        });
+        if (!message?.id) throw new Error('There is no message');
+      });
     } catch (error) {
-      this.logger.error(`Unable to ask for approval of meme ${id}: ${error.message}`);
+      this.logger.error(`Unable to ask for approval of meme ${meme?.id}: ${error.message}`);
     }
+  }
+
+  private async retry(send: () => Promise<void>) {
+    for (const delay of this.retryDelays) {
+      try {
+        return await send();
+      } catch (error) {
+        this.logger.warn(`Trying again in ${delay}ms: ${error.message}`);
+        await setTimeout(delay);
+      }
+    }
+    await send();
   }
 
   @Once('clientReady')
@@ -95,33 +131,46 @@ export class BotGateway {
   private async moderate(interaction: ButtonInteraction) {
     const { customId } = interaction;
     if (customId !== 'APPROVE' && customId !== 'DENY') return;
-    const reply = (content: string) =>
-      interaction.reply({ content, flags: MessageFlags.Ephemeral });
+    const flags = MessageFlags.Ephemeral;
 
-    // Check if user is authorized to approve or deny the approvals list.
-    const user = (interaction.channel as TextChannel).members.get(interaction.user.id);
-    if (!user?.roles.cache.some(({ name }) => ['Administrator', 'Moderator'].includes(name))) {
-      await reply('You do not have the required role!');
+    // From Discord with every press. Members in its cache can be missing, or have old roles.
+    const member = interaction.inCachedGuild() ? interaction.member : undefined;
+    if (!member?.roles.cache.some(({ name }) => ['Administrator', 'Moderator'].includes(name))) {
+      await interaction.reply({ content: 'You do not have the required role!', flags });
       return;
     }
 
-    const memeId = parseInt(interaction.message.embeds[0].fields[1].value);
-    this.logger.log(`[${user.displayName}:${user.id}] ${customId} memeId:${memeId}`);
+    const field = interaction.message.embeds[0]?.fields.find(({ name }) => /memeId/.test(name));
+    const memeId = Number(field?.value);
+    if (!isId(memeId)) {
+      await interaction.reply({ content: 'It’s unclear which meme this is.', flags });
+      return;
+    }
+
+    // Discord only waits 3 seconds, and the database can take longer. When this fails they see
+    // that it didn't work, so then nothing should change.
+    await interaction.deferUpdate();
+    this.logger.log(`[${member.displayName}:${member.id}] ${customId} memeId:${memeId}`);
     const isApproved = customId === 'APPROVE';
     try {
-      await this.memeService.updateMeme({
-        where: { id: memeId },
-        data: { active: isApproved, flagged: !isApproved },
-      });
+      await this.memeService.setVisible(memeId, isApproved);
     } catch (error) {
-      if (error.code !== 'P2025') throw error;
-      await reply(`Meme ${memeId} doesn’t exist anymore.`);
+      const isKnown = error instanceof HttpException;
+      if (!isKnown) this.logger.error(`Unable to ${customId} meme ${memeId}: ${error.message}`);
+      const content = isKnown
+        ? error.message
+        : `Unable to change meme ${memeId}. Please try again later.`;
+      await interaction.followUp({ content, flags });
       return;
     }
 
-    await interaction.update({
-      content: `${user.displayName} ${isApproved ? 'approved' : 'denied'} memeId: ${memeId}`,
-      components: [buttons(customId)],
-    });
+    const content = `${member.displayName} ${isApproved ? 'approved' : 'denied'} memeId: ${memeId}`;
+    try {
+      await interaction.editReply({ content, components: [buttons(customId)] });
+    } catch (error) {
+      // The message still looks like nobody decided
+      this.logger.error(`Unable to show that ${content}: ${error.message}`);
+      await interaction.followUp({ content, flags });
+    }
   }
 }

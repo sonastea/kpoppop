@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     restoreMocks: true,
+    // Starting the database takes a while when everything does that at once
+    hookTimeout: 60_000,
   },
 });

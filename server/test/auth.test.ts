@@ -225,7 +225,9 @@ describe('Discord', () => {
 
   /** What Discord says about the person who logged in. */
   const mockDiscordUser = (user: { email: string; verified: boolean }) =>
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(user));
+    vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => Response.json({ id: discord.discordId, ...user }));
 
   beforeEach(async () => {
     await app.prisma.discordUser.create({ data: { ...discord, accessToken: 'token' } });
@@ -243,7 +245,7 @@ describe('Discord', () => {
   });
 
   test('Links to your account with the same email', async () => {
-    await app.createUser('korra');
+    await app.createUser('korra', { password: null });
     mockDiscordUser({ email: 'korra@example.com', verified: true });
     const body = { username: 'korra' };
     const response = await app.send('put', '/auth/discord/link', { as: discord, body });
@@ -262,6 +264,40 @@ describe('Discord', () => {
 
     expect(response.body).toEqual({ linked: false });
     expect(await app.prisma.discordUser.findFirst({ where: { userId: korra.id } })).toBeNull();
+  });
+
+  test('Never takes Discord away from an account that has it', async () => {
+    const korra = await app.createUser('korra');
+    const asami = await app.createUser('asami');
+    await app.prisma.discordUser.update({ where: discord, data: { userId: asami.id } });
+    mockDiscordUser({ email: 'korra@example.com', verified: true });
+    const body = { username: 'korra', reset: true };
+    const link = () => app.send('put', '/auth/discord/link', { as: discord, body });
+    expect((await link()).body).toEqual({ linked: false });
+
+    // Or an account away from its Discord
+    await app.prisma.discordUser.update({ where: discord, data: { userId: null } });
+    await app.prisma.discordUser.create({ data: { discordId: 'other', userId: korra.id } });
+    expect((await link()).body).toEqual({ linked: false });
+    const { body: linked } = await app.send('get', '/auth/discord/linked', { as: discord });
+    expect(linked).toMatchObject({ isEmailTaken: true });
+    // They would think that they're logged in
+    expect(linked).not.toHaveProperty('linked');
+    expect(linked).not.toHaveProperty('existing');
+    expect(
+      await app.prisma.discordUser.findUnique({ where: { discordId: 'other' } })
+    ).toMatchObject({ userId: korra.id });
+  });
+
+  test('Ends sessions of a password that the account does not have anymore', async () => {
+    const korra = await app.createUser('korra');
+    const settings = () => app.send('get', '/user/profile/settings', { as: korra });
+    const session = () => app.send('get', '/auth/session', { as: korra });
+    expect([(await settings()).status, (await session()).body.username]).toEqual([200, 'korra']);
+
+    await app.prisma.user.update({ where: { id: korra.id }, data: { password: null } });
+    expect((await settings()).status).toBe(403);
+    expect((await session()).body).toEqual({ message: 'Invalid session.' });
   });
 
   test('Needs a session of Discord, and access to it', async () => {
@@ -289,9 +325,9 @@ describe('Discord', () => {
     expect(await app.prisma.user.count()).toBe(1);
   });
 
-  test('Is never mistaken for the user with the same id', () => {
+  test('Is never mistaken for the user with the same id', async () => {
     const serializer = new LocalSerializer(null, null);
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1 }),
         fc.option(fc.string({ minLength: 1 })),

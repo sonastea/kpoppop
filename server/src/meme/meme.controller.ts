@@ -28,6 +28,7 @@ import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
 import { FileSizeExtValidator } from './pipes/file-size-ext';
 import { ParseIdPipe } from 'src/pipes/parse-id.pipe';
 import { storeImage } from 'src/storage/store-image';
+import { uploadOptions } from 'src/storage/upload-options';
 import { body, id, MAX_ID, shortText, text } from 'src/validation';
 import { linkPreview } from './link-preview';
 import { withCounts } from './with-counts';
@@ -54,7 +55,7 @@ export class MemeController {
   @UseGuards(SessionGuard)
   // @Throttle(300, 10)
   @SkipThrottle()
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', uploadOptions))
   @Post('submit')
   async createMeme(
     @UploadedFile(new FileSizeExtValidator(), new FileNsfwDetector()) file: MulterFileExt,
@@ -345,13 +346,7 @@ export class MemeController {
   @SkipThrottle()
   @Put('hide_meme')
   async hideMeme(@Body('memeId', ParseIdPipe) memeId: number): Promise<any> {
-    return this.memeService.updateMeme({
-      where: { id: memeId },
-      data: {
-        active: false,
-        flagged: true,
-      },
-    });
+    return this.memeService.setVisible(memeId, false);
   }
 
   @UseGuards(SessionGuard, RolesGuard)
@@ -359,13 +354,7 @@ export class MemeController {
   @SkipThrottle()
   @Put('show_meme')
   async showMeme(@Body('memeId', ParseIdPipe) memeId: number): Promise<any> {
-    return this.memeService.updateMeme({
-      where: { id: memeId },
-      data: {
-        active: true,
-        flagged: false,
-      },
-    });
+    return this.memeService.setVisible(memeId, true);
   }
 
   @UseGuards(SessionGuard)

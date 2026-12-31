@@ -11,17 +11,18 @@ import {
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { seconds, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Response } from 'express';
+import Joi from 'joi';
 import { body, name, text } from 'src/validation';
-import { DiscordAuthService } from './discord.service';
-import { DiscordDeniedFilter } from './filters/discord-denied.filter';
+import { DiscordAuthService, verifiedEmailOf } from './discord.service';
+import { DiscordRedirectFilter } from './filters/discord-redirect.filter';
 import { DiscordGuard } from './guards/discord.guard';
 import { SessionGuard } from './guards/session.guard';
 import { SessionUser } from './session-user';
 import { siteUrl } from './site-url';
 
-const LinkBody = body({ username: text.required() });
+const LinkBody = body({ username: text.required(), password: text, reset: Joi.boolean() });
 const RegisterBody = body({ username: name.required(), email: name.required() });
 
 type DiscordSession = { passport: { user: SessionUser } };
@@ -39,13 +40,14 @@ export class DiscordController {
   constructor(private readonly discordService: DiscordAuthService) {}
 
   @UseGuards(DiscordGuard)
+  @UseFilters(DiscordRedirectFilter)
   @Get('login')
   async login() {
     return;
   }
 
   @UseGuards(DiscordGuard)
-  @UseFilters(DiscordDeniedFilter)
+  @UseFilters(DiscordRedirectFilter)
   @Get('redirect')
   @HttpCode(302)
   async redirect(@Res() res: Response) {
@@ -60,31 +62,35 @@ export class DiscordController {
   @HttpCode(200)
   @Get('linked')
   async linked(@Session() session: DiscordSession) {
-    const account = await this.discordService.findOneWithCredentials(discordIdOf(session));
+    const discordId = discordIdOf(session);
+    const account = await this.discordService.findOneWithCredentials(discordId);
     if (account.user) return { linked: true };
 
-    const discordUser = await this.discordService.getCurrentUser(account.accessToken);
-    const linked = await this.discordService.findOneByEmail(discordUser.email);
-    if (linked === true) return { linked };
+    const discordUser = await this.discordService.getCurrentUser(discordId, account.accessToken);
+    const linked = await this.discordService.findOneByEmail(verifiedEmailOf(discordUser));
     return { ...discordUser, SocialType: 'discord', ...linked };
   }
 
   @UseGuards(SessionGuard)
+  // Can be used to try passwords
+  @Throttle({ default: { limit: 10, ttl: seconds(60) } })
   @HttpCode(200)
   @Put('link')
   async link(
     @Session() session: DiscordSession,
-    @Body({ schema: LinkBody }) { username }: { username: string }
+    @Body({ schema: LinkBody })
+    { username, ...proof }: { username: string; password?: string; reset?: boolean }
   ) {
     const discordId = discordIdOf(session);
     const account = await this.discordService.findOneWithCredentials(discordId);
 
     // Only the owner of the account's email may link to it
-    const discordUser = await this.discordService.getCurrentUser(account.accessToken);
-    if (!discordUser.email || !discordUser.verified) return { linked: false };
+    const email = verifiedEmailOf(
+      await this.discordService.getCurrentUser(discordId, account.accessToken)
+    );
+    if (!email) return { linked: false };
 
-    const where = { username, email: discordUser.email };
-    return { linked: await this.discordService.linkUserToDiscord(where, discordId) };
+    return this.discordService.linkUserToDiscord({ username, email }, discordId, proof);
   }
 
   @UseGuards(SessionGuard)

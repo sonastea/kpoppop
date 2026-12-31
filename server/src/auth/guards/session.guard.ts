@@ -20,6 +20,8 @@ export class SessionGuard implements CanActivate {
       select: { status: true },
     });
     if (user?.status === 'BANNED') throw new ForbiddenException(BANNED_MESSAGE);
+    // Their account was deleted, or taken over by the owner of its email
+    if (sessionUser.id && !user) return false;
 
     return true;
   }

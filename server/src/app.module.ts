@@ -1,10 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
-import { MulterModule } from '@nestjs/platform-express';
 import { seconds, ThrottlerModule } from '@nestjs/throttler';
 import * as Joi from 'joi';
-import { memoryStorage } from 'multer';
 import { AuthController } from './auth/auth.controller';
 import { AuthModule } from './auth/auth.module';
 import { CaptchaService } from './auth/captcha.service';
@@ -59,12 +57,6 @@ import { AppController } from './app.controller';
         PORT: Joi.number().required(),
         RECAPTCHA_SECRET: Joi.string().required(),
         REDIS_URL: Joi.string().required(),
-      }),
-    }),
-    MulterModule.registerAsync({
-      useFactory: () => ({
-        storage: memoryStorage(),
-        dest: './files',
       }),
     }),
     PassportModule.register({ session: true }),

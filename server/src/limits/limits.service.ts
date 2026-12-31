@@ -15,6 +15,8 @@ end
 return {hits, redis.call('PTTL', KEYS[1])}`;
 
 const SWEEP_INTERVAL = 60 * 1000;
+/** How long to leave Redis alone after it failed, so that not everybody waits for it. */
+const RETRY_AFTER = 5000;
 
 /**
  * Counts how often something happens. In Redis, because every process of the server has to know,
@@ -26,13 +28,13 @@ export class LimitsService implements ThrottlerStorage, OnModuleDestroy {
   private readonly memory = new Map<string, { hits: number; expiresAt: number }>();
   private sweptAt = Date.now();
   private isFailing = false;
+  private retryAt = 0;
 
   constructor(private readonly redis?: Redis) {
     // Also emitted for every attempt to reconnect
     redis?.on('error', (error) => this.onFailure(error));
     redis?.on('ready', () => {
-      if (this.isFailing) this.logger.log('Redis is back.');
-      this.isFailing = false;
+      this.retryAt = 0;
     });
   }
 
@@ -74,17 +76,27 @@ export class LimitsService implements ThrottlerStorage, OnModuleDestroy {
 
   async reset(key: string) {
     this.memory.delete(key);
-    await this.tryRedis((redis) => redis.del(`limits:${key}`));
+    // Also while it's left alone, or somebody who logged in would still be locked out after that
+    await this.tryRedis((redis) => redis.del(`limits:${key}`), true);
   }
 
   onModuleDestroy() {
     this.redis?.disconnect();
   }
 
-  private async tryRedis<T>(command: (redis: Redis) => Promise<T>): Promise<T | undefined> {
-    if (!this.redis) return undefined;
+  private async tryRedis<T>(
+    command: (redis: Redis) => Promise<T>,
+    isUrgent = false
+  ): Promise<T | undefined> {
+    if (!this.redis || (Date.now() < this.retryAt && !isUrgent)) return undefined;
+    // One finds out if it works again, instead of everybody at once
+    if (this.isFailing) this.retryAt = Date.now() + RETRY_AFTER;
     try {
-      return await command(this.redis);
+      const result = await command(this.redis);
+      if (this.isFailing) this.logger.log('Redis is back.');
+      this.isFailing = false;
+      this.retryAt = 0;
+      return result;
     } catch (error) {
       this.onFailure(error);
       return undefined;
@@ -93,7 +105,8 @@ export class LimitsService implements ThrottlerStorage, OnModuleDestroy {
 
   private onFailure(error: Error) {
     if (!this.isFailing) this.logger.error(`Counting in memory without Redis: ${error.message}`);
-    this.isFailing = this.redis.status !== 'ready';
+    this.isFailing = true;
+    this.retryAt = Date.now() + RETRY_AFTER;
   }
 
   private incrementMemory(

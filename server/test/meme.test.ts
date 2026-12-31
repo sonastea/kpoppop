@@ -1,3 +1,4 @@
+import * as fc from 'fast-check';
 import { User } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createApp, type TestApp } from './app';
@@ -304,3 +305,43 @@ test.each(['ADMIN', 'MODERATOR'] as const)('%s can hide and restore posts', asyn
   expect((await app.send('get', `/meme/${id}`)).body).toMatchObject({ id });
   expect((await app.send('get', '/meme/popular')).body).toMatchObject([{ id, likes: 1 }]);
 });
+
+test('A meme that its author removed is never shown again, whatever moderators do', async () => {
+  const step = fc.constantFrom('remove', 'hide', 'show', 'toggle');
+  await fc.assert(
+    fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 8 }), async (steps) => {
+      await app.reset();
+      const korra = await app.createUser('korra');
+      const moderator = await app.createUser('moderator', { role: 'MODERATOR' });
+      const { id } = await app.createMeme(korra.id);
+      let isRemoved = false;
+      let state = { active: true, flagged: false };
+
+      for (const step of steps) {
+        const { status } = await {
+          remove: () => app.send('put', `/meme/remove/${id}`, { as: korra }),
+          hide: () => app.send('put', '/meme/hide_meme', { as: moderator, body: { memeId: id } }),
+          show: () => app.send('put', '/meme/show_meme', { as: moderator, body: { memeId: id } }),
+          toggle: () => app.send('put', `/meme/toggle/${id}`, { as: moderator }),
+        }[step]();
+
+        const isRefused = isRemoved && (step === 'show' || step === 'toggle');
+        expect(status).toBe(!isRefused ? 200 : step === 'show' ? 409 : 404);
+        if (step === 'remove') isRemoved = true;
+        if (step === 'remove') state = { ...state, active: false };
+        else if (step === 'hide') state = { active: false, flagged: true };
+        else if (!isRefused)
+          state =
+            step === 'show'
+              ? { active: true, flagged: false }
+              : { ...state, active: !state.active };
+
+        expect(await app.prisma.meme.findUnique({ where: { id } })).toMatchObject(state);
+        const { body } = await app.send('get', `/meme/${id}`);
+        expect(body.id).toBe(state.active && !state.flagged ? id : undefined);
+        if (isRemoved) expect(body).toEqual({});
+      }
+    }),
+    { numRuns: 60 }
+  );
+}, 60_000);

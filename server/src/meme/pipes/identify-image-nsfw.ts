@@ -15,8 +15,9 @@ const identifyImageNsfw = async (file: Express.Multer.File): Promise<number | un
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) throw new Error(`Status ${response.status}`);
-    const probability = (await response.json()).predictions?.[0]?.[0];
-    if (typeof probability !== 'number') throw new Error('There is no prediction');
+    const [[probability]] = (await response.json()).predictions;
+    if (typeof probability !== 'number' || probability < 0 || probability > 1)
+      throw new Error('There is no prediction');
     return probability;
   } catch (error) {
     logger.error(`Unable to check an image: ${error.message}`);

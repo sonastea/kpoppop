@@ -1,12 +1,22 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import createPostgresSubscriber from 'pg-listen';
 
+/** What it throws would be an error of the connection, and stop the server. */
+const parse = (payload: string) => {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return undefined;
+  }
+};
+
 @Injectable()
 export class pgListenerProvider implements OnModuleInit {
   private readonly logger = new Logger(pgListenerProvider.name);
   public readonly subscriber = createPostgresSubscriber(
     { connectionString: process.env.DATABASE_URL },
     {
+      parse,
       // Prisma reconnects as well, so the rest keeps working once the database is back
       retryTimeout: Infinity,
       retryInterval: (attempt) => Math.min(500 * 2 ** attempt, 30_000),

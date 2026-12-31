@@ -6,9 +6,19 @@ import {
 } from '@nestjs/common';
 import { DiscordUser as User } from 'passport-discord-auth';
 import { Prisma } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/database/prisma.service';
 
 const LOG_IN_AGAIN = 'Log in with Discord again.';
+
+/** Not as a number, that loses digits and could be the id of somebody else. */
+export const isDiscordId = (id: unknown): id is string =>
+  typeof id === 'string' && /^\d{1,20}$/.test(id);
+
+/** Undefined when they don't have one, or when it could be of somebody else. */
+export const verifiedEmailOf = ({ email, verified }: Partial<User>): string | undefined =>
+  // It's from Discord, so it could be anything
+  (verified as unknown) === true && typeof email === 'string' && email ? email : undefined;
 
 @Injectable()
 export class DiscordAuthService {
@@ -67,41 +77,72 @@ export class DiscordAuthService {
     }
   }
 
-  /** Whether that worked, which it doesn't when there is no such user. */
-  async linkUserToDiscord(where: Prisma.UserWhereUniqueInput, discordId: string): Promise<boolean> {
+  /**
+   * Links to the account with the email that Discord verified. Anybody can register with an email of
+   * somebody else, so whoever has the password has to be the same person. When they don't know it,
+   * `reset` makes the account theirs alone.
+   */
+  async linkUserToDiscord(
+    where: { username: string; email: string },
+    discordId: string,
+    { password, reset }: { password?: string; reset?: boolean }
+  ): Promise<{ linked: boolean; needsPassword?: true }> {
+    const user = await this.prisma.user.findUnique({
+      where: { ...where, discord: null, status: { not: 'BANNED' } },
+      select: { id: true, password: true },
+    });
+    if (!user) return { linked: false };
+    if (user.password && !reset && !(await bcrypt.compare(password ?? '', user.password)))
+      return { linked: false, needsPassword: true };
+
     try {
-      await this.prisma.user.update({
-        where,
-        data: { discord: { connect: { discordId } } },
-        select: { id: true },
-      });
-      return true;
+      await this.prisma.$transaction([
+        // Not when it has a user already, who would be left without it
+        this.prisma.discordUser.update({
+          where: { discordId, user: null },
+          data: { userId: user.id },
+        }),
+        ...(reset
+          ? [this.prisma.user.update({ where: { id: user.id }, data: { password: null } })]
+          : []),
+      ]);
     } catch (err) {
-      if (err.code !== 'P2025') throw err;
-      return false;
+      if (!['P2025', 'P2002'].includes(err.code)) throw err;
+      return { linked: false };
     }
+    // After that, because `SessionStore` deletes the ones that are saved from then on
+    if (reset) {
+      const data = { contains: `"passport":{"user":{"id":${user.id}}}` };
+      await this.prisma.session.deleteMany({ where: { data } });
+    }
+    return { linked: true };
   }
 
-  /** True when that user has a Discord account, otherwise who they are. */
-  async findOneByEmail(email?: string | null): Promise<true | { existing: string } | null> {
-    // Not every account of Discord has one
+  /** Which account has that email, unless they can't use it: it has another Discord, or is banned. */
+  async findOneByEmail(
+    email?: string
+  ): Promise<{ existing: string; hasPassword: boolean } | { isEmailTaken: true } | null> {
     if (!email) return null;
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { username: true, discord: { select: { id: true } } },
+      select: { username: true, password: true, status: true, discord: { select: { id: true } } },
     });
     if (!user) return null;
-    return user.discord ? true : { existing: user.username };
+    if (user.discord || user.status === 'BANNED') return { isEmailTaken: true };
+    return { existing: user.username, hasPassword: user.password !== null };
   }
 
-  async getCurrentUser(accessToken: string): Promise<Partial<User>> {
+  async getCurrentUser(discordId: string, accessToken: string): Promise<Partial<User>> {
     let response: Response;
+    let user: Partial<User>;
     try {
       response = await fetch('https://discord.com/api/v10/users/@me', {
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok && response.status !== 401) throw new Error(`Status ${response.status}`);
+      user = await response.json().catch(() => null);
+      if (response.ok && user?.id !== discordId) throw new Error('It is somebody else, or nobody');
     } catch (error) {
       this.logger.error(`Unable to get a user of Discord: ${error.message}`);
       throw new ServiceUnavailableException();
@@ -120,7 +161,7 @@ export class DiscordAuthService {
       locale,
       mfa_enabled,
       ...sanitized
-    } = await response.json();
+    } = user;
     return sanitized;
   }
 }

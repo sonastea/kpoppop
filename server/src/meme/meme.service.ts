@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { Meme, Prisma } from '@prisma/client';
 import { whereSessionUser } from '../auth/session-user';
@@ -96,15 +96,20 @@ export class MemeService {
     });
   }
 
-  async updateMeme(params: {
-    where: Prisma.MemeWhereUniqueInput;
-    data: Prisma.MemeUpdateInput;
-  }): Promise<Meme> {
-    const { data, where } = params;
-    return this.prisma.meme.update({
-      data,
-      where,
-    });
+  /** What a moderator decided. Showing doesn't work when its author removed it, that is up to them. */
+  async setVisible(id: number, isVisible: boolean): Promise<Meme> {
+    try {
+      return await this.prisma.meme.update({
+        where: { id, ...(isVisible && { removedAt: null }) },
+        data: { active: isVisible, flagged: !isVisible },
+      });
+    } catch (error) {
+      if (error.code !== 'P2025') throw error;
+      const isRemoved = isVisible && (await this.prisma.meme.count({ where: { id } })) > 0;
+      throw isRemoved
+        ? new ConflictException(`Meme ${id} was removed by its author.`)
+        : new NotFoundException(`Meme ${id} doesn’t exist anymore.`);
+    }
   }
 
   async totalComments(memeId: number): Promise<number> {
@@ -167,7 +172,7 @@ export class MemeService {
   async removeMeme(memeId: number, author: Prisma.UserWhereInput): Promise<any> {
     await this.prisma.meme.update({
       where: { id: memeId, author },
-      data: { active: false },
+      data: { active: false, removedAt: new Date() },
       select: { id: true },
     });
     return { memeId, success: true };
@@ -180,9 +185,9 @@ export class MemeService {
   }
 
   async toggleMeme(memeId: number): Promise<any> {
-    const [meme] = await this.prisma.$queryRaw<
-      any[]
-    >`update "Meme" SET "active" = not "active" WHERE "id" = ${memeId} returning "id", "active"`; // eslint-disable-line max-len
+    const [meme] = await this.prisma.$queryRaw<any[]>`
+      update "Meme" SET "active" = not "active"
+      WHERE "id" = ${memeId} AND ("active" OR "removedAt" IS NULL) returning "id", "active"`;
     if (!meme) throw new NotFoundException('Post not found.');
     return meme;
   }

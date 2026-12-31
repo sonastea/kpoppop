@@ -22,7 +22,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor, NoFilesInterceptor } from '@nestjs/platform-express';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Prisma, Role } from '@prisma/client';
 import { Request, Response } from 'express';
@@ -37,6 +37,7 @@ import { PrismaService } from 'src/database/prisma.service';
 import { UserService } from './user.service';
 import { ParseIdPipe } from 'src/pipes/parse-id.pipe';
 import { storeImage } from 'src/storage/store-image';
+import { uploadOptions } from 'src/storage/upload-options';
 import { body, id, name, text } from 'src/validation';
 
 type UpdateProfileData = {
@@ -120,10 +121,13 @@ export class UserController {
 
   @UseGuards(SessionGuard)
   @UseInterceptors(
-    FileFieldsInterceptor([
-      { name: 'banner', maxCount: 1 },
-      { name: 'photo', maxCount: 1 },
-    ])
+    FileFieldsInterceptor(
+      [
+        { name: 'banner', maxCount: 1 },
+        { name: 'photo', maxCount: 1 },
+      ],
+      uploadOptions
+    )
   )
   @HttpCode(200)
   @Post('update_profile')
@@ -139,10 +143,12 @@ export class UserController {
       process.env.NODE_ENV === 'production'
         ? 'https://images.kpoppop.com/'
         : 'https://test.kpoppop.com/';
-    for (const key of ['banner', 'photo'] as const) {
-      const file = files?.[key]?.[0];
-      if (file) data[key] = baseUrl + (await storeImage(file));
-    }
+    await Promise.all(
+      (['banner', 'photo'] as const).map(async (key) => {
+        const file = files?.[key]?.[0];
+        if (file) data[key] = baseUrl + (await storeImage(file));
+      })
+    );
 
     return this.userService.updateProfile(id, data);
   }
@@ -214,7 +220,7 @@ export class UserController {
   @UseGuards(SessionGuard)
   @SkipThrottle()
   @Put('add_social')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(NoFilesInterceptor(uploadOptions))
   async addSocialMediaLink(
     @Session() session: Record<string, any>,
     @Body({ schema: SocialMediaBody }) { title, url }: { title?: string; url: string }
