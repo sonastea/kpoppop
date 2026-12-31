@@ -85,3 +85,18 @@ test('Say so when the API can’t be reached', async () => {
   fireEvent.submit(document.getElementById('loginForm')!);
   expect(await screen.findByText(/^Unable to log in/)).toBeInTheDocument();
 });
+
+test.each([
+  ['?error=discord', true],
+  ['', false],
+  ['?error=<b>Call this number</b>', false],
+])('Says when Discord does not work with "%s"', (search, isShown) => {
+  render(
+    <MemoryRouter initialEntries={[`/login${search}`]}>
+      <Login />
+    </MemoryRouter>,
+    { Context: { user: undefined } }
+  );
+  expect(screen.queryAllByText(/Unable to log in with Discord/)).toHaveLength(isShown ? 1 : 0);
+  expect(screen.queryByText(/Call this number/)).toBeNull();
+});

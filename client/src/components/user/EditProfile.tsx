@@ -10,6 +10,7 @@ import useDelay from 'hooks/useDelay';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
+import { MAX_UPLOAD_SIZE, tooBigGif } from 'utils/meme';
 import { listMotion, smoothly } from 'utils/motion';
 import { Card, ImageField, TextField } from './EditProfileParts';
 import EditProfilePhoto from './EditProfilePhoto';
@@ -28,6 +29,15 @@ const regex = new RegExp(
   '^\\s*https?://(www.)?[-a-zA-Z0-9@:%._+~#=]{1,256}.[a-zA-Z0-9()]{1,6}([-a-zA-Z0-9()@:%_+.~#?&//=]*)'
 );
 const MAX_LINKS = 6;
+/** The widest it's shown. */
+const BANNER_WIDTH = 1920;
+
+/** Compressing a GIF would only leave its first frame. */
+const smallBanner = async (banner: File) => {
+  if (banner.type === 'image/gif') return banner;
+  const { compressImage } = await import('components/meme/CompressImage');
+  return compressImage(banner, BANNER_WIDTH);
+};
 
 type EditProfileData = {
   username: string;
@@ -117,18 +127,25 @@ const EditProfile = () => {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (isAdding) return;
-    const formData = new FormData();
-    formData.append('displayname', displayname);
-    if (banner) formData.append('banner', banner);
-    if (photo) formData.append('photo', photo);
-
     setStatus('saving');
     try {
+      const formData = new FormData();
+      formData.append('displayname', displayname);
+      if (banner) formData.append('banner', await smallBanner(banner));
+      if (photo) formData.append('photo', photo);
+
       const saved = await updateProfile(formData);
+      if (saved.statusCode === 413 || saved.statusCode === 422) {
+        setStatus('editing');
+        toast.error(
+          saved.statusCode === 413 ? 'Pictures can be at most 2 MB each.' : saved.message
+        );
+        return;
+      }
       if (saved.statusCode) throw new Error(saved.message);
       // Also shown in the nav, which is all that is left of this page when they go to another one
-      const { displayname, photo } = saved.user ?? saved;
-      if (user?.id) updateUser({ ...user, displayname, photo });
+      const profile = saved.user ?? saved;
+      if (user?.id) updateUser({ ...user, displayname: profile.displayname, photo: profile.photo });
       // It's in the preview, and reloading would lose it
       if (hasNewLink && !(await addSocial(newLink))) {
         setStatus('editing');
@@ -142,6 +159,12 @@ const EditProfile = () => {
       setStatus('editing');
       toast.error('Unable to save your profile. Please try again.');
     }
+  };
+
+  const pickBanner = (file: File) => {
+    // Only the others get smaller
+    if (file.type === 'image/gif' && file.size > MAX_UPLOAD_SIZE) toast.error(tooBigGif(file));
+    else setBanner(file);
   };
 
   const cancel = () => {
@@ -224,7 +247,7 @@ const EditProfile = () => {
                   name="banner"
                   hint="Wide images fit best"
                   file={banner}
-                  onPick={setBanner}
+                  onPick={pickBanner}
                 />
                 <div className="flex justify-end gap-2 border-t pt-4">
                   <button className={secondaryClassName} type="button" onClick={cancel}>

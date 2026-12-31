@@ -9,9 +9,10 @@ const options = {
   useWebWorker: true,
 };
 
-export const compressImage = async (image: File): Promise<File> => {
+/** At most as wide and high as `maxWidthOrHeight`, when there is one. */
+export const compressImage = async (image: File, maxWidthOrHeight?: number): Promise<File> => {
   try {
-    const compressed = await imageCompression(image, options);
+    const compressed = await imageCompression(image, { ...options, maxWidthOrHeight });
     const file = new File([compressed], image.name, {
       lastModified: image.lastModified,
       type: image.type,

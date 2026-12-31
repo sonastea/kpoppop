@@ -7,6 +7,8 @@ import EditProfile from '../EditProfile';
 import { addSocialMediaLink, fetchUser, fetchUserSettings, updateProfile } from '../UserAPI';
 
 vi.mock('../UserAPI');
+// Browsers do this, not jsdom
+vi.mock('components/meme/CompressImage', () => ({ compressImage: vi.fn(async (image) => image) }));
 
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});

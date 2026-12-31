@@ -6,6 +6,7 @@ import { inputClassName, primaryClassName, widePrimaryClassName } from 'componen
 import useDelay from 'hooks/useDelay';
 import { DragEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
+import { MAX_UPLOAD_SIZE, tooBigGif } from 'utils/meme';
 import { profanityFilter } from 'utils/profanity-filter';
 import { compressImage } from './CompressImage';
 import { submitMeme } from './MemeAPI';
@@ -21,8 +22,6 @@ type MemeFormData = { title: string };
 const MAX_TITLE_CHAR_LENGTH = 320;
 const COMPRESSIBLE = ['image/png', 'image/jpg', 'image/jpeg'];
 const SUPPORTED = ['image/gif', ...COMPRESSIBLE];
-// The API refuses anything larger, and only the others get compressed
-const MAX_GIF_SIZE = 2_000_000;
 
 const moderate = ({ className, probability }: PredictionType) => ({
   postable: className !== 'Porn' || probability <= 0.5,
@@ -89,8 +88,9 @@ const UploadMeme = () => {
       return;
     }
 
-    if (picked.type === 'image/gif' && picked.size > MAX_GIF_SIZE) {
-      setPhotoProblem(`That GIF is ${(picked.size / 1e6).toFixed(1)} MB. It can be at most 2 MB.`);
+    // Only the others get compressed
+    if (picked.type === 'image/gif' && picked.size > MAX_UPLOAD_SIZE) {
+      setPhotoProblem(tooBigGif(picked));
       return;
     }
 
@@ -170,7 +170,8 @@ const UploadMeme = () => {
       if (response.status === 401 || response.status === 403) {
         setProblem('You must be logged in to submit a meme.');
       } else {
-        setProblem(response.status === 422 ? (await response.json()).message : 'Upload failed.');
+        const { message = 'Upload failed.' } = response.status === 422 ? await response.json() : {};
+        setProblem(response.status === 413 ? 'That photo can be at most 2 MB.' : message);
       }
     } catch (err) {
       console.log(err);

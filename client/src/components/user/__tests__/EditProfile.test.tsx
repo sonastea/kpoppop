@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { ToastContainer } from 'react-toastify/unstyled';
 import { fireEvent, render, screen, waitFor } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { compressImage } from 'components/meme/CompressImage';
 import EditProfile from '../EditProfile';
 import {
   addSocialMediaLink,
@@ -14,6 +15,8 @@ import {
 } from '../UserAPI';
 
 vi.mock('../UserAPI');
+// Browsers do this, not jsdom
+vi.mock('components/meme/CompressImage', () => ({ compressImage: vi.fn(async (image) => image) }));
 
 const settings = {
   id: 1,
@@ -34,6 +37,7 @@ const previewedLinks = () =>
 describe('`EditProfile` component', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(compressImage).mockImplementation(async (image) => image);
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     vi.mocked(fetchUserSettings).mockResolvedValue(settings);
     vi.mocked(fetchUser).mockResolvedValue({ _count: { memes: 12, likedMemes: 34 } });
@@ -182,6 +186,40 @@ describe('`EditProfile` component', () => {
     expect(await screen.findByText(/^Unable to save your profile/)).toBeInTheDocument();
     expect(input).toHaveValue('Mock Name');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+  });
+
+  test('A banner gets smaller before it is sent, unless it moves', async () => {
+    const small = new File(['small'], 'new.png', { type: 'image/png' });
+    vi.mocked(compressImage).mockResolvedValue(small);
+    vi.mocked(updateProfile).mockResolvedValue({ statusCode: 413, message: 'File too large' });
+    render(
+      <>
+        <EditProfile />
+        <ToastContainer />
+      </>
+    );
+    const banner = await screen.findByLabelText('Edit banner');
+    const save = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+      return (vi.mocked(updateProfile).mock.lastCall![0] as FormData).get('banner') as File;
+    };
+
+    await userEvent.upload(banner, image);
+    expect((await save()).size).toBe(small.size);
+    expect(compressImage).toHaveBeenCalledExactlyOnceWith(image, 1920);
+    // Also when it's still too big for the API
+    expect(await screen.findByText('Pictures can be at most 2 MB each.')).toBeInTheDocument();
+
+    const gif = new File(['moving'], 'new.gif', { type: 'image/gif' });
+    await userEvent.upload(banner, gif);
+    expect((await save()).size).toBe(gif.size);
+    expect(compressImage).toHaveBeenCalledOnce();
+
+    const huge = new File([new Uint8Array(2_000_001)], 'huge.gif', { type: 'image/gif' });
+    await userEvent.upload(banner, huge);
+    expect(await screen.findByText(/It can be at most 2 MB/)).toBeInTheDocument();
+    expect(screen.queryByText('huge.gif')).toBeNull();
   });
 
   test.each([

@@ -10,6 +10,13 @@ export const memePath = (id: number, title: string) =>
 export const isVideo = (url: string) => /\.mp4$/i.test(url.split(/[?#]/)[0]);
 
 const IMAGEKIT = 'https://ik.imagekit.io/qxhlbjhesx/';
+/** The API refuses anything larger. */
+export const MAX_UPLOAD_SIZE = 2_000_000;
+
+/** Rounded up, so that it's never as big as what is allowed. */
+export const tooBigGif = ({ size }: File) =>
+  `That GIF is ${(Math.ceil(size / 1e5) / 10).toFixed(1)} MB. It can be at most 2 MB.`;
+
 // ImageKit serves the files in here too. This only has the originals, which can be several MB.
 const STORAGE = 'https://images.kpoppop.com/';
 

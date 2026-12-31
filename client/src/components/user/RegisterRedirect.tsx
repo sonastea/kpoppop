@@ -13,15 +13,19 @@ import { Button, Field, FormPage, Redirecting } from './FormParts';
 
 type FormData = {
   username: string;
+  password: string;
   email: string;
 };
 
 type DiscordUserData = {
   existing?: string;
+  hasPassword?: boolean;
+  /** By an account of another Discord. */
+  isEmailTaken?: boolean;
   email: string;
 };
 
-type Step = 'loading' | 'failed' | 'linked' | 'choose' | 'link' | 'create';
+type Step = 'loading' | 'failed' | 'linked' | 'choose' | 'link' | 'reset' | 'create';
 
 const RegisterRedirect = () => {
   const [data, setData] = useState<DiscordUserData>();
@@ -36,6 +40,7 @@ const RegisterRedirect = () => {
     register,
     handleSubmit,
     setError,
+    resetField,
   } = useForm<FormData>();
 
   const isMounted = useRef(false);
@@ -62,7 +67,8 @@ const RegisterRedirect = () => {
       if (!isMounted.current) return;
       if (data.statusCode === 403) {
         if (data.message?.includes('banned')) toast.error(data.message);
-        navigate('/');
+        // Discord ended our access, so asking again doesn't help
+        navigate(data.message?.includes('Discord') ? '/login?error=discord' : '/');
         return;
       }
       if (data.statusCode) throw new Error(data.message);
@@ -93,17 +99,37 @@ const RegisterRedirect = () => {
     else toast.error('Unable to create your account. Please try again later.');
   };
 
-  const linkAccount = async () => {
+  const goTo = (step: Step) => {
+    if (isBusy) return;
+    resetField('password');
+    setStep(step);
+  };
+
+  const linkAccount: SubmitHandler<FormData> = async ({ password }) => {
     if (isBusy) return;
     setBusy(true);
     try {
-      const response = await linkDiscord({ username: data?.existing, email: data?.email });
+      const proof = step === 'reset' ? { reset: true } : { password: password || undefined };
+      const response = await linkDiscord({ username: data?.existing, ...proof });
+      if (response.needsPassword) {
+        setBusy(false);
+        const message = `That’s not the password of ${data?.existing}.`;
+        setError('password', { type: 'manual', message });
+        return;
+      }
+      if (response.statusCode === 429) {
+        setBusy(false);
+        toast.error('That’s too many tries. Please wait a minute.');
+        return;
+      }
       if (!response.linked) throw new Error(response.message);
       setFinished(true);
       goHome();
     } catch {
       setBusy(false);
-      toast.error('Unable to link your accounts. Please try again later.');
+      toast.error('Unable to link your accounts. Please try again.');
+      // It could be linked by now, or not be possible anymore
+      checkLinked();
     }
   };
 
@@ -146,17 +172,35 @@ const RegisterRedirect = () => {
     },
     link: {
       title: `Link ${data?.existing} to Discord?`,
-      text: 'You can log in to it with Discord from then on.',
+      text: data?.hasPassword
+        ? 'Confirm that it’s yours with its password. You can log in with either from then on.'
+        : 'You can log in to it with Discord from then on.',
+    },
+    reset: {
+      title: 'Link it without the password?',
+      text: (
+        <>
+          Whoever uses <b className="text-ink">{data?.existing}</b> now is logged out, and its
+          password stops working. Only your Discord account can log in to it then.
+        </>
+      ),
     },
     create: {
       title: 'Create your account',
-      text: 'You’ll log in to it with Discord.',
+      text:
+        data?.isEmailTaken || data?.existing
+          ? `You’ll log in to it with Discord. Another account uses ${data.email} already, so enter a different email.`
+          : 'You’ll log in to it with Discord.',
     },
   }[step];
 
   return (
     <FormPage title={title} text={text}>
-      <form key={step} className="animate-appear space-y-4" onSubmit={handleSubmit(createAccount)}>
+      <form
+        key={step}
+        className="animate-appear space-y-4"
+        onSubmit={handleSubmit(step === 'create' ? createAccount : linkAccount)}
+      >
         {step === 'choose' && (
           <>
             <Button onClick={() => setStep('link')}>Use this account</Button>
@@ -166,12 +210,30 @@ const RegisterRedirect = () => {
           </>
         )}
 
-        {step === 'link' && (
+        {(step === 'link' || step === 'reset') && (
           <>
-            <Button aria-disabled={isBusy} onClick={linkAccount}>
-              {isBusy ? 'Linking…' : 'Link account'}
+            {step === 'link' && data?.hasPassword && (
+              <Field
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                error={errors.password?.message}
+                {...register('password')}
+              />
+            )}
+            <Button type="submit" aria-disabled={isBusy}>
+              {isBusy ? 'Linking…' : step === 'reset' ? 'Log out others and link' : 'Link account'}
             </Button>
-            <Button secondary aria-disabled={isBusy} onClick={() => !isBusy && setStep('choose')}>
+            {step === 'link' && data?.hasPassword && (
+              <Button secondary aria-disabled={isBusy} onClick={() => goTo('reset')}>
+                I don’t know the password
+              </Button>
+            )}
+            <Button
+              secondary
+              aria-disabled={isBusy}
+              onClick={() => goTo(step === 'reset' ? 'link' : 'choose')}
+            >
               Back
             </Button>
             {finished && <Redirecting done="Accounts linked." />}

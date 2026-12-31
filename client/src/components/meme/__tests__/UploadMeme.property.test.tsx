@@ -154,7 +154,7 @@ test('A title is either sent or explained', async () => {
 });
 
 test('Only a missing session is reported as being logged out', async () => {
-  const status = fc.oneof(fc.constantFrom(401, 403), fc.integer({ min: 400, max: 599 }));
+  const status = fc.oneof(fc.constantFrom(401, 403, 413, 422), fc.integer({ min: 400, max: 599 }));
 
   await fc.assert(
     fc.asyncProperty(status, async (status) => {
@@ -169,7 +169,11 @@ test('Only a missing session is reported as being logged out', async () => {
       fireEvent.submit(document.querySelector('form')!);
 
       const loggedOut = status === 401 || status === 403;
-      const message = status === 422 ? 'Not allowed.' : 'Upload failed.';
+      const messages: Record<number, string> = {
+        413: 'That photo can be at most 2 MB.',
+        422: 'Not allowed.',
+      };
+      const message = messages[status] ?? 'Upload failed.';
       const problem = loggedOut ? 'You must be logged in to submit a meme.' : message;
       expect(await screen.findByText(problem)).toHaveAttribute('role', 'alert');
     })
