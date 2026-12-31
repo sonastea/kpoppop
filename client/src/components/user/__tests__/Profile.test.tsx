@@ -178,6 +178,30 @@ describe('Render profile page according to authentication status', () => {
     expect(link).toHaveAccessibleDescription('1500 likes, 3 comments');
   });
 
+  test('A video has its controls next to the link of its post, and keys for them', async () => {
+    const video = { id: 7, title: 'Dance', url: 'https://ik.imagekit.io/qxhlbjhesx/dance.mp4' };
+    const memes = [{ ...video, _count: { likes: 2, comments: 1 } }];
+    vi.mocked(fetchUser).mockResolvedValue({ ...profile, memes });
+    renderProfile();
+
+    const link = await screen.findByRole('link', { name: 'Dance' });
+    expect(link).toHaveAccessibleDescription('2 likes, 1 comments');
+    const player = screen.getByLabelText<HTMLVideoElement>('Dance');
+    expect(player.tagName).toBe('VIDEO');
+    expect(player.closest('a')).toBeNull();
+
+    const play = vi.spyOn(player, 'play').mockResolvedValue();
+    fireEvent.keyDown(player, { key: 'k' });
+    expect(play).toHaveBeenCalledOnce();
+    expect(player.muted).toBe(true);
+    fireEvent.keyDown(player, { key: 'm' });
+    expect(player.muted).toBe(false);
+    // Those are for the browser
+    expect(fireEvent.keyDown(player, { key: 'm', ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(player, { key: 'ArrowRight' })).toBe(true);
+    expect(player.muted).toBe(false);
+  });
+
   test('Only the thumbnail of the post that is opened takes part in the transition', async () => {
     const memes = [1, 2].map((id) => ({ id, title: `meme ${id}`, url: `/${id}.png` }));
     vi.mocked(fetchUser).mockResolvedValue({ ...profile, memes });

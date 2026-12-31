@@ -13,6 +13,7 @@ import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 import { shortForm } from 'utils/format';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
+import { VIDEO_KEYS, videoKeys } from 'utils/videoKeys';
 import ProfileHeader from './ProfileHeader';
 import { SocialMediaLink } from './SocialMedias';
 import { fetchOlderPosts, fetchUser } from './UserAPI';
@@ -46,7 +47,7 @@ const THUMBNAIL_SIZES =
  * Takes up a square until it has loaded, which is when its real size is known. Only the ones that
  * are a lot higher or wider than the rest are cropped.
  */
-const Thumbnail = ({ url }: { url: string }) => {
+const Thumbnail = ({ id, title, url }: Post) => {
   const [hasFailed, setFailed] = useState(false);
   const className =
     'aspect-[auto_1/1] h-auto max-h-[180cqw] min-h-[50cqw] w-full bg-raised object-cover';
@@ -61,7 +62,12 @@ const Thumbnail = ({ url }: { url: string }) => {
   if (isVideo(url)) {
     return (
       <video
-        className={className}
+        className={`${className} -outline-offset-2`}
+        // Finds it when the post opens, see useMemeThumbnails
+        data-image-id={id}
+        aria-label={title}
+        aria-keyshortcuts={VIDEO_KEYS}
+        onKeyDown={videoKeys}
         controls
         muted
         playsInline
@@ -94,7 +100,8 @@ const Counts = ({ likes, comments }: { likes: number; comments: number }) => (
     aria-hidden
     className="pointer-events-none absolute inset-x-0 top-0 flex justify-center gap-4 bg-linear-to-b
       from-black/70 to-transparent pt-2 pb-8 text-sm text-white opacity-0 transition-opacity
-      duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+      duration-200 group-hover:opacity-100 group-focus-visible:opacity-100
+      group-has-focus-visible:opacity-100"
   >
     <span>
       <FontAwesomeIcon icon={faHeart} className="mr-1 text-once" />
@@ -106,6 +113,39 @@ const Counts = ({ likes, comments }: { likes: number; comments: number }) => (
     </span>
   </div>
 );
+
+const PostCard = ({ post }: { post: Post }) => {
+  const { id, title, url, _count } = post;
+  const link = {
+    href: memePath(id, title),
+    'aria-description': _count && `${_count.likes} likes, ${_count.comments} comments`,
+  };
+  const media = (
+    <div className="@container relative overflow-hidden rounded-photocard">
+      <Thumbnail {...post} />
+      {_count && <Counts {..._count} />}
+    </div>
+  );
+  const name = <span className="line-clamp-2 group-hover:text-accent">{title}</span>;
+
+  // A video has its own controls, which can't be in a link
+  if (isVideo(url))
+    return (
+      <div className="group wrap-anywhere">
+        {media}
+        <a className="mt-2 block rounded-photocard" {...link}>
+          {name}
+        </a>
+      </div>
+    );
+
+  return (
+    <a className="group block space-y-2 rounded-photocard wrap-anywhere" {...link}>
+      {media}
+      {name}
+    </a>
+  );
+};
 
 const screens = [window.matchMedia('(min-width: 640px)'), window.matchMedia('(min-width: 1024px)')];
 const onScreenChange = (callback: () => void) => {
@@ -130,19 +170,8 @@ const Columns = memo(({ posts }: { posts: Post[] }) => {
         <div key={column} className="flex min-w-0 flex-1 flex-col gap-5">
           {posts
             .filter((_, index) => index % columns === column)
-            .map(({ id, title, url, _count }) => (
-              <a
-                key={id}
-                className="group block rounded-photocard wrap-anywhere"
-                href={memePath(id, title)}
-                aria-description={_count && `${_count.likes} likes, ${_count.comments} comments`}
-              >
-                <div className="@container relative overflow-hidden rounded-photocard">
-                  <Thumbnail url={url} />
-                  {_count && <Counts {..._count} />}
-                </div>
-                <span className="mt-2 line-clamp-2 group-hover:text-accent">{title}</span>
-              </a>
+            .map((post) => (
+              <PostCard key={post.id} post={post} />
             ))}
         </div>
       ))}
