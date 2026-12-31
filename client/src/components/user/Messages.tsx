@@ -49,11 +49,12 @@ type MessagesState = {
   recipient: UserCardProps | null;
   conversations: UserCardProps[];
   /**
-   * How much there is to show: `recent` only has the latest messages, which can be out of date.
-   * `all` is what the chat server sent, also after losing the connection. That can still leave out
-   * older messages.
+   * How much there is to show. `saved` is what this tab had, which can be out of date. `latest` only
+   * has the last message of each conversation, and the ones before it once somebody opens one. `all`
+   * is what the chat server sent, also after losing the connection. That can still leave out older
+   * messages.
    */
-  loaded: 'nothing' | 'recent' | 'all';
+  loaded: 'nothing' | 'saved' | 'latest' | 'all';
   /** Which conversations have no messages before the ones that are loaded, by `convid`. */
   complete: Record<string, boolean>;
   /** What is going on with loading older messages, by `convid`. */
@@ -99,11 +100,14 @@ const getInitialState = (userId?: number): MessagesState => {
   return {
     recipient: null,
     conversations: saved ?? [],
-    loaded: saved?.length ? 'recent' : 'nothing',
+    loaded: saved?.length ? 'saved' : 'nothing',
     complete: {},
     older: {},
   };
 };
+
+/** Not before what this tab had. The chat server is about to say what comes after that. */
+const canLoadOlder = (loaded: MessagesState['loaded']) => loaded === 'latest' || loaded === 'all';
 
 const findConversation = ({ conversations, recipient }: MessagesState) =>
   recipient
@@ -213,7 +217,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const conversation = useMemo(() => findConversation(state), [state]);
   const messages = conversation?.messages ?? NO_MESSAGES;
   const convid = conversation?.convid ?? '';
-  const hasOlder = loaded === 'all' && !state.complete[convid] && !!messages[0]?.id;
+  const hasOlder = canLoadOlder(loaded) && !state.complete[convid] && !!messages[0]?.id;
   const pendingHere = useMemo(
     () => pending.filter(({ to }) => to === recipient?.id),
     [pending, recipient?.id]
@@ -235,7 +239,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     const { loaded, complete, older } = latest.current;
     const { convid, messages } = findConversation(latest.current) ?? {};
     const before = messages?.[0]?.id;
-    if (!convid || !before || loaded !== 'all' || complete[convid]) return;
+    if (!convid || !before || !canLoadOlder(loaded) || complete[convid]) return;
     // Also when that response isn't of use anymore
     if (older[convid] === 'loading') return;
 
@@ -608,7 +612,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
       return {
         ...state,
         conversations: [...action.conversations].sort(byLatest),
-        loaded: 'recent',
+        loaded: 'latest',
       };
 
     case 'SET_INITIAL_CONVERSATIONS': {

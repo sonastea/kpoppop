@@ -1,3 +1,4 @@
+import Avatar from 'components/Avatar';
 import * as fc from 'fast-check';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
@@ -5,10 +6,17 @@ import { comment, meme } from 'utils/fixtures';
 import { act, fireEvent, render, screen, user, waitFor, within } from 'utils/test-utils';
 import { expect, test, vi } from 'vitest';
 import type { CommentProps } from '../InteractiveComments';
-import { deleteComment, editComment, fetchMeme, toggleMemeComment } from '../MemeAPI';
+import {
+  deleteComment,
+  editComment,
+  fetchMeme,
+  fetchOlderComments,
+  toggleMemeComment,
+} from '../MemeAPI';
 import Post from '../Post';
 
 vi.mock('../MemeAPI');
+vi.mock('components/Avatar', { spy: true });
 
 const makeComment = (id: number, own: boolean) => ({
   ...comment,
@@ -23,8 +31,8 @@ const shownComments = () =>
     (p) => p.textContent
   );
 
-const renderPost = async (comments: CommentProps[], role = 'USER') => {
-  const _count = { comments: comments.length, likes: 0 };
+const renderPost = async (comments: CommentProps[], role = 'USER', total = comments.length) => {
+  const _count = { comments: total, likes: 0 };
   vi.mocked(fetchMeme).mockResolvedValue({ ...meme, comments, _count });
   render(
     <MemoryRouter initialEntries={['/meme/80085']}>
@@ -233,4 +241,102 @@ test('Any part of the edit button opens the editor, and cancelling undoes it', a
       expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus();
     })
   );
+});
+
+/** Like the API, which has `total` comments and sends this many at a time. */
+const PAGE = 4;
+const makePages = (total: number) => {
+  const all = Array.from({ length: total }, (_, i) => makeComment(total - i, true));
+  vi.mocked(fetchOlderComments)
+    .mockReset()
+    .mockImplementation(async (_, before) => all.filter(({ id }) => id < before).slice(0, PAGE));
+  return all;
+};
+const more = () => screen.queryByRole('button', { name: 'Show more comments' });
+const showMore = async () => {
+  fireEvent.click(more()!);
+  await act(async () => {});
+};
+
+test('Every comment shows up once and in order, whatever is added and deleted meanwhile', async () => {
+  const action = fc.constantFrom('more', 'add', 'delete the last one');
+  await fc.assert(
+    fc.asyncProperty(
+      fc.integer({ min: 0, max: 14 }),
+      fc.array(action, { maxLength: 5 }),
+      async (total, actions) => {
+        const all = makePages(total);
+        await renderPost(all.slice(0, PAGE), 'USER', total);
+        let shown = all.slice(0, PAGE);
+        let next = PAGE;
+        let added = 100;
+
+        for (const action of [...actions, 'more', 'more', 'more', 'more']) {
+          if (action === 'more') {
+            // Never offers something that isn't there
+            expect(more() !== null).toBe(next < total);
+            if (!more()) continue;
+            await showMore();
+            shown = [...shown, ...all.slice(next, next + PAGE)];
+            next += PAGE;
+          } else if (action === 'add') {
+            const comment = makeComment(added++, true);
+            vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(comment));
+            const box = screen.getByPlaceholderText('Add comment');
+            fireEvent.change(box, { target: { value: comment.text } });
+            fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
+            await waitFor(() => expect(box).toHaveValue(''));
+            shown = [comment, ...shown];
+          } else if (shown.length > 0) {
+            vi.mocked(deleteComment).mockResolvedValue({ id: user.id });
+            fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).pop()!);
+            const dialog = await screen.findByRole('dialog');
+            fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+            shown = shown.slice(0, -1);
+          }
+          expect(shownComments()).toEqual(shown.map(({ text }) => text));
+        }
+        expect(more()).toBeNull();
+        expect(screen.queryByText('No comments yet.') !== null).toBe(shown.length === 0);
+      }
+    )
+  );
+});
+
+test('More comments can be asked for again when they won’t load', async () => {
+  const all = makePages(6);
+  vi.mocked(fetchOlderComments).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  await renderPost(all.slice(0, PAGE), 'USER', 6);
+  await showMore();
+  expect(screen.getByRole('alert')).toHaveTextContent('More comments won’t load.');
+  expect(shownComments()).toHaveLength(PAGE);
+
+  const retry = screen.getByRole('button', { name: 'Try again' });
+  retry.focus();
+  fireEvent.click(retry);
+  await waitFor(() => expect(shownComments()).toHaveLength(6));
+  expect(retry).not.toBeInTheDocument();
+  // Instead of the button, which is gone
+  expect(screen.getByRole('region', { name: 'Comments' })).toHaveFocus();
+});
+
+test('Asks for more once, however often the button is clicked', async () => {
+  const all = makePages(12);
+  await renderPost(all.slice(0, PAGE), 'USER', 12);
+  const button = more()!;
+  for (let i = 0; i < 3; i++) fireEvent.click(button);
+  await act(async () => {});
+  expect(fetchOlderComments).toHaveBeenCalledExactlyOnceWith(meme.id, 9);
+  expect(shownComments()).toHaveLength(2 * PAGE);
+});
+
+test('Writing a comment does not render the ones that are there', async () => {
+  await renderPost([makeComment(1, false), makeComment(2, false)]);
+  vi.mocked(Avatar).mockClear();
+  const box = screen.getByPlaceholderText('Add comment');
+  for (const value of ['a', 'ab', 'abc']) fireEvent.change(box, { target: { value } });
+  expect(screen.getByText('3/640')).toBeInTheDocument();
+  const rendered = vi.mocked(Avatar).mock.calls.map(([{ username }]) => username);
+  expect(rendered).not.toContain(comment.user.username);
 });

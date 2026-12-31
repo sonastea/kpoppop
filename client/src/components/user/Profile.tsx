@@ -1,20 +1,21 @@
 import { faImage } from '@fortawesome/free-regular-svg-icons';
-import { faComment, faHeart } from '@fortawesome/free-solid-svg-icons';
+import { faComment, faHeart, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
 import Notice from 'components/Notice';
 import { overCrowdClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
 import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
+import useOlder from 'hooks/useOlder';
 import useStartUpload from 'hooks/useStartUpload';
 import useTitle from 'hooks/useTitle';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 import { shortForm } from 'utils/format';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import ProfileHeader from './ProfileHeader';
 import { SocialMediaLink } from './SocialMedias';
-import { fetchUser } from './UserAPI';
+import { fetchOlderPosts, fetchUser } from './UserAPI';
 
 export type UserProfileData = {
   id: number;
@@ -120,7 +121,7 @@ const columnCount = () => 2 + screens.filter(({ matches }) => matches).length;
  * Masonry where every post has a fixed column. CSS `columns` would balance them again whenever an
  * image loads, which moves posts to other columns.
  */
-const Posts = ({ posts }: { posts: Post[] }) => {
+const Columns = memo(({ posts }: { posts: Post[] }) => {
   const columns = useSyncExternalStore(onScreenChange, columnCount);
 
   return (
@@ -146,6 +147,58 @@ const Posts = ({ posts }: { posts: Post[] }) => {
         </div>
       ))}
     </div>
+  );
+});
+
+type PostsProps = {
+  userId: number;
+  /** The newest ones. */
+  posts: Post[];
+  /** How many there are, also the ones that aren't loaded. */
+  total: number;
+};
+
+const Posts = ({ userId, posts: newest, total }: PostsProps) => {
+  const [posts, setPosts] = useState(newest);
+  const endRef = useRef<HTMLDivElement>(null);
+  const { hasMore, status, loadMore } = useOlder({
+    first: newest,
+    total,
+    fetchBefore: (id) => fetchOlderPosts(userId, id),
+    onLoaded: (older) => setPosts((prev) => [...prev, ...older]),
+  });
+
+  useEffect(() => {
+    // After it fails, only the button tries again
+    if (!hasMore || status) return;
+    // It also tells right away when the end is still close after loading some
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some(({ isIntersecting }) => isIntersecting)) loadMore();
+      },
+      { rootMargin: '1000px' }
+    );
+    observer.observe(endRef.current!);
+    return () => observer.disconnect();
+  }, [hasMore, status]);
+
+  return (
+    <>
+      <Columns posts={posts} />
+      {hasMore && (
+        <div ref={endRef} role="status" className="min-h-20 px-4 pb-12 text-center text-muted">
+          {status === 'loading' && <FontAwesomeIcon icon={faSpinner} spin title="Loading" />}
+          {status === 'failed' && (
+            <>
+              <p>More posts won’t load.</p>
+              <button type="button" className={`${secondaryClassName} mt-4`} onClick={loadMore}>
+                Try again
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </>
   );
 };
 
@@ -230,7 +283,14 @@ const Profile = () => {
             </div>
           )}
         </div>
-        {!isEmpty && <Posts posts={data?.memes ?? []} />}
+        {data && !isEmpty && (
+          <Posts
+            key={data.id}
+            userId={data.id}
+            posts={data.memes ?? []}
+            total={data._count.memes}
+          />
+        )}
       </div>
     </div>
   );

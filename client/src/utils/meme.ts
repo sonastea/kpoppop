@@ -36,10 +36,17 @@ export const resized = (url: string, width: number, height?: number) => {
 /** Small enough to be there almost at once. */
 export const PREVIEW_WIDTH = 64;
 
+type Sized = { url: string; width?: number | null; height?: number | null };
+
 const ratios = new Map<string, number>();
 const measuring = new Map<string, Promise<number | undefined>>();
 
-/** What `mediaRatio` found out before. */
+/** For posts that know how large their picture is, which older ones don't. Saves measuring it. */
+export const rememberRatio = ({ url, width, height }: Sized) => {
+  if (width && height) ratios.set(url, width / height);
+};
+
+/** What `mediaRatio` found out before, or what the post said. */
 export const knownRatio = (url: string) => ratios.get(url);
 
 const measure = (url: string) => {

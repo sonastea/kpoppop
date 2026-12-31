@@ -1,9 +1,18 @@
 import { anonymous, prefetchable, request, requestStatus } from 'utils/api';
+import type { Post } from './Profile';
 
 const user = prefetchable((username: string) =>
   request('GET', `/user/${username}`, undefined, anonymous)
 );
 export const { prefetch: prefetchUser, load: fetchUser } = user;
+
+/** The posts of a user before the one with this id, newest first. Rejects when it doesn't work. */
+export const fetchOlderPosts = async (userId: number, before: number): Promise<Post[]> => {
+  const url = `/user/id-${userId}/memes?before=${before}`;
+  const posts = await request('GET', url, undefined, anonymous);
+  if (!Array.isArray(posts)) throw new Error('Unable to load more posts');
+  return posts;
+};
 
 const settings = prefetchable<void, any>(() => request('GET', '/user/profile/settings'));
 export const { prefetch: prefetchUserSettings, load: fetchUserSettings } = settings;

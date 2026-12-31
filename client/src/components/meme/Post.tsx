@@ -4,9 +4,9 @@ import { useModerationChanges } from 'components/user/ModerationButtons';
 import useReportCommentStore from 'hooks/useReportComment';
 import useReportUserStore from 'hooks/useReportUser';
 import useTitle from 'hooks/useTitle';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { isValidId, mediaRatio } from 'utils/meme';
+import { isValidId, mediaRatio, rememberRatio } from 'utils/meme';
 import type { MemeAction } from './ConfirmationDialog';
 import { rememberLikes } from './hooks/useLikes';
 import InteractiveButtons from './InteractiveButtons';
@@ -75,6 +75,11 @@ const Post = () => {
   const isReportingComment = useReportCommentStore((state) => state.commentId !== null);
   const isReportingUser = useReportUserStore((state) => state.user !== null);
 
+  const changeCount = useCallback(
+    (change: number) => setCommentsAdded((added) => added + change),
+    []
+  );
+
   const missing = hasFailed ? 'This meme won’t load' : 'Meme not found';
   useTitle(loading ? undefined : (!hasFailed && meme?.title) || missing);
 
@@ -86,6 +91,7 @@ const Post = () => {
       try {
         const meme = isValidId(id) ? await fetchMeme(id) : undefined;
         if (meme?.statusCode && meme.statusCode !== 404) throw new Error(meme.message);
+        if (meme?.url) rememberRatio(meme);
         // The comments would move down once the media has downloaded otherwise
         const ratio = meme?.url ? await mediaRatio(meme.url) : undefined;
         // What is known about it can be newer by now
@@ -188,7 +194,8 @@ const Post = () => {
               memeId={parseInt(memeid!, 10)}
               ownerId={meme.author.id}
               comments={meme.comments}
-              onCountChange={(change) => setCommentsAdded((added) => added + change)}
+              total={meme._count.comments}
+              onCountChange={changeCount}
             />
           </div>
         </div>

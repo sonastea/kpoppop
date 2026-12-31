@@ -5,7 +5,7 @@ import { overCrowdClassName, primaryClassName, secondaryClassName } from 'compon
 import throttle from 'lodash/throttle';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
-import { mediaRatio, memePath } from 'utils/meme';
+import { mediaRatio, memePath, rememberRatio } from 'utils/meme';
 import { listMotion } from 'utils/motion';
 import type { MemeAction } from './ConfirmationDialog';
 import { rememberLikes } from './hooks/useLikes';
@@ -30,6 +30,8 @@ type Meme = {
   id: number;
   title: string;
   url: string;
+  width?: number | null;
+  height?: number | null;
   createdAt: string;
   likes: { id: number }[];
   _count: {
@@ -172,6 +174,7 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
         if (!Array.isArray(memes)) throw new Error('Not a list of memes');
         setFailed(false);
         rememberLikes(memes);
+        memes.forEach(rememberRatio);
         // What is on the screen first would move down once their size is known otherwise
         if (cursor === 0) await Promise.all(memes.slice(0, 2).map(({ url }) => mediaRatio(url)));
         if (memes.length === 0) {

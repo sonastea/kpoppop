@@ -1,9 +1,9 @@
 import { MemoryRouter, Route, Routes } from 'react-router';
 import useUploadMeme from 'components/meme/hooks/useUploadMeme';
-import { fireEvent, render, screen } from 'utils/test-utils';
+import { act, fireEvent, render, screen } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import Profile, { type UserProfileData } from '../Profile';
-import { fetchUser } from '../UserAPI';
+import { fetchOlderPosts, fetchUser } from '../UserAPI';
 
 vi.mock('../UserAPI');
 
@@ -98,6 +98,56 @@ describe('Render profile page according to authentication status', () => {
       'meme 5meme 3meme 1',
       'meme 4meme 2',
     ]);
+  });
+
+  test('Scrolling down shows every post once, also after that failed', async () => {
+    const all = Array.from({ length: 10 }, (_, i) => 10 - i).map((id) => ({
+      id,
+      title: `meme ${id}`,
+      url: `/${id}.png`,
+    }));
+    const _count = { memes: 10, likedMemes: 0 };
+    vi.mocked(fetchUser).mockResolvedValue({ ...profile, memes: all.slice(0, 4), _count });
+    vi.mocked(fetchOlderPosts).mockImplementation(async (_, before) =>
+      all.filter(({ id }) => id < before).slice(0, 4)
+    );
+    const { IntersectionObserver } = window;
+    const observing = new Set<() => void>();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        notify: () => void;
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          this.notify = () => callback([{ isIntersecting: true }]);
+        }
+        observe() {
+          observing.add(this.notify);
+        }
+        disconnect() {
+          observing.delete(this.notify);
+        }
+      }
+    );
+    const reachEnd = () => act(async () => observing.forEach((notify) => notify()));
+    const shown = () =>
+      Array.from(document.querySelectorAll('a[href^="/meme/"]'), (link) =>
+        Number(link.getAttribute('href')!.split('/')[2])
+      ).sort((a, b) => b - a);
+    renderProfile();
+    await screen.findByRole('link', { name: 'meme 10' });
+
+    await reachEnd();
+    expect(fetchOlderPosts).toHaveBeenCalledExactlyOnceWith(1, 7);
+    expect(shown()).toEqual([10, 9, 8, 7, 6, 5, 4, 3]);
+
+    vi.mocked(fetchOlderPosts).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await reachEnd();
+    // Only the button tries again
+    expect(observing.size).toBe(0);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
+    expect(shown()).toEqual(all.map(({ id }) => id));
+    expect(observing.size).toBe(0);
+    vi.stubGlobal('IntersectionObserver', IntersectionObserver);
   });
 
   test('Your own empty profile leads to uploading', async () => {

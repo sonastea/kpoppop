@@ -8,7 +8,7 @@ export const findUserIfExists = (username: string) =>
 
 export const fetchUnreadCount = () => request('GET', '/user/messages/unread');
 
-/** Only the latest messages of each conversation. The chat server has more of them. */
+/** Only the last message of each conversation. The chat server has more of them. */
 const recent = prefetchable<void, UserCardProps[] | { statusCode: number }>(() =>
   request('GET', '/user/messages/recent')
 );

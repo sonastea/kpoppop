@@ -1,29 +1,21 @@
 import { useAutoAnimate } from '@formkit/auto-animate/react';
-import Avatar from 'components/Avatar';
-import { inputClassName, primaryClassName } from 'components/styles';
+import { secondaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
-import { ChangeEvent, FormEvent, useCallback, useRef, useState } from 'react';
+import useOlder from 'hooks/useOlder';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { toast } from 'react-toastify/unstyled';
-import { request } from 'utils/api';
 import { listMotion } from 'utils/motion';
 import Comment from './Comment';
-
-export const MAX_COMMENT_CHAR_LENGTH = 640;
-
-const UNABLE_TO_COMMENT = 'Unable to post your comment. Please try again.';
-
-/** Why the comment can't be sent, or undefined when it can. */
-export const commentError = (text: string) => {
-  if (text.trim() === '') return 'Write something first.';
-  if (text.length > MAX_COMMENT_CHAR_LENGTH)
-    return `Your comment can be at most ${MAX_COMMENT_CHAR_LENGTH} characters.`;
-};
+import CommentComposer from './CommentComposer';
+import { fetchOlderComments } from './MemeAPI';
 
 type InteractiveCommentsProps = {
   memeId: number;
   ownerId: number;
+  /** The newest ones. */
   comments: CommentProps[];
+  /** How many there are, also the ones that aren't loaded. */
+  total: number;
   onCountChange?: (change: number) => void;
 };
 
@@ -50,74 +42,57 @@ export type CommentProps = {
 const InteractiveComments = ({
   memeId,
   ownerId,
-  comments: c,
+  comments: newest,
+  total,
   onCountChange,
 }: InteractiveCommentsProps) => {
   const { pathname } = useLocation();
-  const [comments, setComments] = useState<CommentProps[]>(c);
-  const [isCommenting, setIsCommenting] = useState(false);
-  const [comment, setComment] = useState('');
-  const isBlank = comment.trim() === '';
+  const [comments, setComments] = useState(newest);
+  /** The ones that were just posted here. */
+  const posted = useRef(new Set<number>());
   const { user, session } = useAuth();
   const sectionRef = useRef<HTMLElement>(null);
-  const boxRef = useRef<HTMLTextAreaElement>(null);
   const [animate] = useAutoAnimate<HTMLElement>(listMotion);
   const animatedRef = useCallback((section: HTMLElement | null) => {
     sectionRef.current = section;
     animate(section);
   }, []);
 
-  const submitComment = async (e: FormEvent) => {
-    e.preventDefault();
-    if (isCommenting) return;
-    const error = commentError(comment);
-    if (error) {
-      toast.error(error);
-      return;
-    }
+  const { hasMore, status, loadMore } = useOlder({
+    first: newest,
+    total,
+    fetchBefore: (id) => fetchOlderComments(memeId, id),
+    onLoaded: (older) => setComments((prev) => [...prev, ...older]),
+  });
+  const hadMore = useRef(hasMore);
 
-    setIsCommenting(true);
-    try {
-      const data = await request('POST', `/meme/comment/${memeId}`, { comment });
-      if (data.createdAt) {
-        // Unless they're already writing the next one
-        if (!boxRef.current || boxRef.current.value === comment) {
-          setComment('');
-          // It grew with what was written
-          if (boxRef.current) boxRef.current.style.height = '';
-        }
-        setComments((prev) => [data, ...prev]);
-        onCountChange?.(1);
-      } else {
-        toast.error(
-          data.statusCode === 429
-            ? 'You’re commenting too fast. Please wait a moment.'
-            : UNABLE_TO_COMMENT
-        );
-      }
-    } catch {
-      toast.error(UNABLE_TO_COMMENT);
-    }
-    setIsCommenting(false);
-  };
-
-  const removeComment = (id: number) => {
-    // It's still there while it fades out, and its dialog would give the focus back to its button
-    sectionRef.current?.querySelector(`[data-comment="${id}"]`)?.setAttribute('inert', '');
-    setComments((prev) => prev.filter((comment) => comment.id !== id));
-    onCountChange?.(-1);
-    // It has the focus, or its dialog that is closing. When that was closed before the API
-    // responded, it can be anywhere.
-    const focused = document.activeElement ?? document.body;
-    if (focused === document.body || focused.closest(`[data-comment="${id}"], [role="dialog"]`))
+  useEffect(() => {
+    // The button for more is gone now, and the focus with it
+    if (hadMore.current && !hasMore && document.activeElement === document.body)
       sectionRef.current?.focus({ preventScroll: true });
+    hadMore.current = hasMore;
+  }, [hasMore]);
+
+  const addComment = (comment: CommentProps) => {
+    posted.current.add(comment.id);
+    setComments((prev) => [comment, ...prev]);
+    onCountChange?.(1);
   };
 
-  const handleChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
-    e.target.style.height = 'inherit';
-    e.target.style.height = `${e.target.scrollHeight}px`;
-    setComment(e.target.value);
-  };
+  const removeComment = useCallback(
+    (id: number) => {
+      // It's still there while it fades out, and its dialog would give the focus back to its button
+      sectionRef.current?.querySelector(`[data-comment="${id}"]`)?.setAttribute('inert', '');
+      setComments((prev) => prev.filter((comment) => comment.id !== id));
+      onCountChange?.(-1);
+      // It has the focus, or its dialog that is closing. When that was closed before the API
+      // responded, it can be anywhere.
+      const focused = document.activeElement ?? document.body;
+      if (focused === document.body || focused.closest(`[data-comment="${id}"], [role="dialog"]`))
+        sectionRef.current?.focus({ preventScroll: true });
+    },
+    [onCountChange]
+  );
 
   return (
     <section
@@ -139,64 +114,42 @@ const InteractiveComments = ({
           to leave a comment.
         </p>
       ) : (
-        <form className="group flex gap-3 p-4" onSubmit={submitComment}>
-          {user?.username && (
-            <Avatar
-              photo={user.photo}
-              username={user.username}
-              alt=""
-              className="h-10 w-10 shrink-0 rounded-full bg-tint object-cover"
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <textarea
-              ref={boxRef}
-              className={`${inputClassName} min-h-11 resize-none overflow-hidden`}
-              name="comment"
-              aria-label="Add comment"
-              placeholder="Add comment"
-              rows={1}
-              value={comment}
-              onChange={handleChange}
-            />
-            {/* Only once somebody is writing, so that the comments get the space */}
-            <div
-              className={`mt-2 items-center justify-end gap-3 text-sm ${
-                comment === '' && !isCommenting ? 'hidden group-focus-within:flex' : 'flex'
-              }`}
-            >
-              <span
-                className={
-                  comment.length > MAX_COMMENT_CHAR_LENGTH
-                    ? 'font-bold text-error'
-                    : `text-muted ${isBlank ? 'invisible' : ''}`
-                }
-              >
-                {comment.length}/{MAX_COMMENT_CHAR_LENGTH}
-              </span>
-              <button
-                type="submit"
-                className={primaryClassName}
-                aria-disabled={isCommenting || isBlank}
-              >
-                {isCommenting ? 'Posting…' : 'Comment'}
-              </button>
-            </div>
-          </div>
-        </form>
+        <CommentComposer memeId={memeId} onPosted={addComment} />
       )}
 
-      {comments?.length === 0 && <p className="px-4 py-6 text-muted">No comments yet.</p>}
-      {comments?.map((comment) => (
+      {comments.length === 0 && !hasMore && (
+        <p className="px-4 py-6 text-muted">No comments yet.</p>
+      )}
+      {comments.map((comment) => (
         <Comment
           props={comment}
           memeOwnerId={ownerId}
-          isNew={!c.includes(comment)}
-          onDelete={() => removeComment(comment.id)}
+          isNew={posted.current.has(comment.id)}
+          onDelete={removeComment}
           key={comment.id}
         />
       ))}
+      {hasMore && (
+        <div className="p-4 text-center">
+          <p role="alert" className="text-sm text-muted not-empty:mb-3">
+            {status === 'failed' && 'More comments won’t load.'}
+          </p>
+          <button
+            type="button"
+            className={secondaryClassName}
+            aria-disabled={status === 'loading'}
+            onClick={loadMore}
+          >
+            {status === 'loading'
+              ? 'Loading…'
+              : status === 'failed'
+                ? 'Try again'
+                : 'Show more comments'}
+          </button>
+        </div>
+      )}
     </section>
   );
 };
+
 export default InteractiveComments;

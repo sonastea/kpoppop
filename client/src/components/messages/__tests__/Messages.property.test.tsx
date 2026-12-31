@@ -621,6 +621,40 @@ describe('Older messages', () => {
     expect(fetchOlderMessages).toHaveBeenCalledTimes(2);
   });
 
+  test('Load once a conversation is opened, while the chat server has not responded', async () => {
+    localStorage.setItem('userID', `${ME}`);
+    const latest = { ...conversation(2), messages: range(200, 200) };
+    vi.mocked(fetchRecentConversations).mockResolvedValue([latest, conversation(3)]);
+    render(<Messages />);
+    await act(async () => {});
+    expect(fetchOlderMessages).not.toHaveBeenCalled();
+
+    const older = defer();
+    fireEvent.click(card(2));
+    expect(fetchOlderMessages).toHaveBeenCalledExactlyOnceWith('c2', 200);
+    await older.respond(range(150, 199));
+    expect(numbers()).toEqual(numbersFrom(150, 200));
+
+    // The same ones, and one that came in meanwhile
+    receiveConversations([{ ...conversation(2), messages: range(152, 201) }]);
+    expect(numbers()).toEqual(numbersFrom(152, 201));
+    scrollTo(list(), 0);
+    expect(numbers()).toEqual(numbersFrom(150, 201));
+  });
+
+  test('Are left out when the chat server was faster', async () => {
+    localStorage.setItem('userID', `${ME}`);
+    const latest = { ...conversation(2), messages: range(200, 200) };
+    vi.mocked(fetchRecentConversations).mockResolvedValue([latest]);
+    render(<Messages />);
+    await act(async () => {});
+    const older = defer();
+    fireEvent.click(card(2));
+    inbox(range(191, 200));
+    await older.respond(range(150, 199));
+    expect(numbers()).toEqual(numbersFrom(191, 200));
+  });
+
   test('Do not move the messages when there turn out to be none', async () => {
     open(range(1, 50));
     const { respond } = defer();

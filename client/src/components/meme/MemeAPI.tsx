@@ -1,4 +1,5 @@
 import { anonymous, prefetchable, request, requestStatus, send } from 'utils/api';
+import type { CommentProps } from './InteractiveComments';
 
 export const submitMeme = (data: FormData) => send('POST', '/meme/submit', data);
 
@@ -7,6 +8,18 @@ export const { prefetch: prefetchMemes, load: fetchMemes } = memes;
 
 const meme = prefetchable((id: number) => request('GET', `/meme/${id}`));
 export const { prefetch: prefetchMeme, load: fetchMeme } = meme;
+
+/** The comments before the one with this id, newest first. Rejects when it doesn't work. */
+export const fetchOlderComments = async (id: number, before: number): Promise<CommentProps[]> => {
+  const { comments } = await request(
+    'GET',
+    `/meme/comment/${id}?before=${before}`,
+    undefined,
+    anonymous
+  );
+  if (!Array.isArray(comments)) throw new Error('Unable to load more comments');
+  return comments;
+};
 
 export const fetchPopularMemes = () => request('GET', '/meme/popular', undefined, anonymous);
 

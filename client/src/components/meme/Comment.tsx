@@ -4,11 +4,12 @@ import UserMenu from 'components/user/UserMenu';
 import UserTooltip from 'components/user/UserTooltip';
 import { useAuth } from 'contexts/AuthContext';
 import { DAY } from 'Global.d';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { shortDate } from 'utils/format';
 import CommentButtons from './CommentButtons';
-import { commentError, CommentProps, MAX_COMMENT_CHAR_LENGTH } from './InteractiveComments';
+import { commentError, MAX_COMMENT_CHAR_LENGTH } from './CommentComposer';
+import type { CommentProps } from './InteractiveComments';
 import { editComment } from './MemeAPI';
 
 const ROLES: Record<string, string | undefined> = { ADMIN: 'Admin', MODERATOR: 'Mod' };
@@ -18,10 +19,11 @@ type CommentComponentProps = {
   memeOwnerId: number;
   /** Whether it was just posted. */
   isNew?: boolean;
-  onDelete: () => void;
+  onDelete: (id: number) => void;
 };
 
-const Comment = (props: CommentComponentProps) => {
+// Memoized so that loading or adding some doesn't render the ones that are there already
+const Comment = memo((props: CommentComponentProps) => {
   const [comment, setComment] = useState<CommentProps>(props.props);
   const [newComment, setNewComment] = useState(comment.text);
   const [isEditing, setEditing] = useState(false);
@@ -151,11 +153,11 @@ const Comment = (props: CommentComponentProps) => {
           isAuthor={comment.user.id === user?.id}
           editButtonRef={editButtonRef}
           onEdit={() => setEditing(true)}
-          onDelete={props.onDelete}
+          onDelete={() => props.onDelete(comment.id)}
         />
       )}
     </div>
   );
-};
+});
 
 export default Comment;
