@@ -76,11 +76,12 @@ describe('`EditProfile` component', () => {
       </>
     );
 
-    const toggle = await screen.findByRole('switch', { name: 'Show when messages are seen' });
+    const toggle = await screen.findByRole('switch', { name: 'Read receipts' });
     expect(toggle).toBeChecked();
     await userEvent.click(toggle);
     expect(setShowSeen).toHaveBeenLastCalledWith(false);
     expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(/when you both have this on/);
 
     vi.mocked(setShowSeen).mockResolvedValueOnce({ statusCode: 500 });
     await userEvent.click(toggle);

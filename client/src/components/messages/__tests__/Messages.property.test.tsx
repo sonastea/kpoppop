@@ -5,6 +5,7 @@ import {
   getSavedConversations,
   saveConversations,
 } from 'components/messages/savedConversations';
+import { fetchUserSettings, setShowSeen } from 'components/user/UserAPI';
 import * as fc from 'fast-check';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { shortDate } from 'utils/format';
@@ -13,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { UserCardProps } from '../UserCard';
 
 vi.mock('components/messages/MessagesAPI');
+vi.mock('components/user/UserAPI');
 
 const ME = 1;
 
@@ -108,6 +110,9 @@ beforeEach(() => {
   Element.prototype.scrollTo = () => {};
   // Tests that need these say so, it's the chat server that has all of them
   vi.mocked(fetchRecentConversations).mockReset().mockResolvedValue({ statusCode: 403 });
+  // An older API doesn't have the setting, tests that need it say so
+  vi.mocked(fetchUserSettings).mockReset().mockResolvedValue({});
+  vi.mocked(setShowSeen).mockReset();
   // Tests with older messages say so
   vi.mocked(fetchOlderMessages).mockReset().mockResolvedValue([]);
 });
@@ -147,7 +152,9 @@ test('Cards show the latest message, and only the open chat is marked as read', 
           else if (user !== openUser) unread.set(user, unread.get(user)! + 1);
           const date = shortDate(latest.createdAt);
           const count = unread.get(user) ? `${unread.get(user)} unread` : '';
-          expect(card(user)).toHaveTextContent(`user${user}${date}${latest.content}${count}`);
+          expect(card(user)).toHaveTextContent(
+            `user${user}${date}${fromSelf ? 'You: ' : ''}${latest.content}${count}`
+          );
         }
       }
     )
@@ -1015,6 +1022,17 @@ describe('Messages only count as read', () => {
   });
 });
 
+describe('Without an open conversation', () => {
+  test('the latest unread one is a click away', () => {
+    openInbox([2, 3]);
+    expect(screen.getByRole('heading', { name: 'Pick a conversation' })).toBeInTheDocument();
+    receiveMessage(message(3, false, 'are you there', 2));
+    expect(screen.getByRole('heading', { name: '1 unread message' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
+    expect(screen.getByRole('heading', { name: 'user3' })).toBeInTheDocument();
+  });
+});
+
 describe('Seen', () => {
   const open = (messages: MessageProps[]) => {
     openInbox([2]);
@@ -1023,7 +1041,7 @@ describe('Seen', () => {
   };
   /** The messages that say so. */
   const seen = () =>
-    screen
+    within(screen.getByRole('list', { name: /^Conversation with/ }))
       .queryAllByText(/Seen$/)
       .map((label) => label.closest('li')!.querySelector('p:has(.sr-only)')!.lastChild);
   const see = ({ id }: MessageProps) =>
@@ -1046,6 +1064,36 @@ describe('Seen', () => {
     expect(seen()).toMatchObject([{ textContent: 'third' }]);
     receiveMessage(from(2, 'an answer', 4));
     expect(seen()).toEqual([]);
+  });
+
+  test('is on the card too, until they answer', () => {
+    const mine = from(ME, 'mine', 2);
+    open([from(2, 'theirs', 1, true), mine]);
+    expect(card(2)).not.toHaveTextContent('Seen');
+    see(mine);
+    expect(card(2)).toHaveTextContent(/You: mine Seen$/);
+    receiveMessage(from(2, 'an answer', 3));
+    expect(card(2)).toHaveTextContent(/an answer$/);
+  });
+
+  test('can be turned off here, and then asks the chat server what still shows', async () => {
+    vi.mocked(fetchUserSettings).mockResolvedValue({ showSeen: true });
+    vi.mocked(setShowSeen).mockResolvedValueOnce({ success: true });
+    open([from(ME, 'mine', 1, true)]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Read receipts are on' }));
+
+    const asked = () =>
+      FakeSocket.latest.sent.filter(({ event }) => event === EventType.CONVERSATIONS).length;
+    const before = asked();
+    fireEvent.click(screen.getByRole('switch', { name: 'Read receipts' }));
+    expect(setShowSeen).toHaveBeenCalledWith(false);
+    await vi.waitFor(() => expect(asked()).toBe(before + 1));
+    // Stays open, to see what it did
+    expect(screen.getByRole('switch', { name: 'Read receipts' })).not.toBeChecked();
+
+    // Already before the chat server answers, which leaves out older messages
+    expect(seen()).toEqual([]);
+    expect(card(2)).not.toHaveTextContent('Seen');
   });
 
   test('is also there for what was seen before', () => {

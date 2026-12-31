@@ -356,6 +356,22 @@
   opacity: var(--crowd-opacity);
 }
 
+/* The two sides of a poster, with a gap between them that leans like our lightstick */
+.versus-left {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1.75rem) 100%, 0 100%);
+  margin-right: -0.75rem;
+}
+
+.versus-right {
+  clip-path: polygon(1.75rem 0, 100% 0, 100% 100%, 0 100%);
+  margin-left: -0.75rem;
+}
+
+/* A label that leans the same way */
+.slanted {
+  clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+}
+
 /* A photocard that catches the light. Follows the hover of its link. */
 .photocard {
   transition:

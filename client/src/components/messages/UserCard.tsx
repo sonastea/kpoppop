@@ -1,3 +1,5 @@
+import { faEye } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
 import { MessageProps } from 'components/user/Messages';
 import { Conversation } from 'proto/ipc/ts/messages';
@@ -18,6 +20,8 @@ type UserCardComponentProps = {
 // Memoized so that a message only renders the card of its own conversation
 const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardComponentProps) => {
   const latest = user.messages?.slice(-1)[0];
+  /** Not notes to yourself, those are from who the conversation is with. */
+  const isMine = !!latest && latest.from !== user.id;
 
   return (
     <li
@@ -65,10 +69,17 @@ const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardCompone
                 className={`h-6 truncate whitespace-pre
                   ${user.unread > 0 ? 'font-semibold text-ink' : 'text-muted'}`}
               >
+                {isMine && 'You: '}
                 {latest?.content}
               </span>
             )}
           </div>
+          {isMine && latest.read && !isTyping && (
+            <small className="ml-2 h-6 shrink-0 animate-fade leading-6 text-accent" title="Seen">
+              <FontAwesomeIcon icon={faEye} />
+              <span className="sr-only"> Seen</span>
+            </small>
+          )}
           {user.unread > 0 && (
             <small
               className="ml-2 h-5 min-w-5 shrink-0 animate-pop self-center rounded-full bg-primary

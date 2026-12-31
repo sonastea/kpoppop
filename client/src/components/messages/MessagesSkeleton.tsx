@@ -7,11 +7,6 @@ export const listHeaderClassName = 'flex h-16 shrink-0 items-center justify-betw
 /** On the left of the conversation. Phones show either one. */
 export const listClassName = 'w-full flex-col md:w-80 md:shrink-0 md:border-r';
 
-/** Takes the place of a conversation until one is opened. Phones only show the list. */
-export const NoConversation = ({ text }: { text?: string }) => (
-  <div className="hidden flex-1 place-items-center p-8 text-center text-muted md:grid">{text}</div>
-);
-
 /** Has the same layout as the inbox, so that nothing moves when that takes its place. */
 const MessagesSkeleton = () => (
   <div className={pageClassName} aria-busy>
@@ -31,7 +26,6 @@ const MessagesSkeleton = () => (
         ))}
       </ul>
     </div>
-    <NoConversation />
   </div>
 );
 

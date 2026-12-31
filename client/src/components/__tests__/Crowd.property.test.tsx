@@ -1,5 +1,6 @@
 import { fetchMemes } from 'components/meme/MemeAPI';
 import MemePage from 'components/meme/MemePage';
+import NoConversation from 'components/messages/NoConversation';
 import { FormPage } from 'components/user/FormParts';
 import Profile from 'components/user/Profile';
 import { fetchUser } from 'components/user/UserAPI';
@@ -61,6 +62,26 @@ const pages: Record<string, fc.Arbitrary<Page>> = {
     .map((props) => ({ ui: <Notice {...props} /> })),
 
   '/src/components/ContactUs.tsx': fc.constant({ ui: <ContactUs /> }),
+
+  '/src/components/messages/NoConversation.tsx': fc
+    .array(
+      fc.record({
+        username,
+        displayname: fc.option(text, { nil: undefined }),
+        unread: fc.nat({ max: 200 }),
+      }),
+      { maxLength: 3 }
+    )
+    .map((users) => {
+      const conversations = users.map((user, id) => ({
+        ...user,
+        id,
+        convid: `c${id}`,
+        messages: [],
+        status: 'ACTIVE',
+      }));
+      return { ui: <NoConversation conversations={conversations} setRecipient={() => {}} /> };
+    }),
 
   '/src/components/user/FormParts.tsx': fc
     .record({ title: text, text: fc.option(text, { nil: undefined }), children: text })

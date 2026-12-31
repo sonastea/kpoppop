@@ -1,3 +1,4 @@
+import Avatar from 'components/Avatar';
 import type { MessageProps } from 'components/user/Messages';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { slideAcross } from 'utils/motion';
@@ -7,6 +8,9 @@ import DayDivider from './DayDivider';
 type MessageModalProps = {
   message: MessageProps;
   name: string;
+  /** Of who the conversation is with, next to what they said and what they've seen. */
+  username: string;
+  photo?: string;
   isMine: boolean;
   /** Which day it is, for the first message of it. */
   day?: string;
@@ -31,8 +35,8 @@ type MessageModalProps = {
 const time = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
 
 const Message = memo((props: MessageModalProps) => {
-  const { message, name, isMine, day, isContinued, isLast, showTime, isSeen, crossesOver, age } =
-    props;
+  const { message, name, username, photo, isMine, day } = props;
+  const { isContinued, isLast, showTime, isSeen, crossesOver, age } = props;
   // The next message would stop the animation otherwise
   const [appearedFor] = useState(age);
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -54,16 +58,26 @@ const Message = memo((props: MessageModalProps) => {
       {day && <DayDivider>{day}</DayDivider>}
       <div
         className={`flex max-w-[min(85%,34rem)] flex-col ${
-          isMine ? 'origin-bottom-right items-end pr-4' : 'origin-bottom-left items-start pl-4'
+          isMine ? 'origin-bottom-right items-end pr-4' : 'origin-bottom-left items-start pl-13'
         }
           ${appearedFor === undefined ? '' : 'animate-bubble'}`}
         style={appearedFor ? { animationDelay: `-${appearedFor}ms` } : undefined}
       >
-        <div ref={bubbleRef} className={bubbleClassName({ text, isMine, isContinued })}>
-          <p>
-            <span className="sr-only">{isMine ? 'You' : name}: </span>
-            {text}
-          </p>
+        <div className="relative max-w-full">
+          {!isMine && isLast && (
+            <Avatar
+              photo={photo}
+              username={username}
+              alt=""
+              className="absolute bottom-0 -left-9 size-7 rounded-full bg-tint object-cover"
+            />
+          )}
+          <div ref={bubbleRef} className={bubbleClassName({ text, isMine, isContinued })}>
+            <p>
+              <span className="sr-only">{isMine ? 'You' : name}: </span>
+              {text}
+            </p>
+          </div>
         </div>
         {/* On one line, so that nothing moves for it below the latest message */}
         {(showTime || isSeen) && (
@@ -72,7 +86,15 @@ const Message = memo((props: MessageModalProps) => {
             {isSeen && (
               <span className="animate-fade">
                 {showTime && ' · '}
-                Seen
+                <span className="font-semibold text-accent">
+                  <Avatar
+                    photo={photo}
+                    username={username}
+                    alt=""
+                    className="mr-1 inline-block size-4 rounded-full bg-tint object-cover"
+                  />
+                  Seen
+                </span>
               </span>
             )}
           </div>

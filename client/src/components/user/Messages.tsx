@@ -9,15 +9,16 @@ import MessagesList from 'components/messages/MessagesList';
 import MessagesSkeleton, {
   listClassName,
   listHeaderClassName,
-  NoConversation,
   pageClassName,
 } from 'components/messages/MessagesSkeleton';
 import NewConversation from 'components/messages/NewConversation';
+import NoConversation from 'components/messages/NoConversation';
 import {
   flushConversations,
   getSavedConversations,
   saveConversations,
 } from 'components/messages/savedConversations';
+import SeenMenu from 'components/messages/SeenMenu';
 import MessagesSocket, {
   ATTEMPTS_UNTIL_NOTICE,
   sendEvent,
@@ -68,6 +69,7 @@ type MessagesAction =
   | { type: 'FROM_SELF'; message: MessageProps }
   | { type: 'FROM_USER'; message: MessageProps; isRead: boolean }
   | { type: 'SEEN'; convid: string; lastId: number }
+  | { type: 'FORGET_SEEN' }
   | { type: 'MARK_READ_MESSAGES'; convid: string; unread?: number }
   | { type: 'LOAD_OLDER'; convid: string }
   | { type: 'OLDER_FAILED'; convid: string; before: number }
@@ -191,6 +193,11 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   };
   const refresh = () => {
     if (ws?.readyState === 1) sendEvent(ws, EventType.CONVERSATIONS);
+  };
+  const updateSeen = (isShown: boolean) => {
+    // Older messages stay after refreshing, and still have what was seen before
+    if (!isShown) dispatch({ type: 'FORGET_SEEN' });
+    refresh();
   };
   const pendingMessages = usePendingMessages({ transmit, refresh });
   const { pending } = pendingMessages;
@@ -494,16 +501,19 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
         >
           <div className={listHeaderClassName}>
             <h1 className={headingClassName}>Messages</h1>
-            <button
-              ref={newConversationRef}
-              type="button"
-              className={`${iconButtonClassName} -mr-2 text-lg text-accent`}
-              onClick={draft ? cancelDraft : () => setDrafting(true)}
-              aria-expanded={draft}
-              aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
-            >
-              <FontAwesomeIcon icon={draft ? faXmark : faPenToSquare} />
-            </button>
+            <div className="-mr-2 flex text-lg">
+              <SeenMenu onSaved={updateSeen} />
+              <button
+                ref={newConversationRef}
+                type="button"
+                className={`${iconButtonClassName} text-accent`}
+                onClick={draft ? cancelDraft : () => setDrafting(true)}
+                aria-expanded={draft}
+                aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
+              >
+                <FontAwesomeIcon icon={draft ? faXmark : faPenToSquare} />
+              </button>
+            </div>
           </div>
           {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
           <ul
@@ -565,6 +575,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
               olderStatus={hasOlder ? state.older[convid] : undefined}
               onLoadOlder={loadOlder}
               name={recipient.displayname || recipient.username}
+              username={recipient.username}
+              photo={recipient.photo}
               isTyping={!!typingUsers[recipient.id]}
               onRetry={retry}
               onFollow={setFollowing}
@@ -577,11 +589,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
             />
           </div>
         ) : (
-          <NoConversation
-            text={
-              isEmpty ? 'Your conversation will be here.' : 'Pick a conversation to read it here.'
-            }
-          />
+          <NoConversation conversations={conversations} setRecipient={setRecipient} />
         )}
       </div>
     </>
@@ -718,6 +726,15 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         ),
       };
     }
+
+    case 'FORGET_SEEN':
+      return {
+        ...state,
+        conversations: conversations.map((conv) => ({
+          ...conv,
+          messages: conv.messages.map((message) => ({ ...message, read: false })),
+        })),
+      };
 
     case 'LOAD_OLDER':
       return { ...state, older: { ...state.older, [action.convid]: 'loading' } };

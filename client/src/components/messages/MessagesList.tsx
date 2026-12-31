@@ -23,6 +23,8 @@ type MessagesListProps = {
   onLoadOlder: () => void;
   /** Who the conversation is with. */
   name: string;
+  username: string;
+  photo?: string;
   isTyping: boolean;
   onRetry: (id: number) => void;
   /** Whether the latest messages are on the screen, at first and each time that changes. */
@@ -67,7 +69,7 @@ const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =
 // Memoized so that typing a message doesn't render the whole conversation on every key
 const MessagesList = memo((props: MessagesListProps) => {
   const { messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder } = props;
-  const { name, isTyping, onRetry, onFollow } = props;
+  const { name, username, photo, isTyping, onRetry, onFollow } = props;
   const listRef = useRef<HTMLUListElement>(null);
   /** How many older messages aren't shown. Stays the same when a new one comes in. */
   const [hidden, setHidden] = useState(() => beforeLatest(messages));
@@ -296,6 +298,8 @@ const MessagesList = memo((props: MessagesListProps) => {
               key={message.id || `index-${index}`}
               message={message}
               name={name}
+              username={username}
+              photo={photo}
               isMine={isBy(userId, message)}
               day={before && isSameDay(before, message) ? undefined : dayName(message.createdAt)}
               isContinued={continues(before, message)}
@@ -323,6 +327,8 @@ const MessagesList = memo((props: MessagesListProps) => {
             key={`typing-${[...messages].reverse().find((m) => !isBy(userId, m))?.id}`}
             ref={typingRef}
             name={name}
+            username={username}
+            photo={photo}
             isTyping={isTyping}
           />
         )}

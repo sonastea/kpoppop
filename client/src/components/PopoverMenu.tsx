@@ -9,7 +9,7 @@ import {
   useInteractions,
   useTransitionStyles,
 } from '@floating-ui/react';
-import { faEllipsis } from '@fortawesome/free-solid-svg-icons';
+import { faEllipsis, IconDefinition } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { FocusEvent, ReactNode, useState } from 'react';
 import { popoverTransition } from 'utils/motion';
@@ -34,9 +34,18 @@ export const MenuItem = ({ icon, onClick, className, children }: MenuItemProps) 
   </button>
 );
 
-type PopoverMenuProps = { label: string; children: ReactNode };
+type PopoverMenuProps = {
+  label: string;
+  icon?: IconDefinition;
+  /** How much further to the right it is than the button, in pixels. */
+  shiftRight?: number;
+  /** For what isn't a list of things to do, after which it closes. */
+  staysOpen?: boolean;
+  children: ReactNode;
+};
 
-const PopoverMenu = ({ label, children }: PopoverMenuProps) => {
+const PopoverMenu = (props: PopoverMenuProps) => {
+  const { label, icon = faEllipsis, shiftRight = 0, staysOpen, children } = props;
   const [open, setOpen] = useState(false);
   /** Before it closes, so that a dialog can give the focus back to the button too. */
   const close = () => {
@@ -49,7 +58,11 @@ const PopoverMenu = ({ label, children }: PopoverMenuProps) => {
     placement: 'bottom-end',
     onOpenChange: (open) => (open ? setOpen(true) : close()),
     whileElementsMounted: autoUpdate,
-    middleware: [offset(4), flip({ padding: { top: 68 } }), shift({ padding: 8 })],
+    middleware: [
+      offset({ mainAxis: 4, crossAxis: shiftRight }),
+      flip({ padding: { top: 68 } }),
+      shift({ padding: 8 }),
+    ],
   });
   const { isMounted, styles } = useTransitionStyles(context, popoverTransition);
   const { getReferenceProps, getFloatingProps } = useInteractions([
@@ -70,10 +83,11 @@ const PopoverMenu = ({ label, children }: PopoverMenuProps) => {
           aria-expanded:text-ink`}
         ref={refs.setReference}
         aria-label={label}
+        title={label}
         aria-expanded={open}
         {...getReferenceProps()}
       >
-        <FontAwesomeIcon icon={faEllipsis} />
+        <FontAwesomeIcon icon={icon} />
       </button>
       {isMounted && (
         <div
@@ -81,7 +95,7 @@ const PopoverMenu = ({ label, children }: PopoverMenuProps) => {
           ref={refs.setFloating}
           style={floatingStyles}
           inert={!open}
-          {...getFloatingProps({ onClick: close })}
+          {...getFloatingProps(staysOpen ? {} : { onClick: close })}
         >
           <div
             style={styles}

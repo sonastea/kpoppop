@@ -7,12 +7,12 @@ export const Card = ({
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   children: ReactNode;
 }) => (
   <section className="min-w-0 px-4 py-6 sm:px-6">
     <h2 className={headingClassName}>{title}</h2>
-    <p className="mb-5 text-sm text-muted">{description}</p>
+    {description && <p className="mb-5 text-sm text-muted">{description}</p>}
     {children}
   </section>
 );
