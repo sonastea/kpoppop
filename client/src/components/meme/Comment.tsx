@@ -6,6 +6,7 @@ import { useAuth } from 'contexts/AuthContext';
 import { DAY } from 'Global.d';
 import { memo, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
+import { isFocusLost } from 'utils/focus';
 import { shortDate } from 'utils/format';
 import CommentButtons from './CommentButtons';
 import { commentError, MAX_COMMENT_CHAR_LENGTH } from './CommentComposer';
@@ -38,8 +39,12 @@ const Comment = memo((props: CommentComponentProps) => {
 
   useEffect(() => {
     if (isEditing) editorRef.current?.focus();
-    // Its button isn't there while editing
-    else if (wasEditing.current) editButtonRef.current?.focus();
+    // Its button isn't there while editing. They can be somewhere else once it's saved.
+    else if (
+      wasEditing.current &&
+      (isFocusLost() || editorRef.current?.parentElement?.contains(document.activeElement))
+    )
+      editButtonRef.current?.focus();
     wasEditing.current = isEditing;
   }, [isEditing]);
 

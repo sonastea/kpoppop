@@ -64,7 +64,8 @@ describe('`Post` component', () => {
     expect(hideMeme).not.toHaveBeenCalled();
     await userEvent.click(dialog.getByRole('button', { name: 'Hide meme' }));
 
-    expect(await screen.findByRole('heading', { name: `Meme #${meme.id} hidden` })).toHaveFocus();
+    expect(await screen.findByRole('status')).toHaveTextContent(`Meme #${meme.id} hidden`);
+    expect(screen.getByRole('heading', { name: `Meme #${meme.id} hidden` })).toHaveFocus();
     expect(hideMeme).toHaveBeenCalledExactlyOnceWith(String(meme.id));
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to feed' })).toHaveAttribute('href', '/');
@@ -93,7 +94,8 @@ describe('`Post` component', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(removeMeme).not.toHaveBeenCalled();
     await userEvent.click(dialog.getByRole('button', { name: 'Remove meme' }));
-    expect(await screen.findByRole('heading', { name: 'Meme removed' })).toHaveFocus();
+    expect(await screen.findByRole('status')).toHaveTextContent('Meme removed');
+    expect(screen.getByRole('heading', { name: 'Meme removed' })).toHaveFocus();
     expect(removeMeme).toHaveBeenCalledExactlyOnceWith(meme.id);
   });
 

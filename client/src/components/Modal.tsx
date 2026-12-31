@@ -8,8 +8,8 @@ import {
   DialogTitle,
   Transition,
 } from '@headlessui/react';
-import { ReactNode, useLayoutEffect, useRef } from 'react';
-import { isFocusLost } from 'utils/focus';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { focusPage, isFocusLost } from 'utils/focus';
 import { cardClassName, headingClassName, iconButtonClassName } from './styles';
 
 export type ModalProps = Omit<DialogPanelProps, 'title' | 'children' | 'className'> & {
@@ -45,15 +45,24 @@ const Modal = ({
     if (open) openerRef.current = document.activeElement;
   }, [open]);
 
-  const leave = () => {
-    const isLeft = isFocusLost() || panelRef.current?.contains(document.activeElement);
-    if (isLeft && openerRef.current instanceof HTMLElement)
-      openerRef.current.focus({ preventScroll: true });
-    afterClose?.();
-  };
+  const [isGone, setGone] = useState(false);
+  if (open && isGone) setGone(false);
+  useEffect(() => {
+    if (!isGone) return;
+    // After Headless UI, which gives the focus to something older when what opened it is gone. So
+    // `afterClose` can remove that, and move the focus itself.
+    queueMicrotask(() => {
+      if (isFocusLost() && openerRef.current instanceof HTMLElement)
+        openerRef.current.focus({ preventScroll: true });
+      if (isFocusLost() && !openerRef.current?.isConnected) focusPage();
+      afterClose?.();
+    });
+  }, [isGone]);
+
+  if (isGone) return null;
 
   return (
-    <Transition appear show={open} afterLeave={leave}>
+    <Transition appear show={open} afterLeave={() => setGone(true)}>
       <Dialog
         onClose={onClose}
         // Forms don't open the keyboard of a phone right away. Questions focus their first button.

@@ -10,7 +10,7 @@ import useDelay from 'hooks/useDelay';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
-import { isFocusLost } from 'utils/focus';
+import { isFocusLost, neighborOf } from 'utils/focus';
 import { MAX_UPLOAD_SIZE, tooBigGif } from 'utils/meme';
 import { listMotion, smoothly } from 'utils/motion';
 import { toastOnNextPage } from 'utils/nextPageToast';
@@ -205,13 +205,7 @@ const EditProfile = () => {
     item.inert = true;
     setSocials((prev) => prev.filter((social) => social.uuid !== uuid));
     if (!hadFocus) return;
-    const others = [...item.parentElement!.children].filter(
-      (other) => !(other as HTMLElement).inert
-    );
-    const isAfter = (other: Element) =>
-      item.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
-    const next = others.find(isAfter) ?? others[others.length - 1];
-    (next?.querySelector('button') ?? document.getElementById('social-title'))?.focus();
+    (neighborOf(item)?.querySelector('button') ?? document.getElementById('social-title'))?.focus();
   };
 
   if (hasFailed)

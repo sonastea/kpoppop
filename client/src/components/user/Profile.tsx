@@ -11,7 +11,7 @@ import useStartUpload from 'hooks/useStartUpload';
 import useTitle from 'hooks/useTitle';
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
-import { focusPage } from 'utils/focus';
+import { focusPage, isFocusLost } from 'utils/focus';
 import { shortForm } from 'utils/format';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import { VIDEO_KEYS, videoKeys } from 'utils/videoKeys';
@@ -191,25 +191,26 @@ type PostsProps = {
 const Posts = ({ userId, posts: newest, total }: PostsProps) => {
   const [posts, setPosts] = useState(newest);
   const endRef = useRef<HTMLDivElement>(null);
-  /** The first post of those that somebody just asked for with the button. */
+  /** How many posts there were when somebody asked for more with the button. */
   const continueAt = useRef<number>(undefined);
   const { hasMore, status, loadMore } = useOlder({
     first: newest,
     total,
     fetchBefore: (id) => fetchOlderPosts(userId, id),
-    onLoaded: (older) => {
-      if (document.activeElement === endRef.current) continueAt.current = older[0].id;
-      setPosts((prev) => [...prev, ...older]);
-    },
+    onLoaded: (older) => setPosts((prev) => [...prev, ...older]),
   });
 
   useEffect(() => {
-    if (continueAt.current)
-      document.querySelector<HTMLElement>(`a[href^="/meme/${continueAt.current}/"]`)?.focus();
+    // Also at the last one when there are no more after all
+    const post = posts[Math.min(continueAt.current ?? 0, posts.length - 1)];
+    if (status || continueAt.current === undefined) return;
     continueAt.current = undefined;
-  }, [posts]);
+    if (isFocusLost() || document.activeElement === endRef.current)
+      document.querySelector<HTMLElement>(`a[href^="/meme/${post.id}/"]`)?.focus();
+  }, [status]);
 
   const retry = () => {
+    continueAt.current = posts.length;
     // Instead of the button, which goes away
     endRef.current?.focus({ preventScroll: true });
     loadMore();

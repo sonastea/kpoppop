@@ -5,6 +5,7 @@ import { overCrowdClassName, primaryClassName, secondaryClassName } from 'compon
 import throttle from 'lodash/throttle';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
+import { isFocusLost, neighborOf } from 'utils/focus';
 import { mediaRatio, memePath, rememberRatio } from 'utils/meme';
 import { listMotion } from 'utils/motion';
 import type { MemeAction } from './ConfirmationDialog';
@@ -213,7 +214,7 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
 
   useEffect(() => {
     // The button to try again is gone once it worked
-    if (isRetrying.current && !loading && !hasFailed) listRef.current?.focus();
+    if (isRetrying.current && !loading && !hasFailed && isFocusLost()) listRef.current?.focus();
     if (!loading) isRetrying.current = false;
   }, [loading, hasFailed]);
 
@@ -224,10 +225,14 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
 
   const removeMemeFromList = (memeId: number, action: MemeAction) => {
     const post = listRef.current?.querySelector<HTMLElement>(`[data-post="${memeId}"]`);
-    const next = post?.nextElementSibling ?? post?.previousElementSibling;
-    // It's still there while it fades out, and its menu is gone with it
-    if (post) post.inert = true;
-    (next?.querySelector<HTMLElement>('h2 a') ?? listRef.current)?.focus({ preventScroll: true });
+    if (post) {
+      // It can be anywhere when they didn't wait for this
+      const hadFocus = isFocusLost() || post.contains(document.activeElement);
+      // It's still there while it fades out
+      post.inert = true;
+      const next = neighborOf(post)?.querySelector<HTMLElement>('h2 a') ?? listRef.current;
+      if (hadFocus) next?.focus({ preventScroll: true });
+    }
     setPosts((posts) => posts.filter((meme) => meme.id !== memeId));
     onRemoved?.(memeId);
     toast.success(action === 'hide' ? `Meme #${memeId} hidden.` : 'Meme removed.');

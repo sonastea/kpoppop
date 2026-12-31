@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
-import { focusPage } from 'utils/focus';
+import { focusPage, isFocusLost } from 'utils/focus';
 import { takeReturnTo } from 'utils/returnTo';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -93,8 +93,13 @@ const RegisterRedirect = () => {
   const hasShownStep = useRef(false);
   useEffect(() => {
     if (step === 'loading') return;
-    if (hasShownStep.current) titleRef.current?.focus();
+    const wasShown = hasShownStep.current;
     hasShownStep.current = true;
+    // It's at the top of the page while trying again, unless they went somewhere else
+    const isWaiting = isFocusLost() || document.activeElement?.id === 'main';
+    if (!wasShown || !isWaiting) return;
+    if (titleRef.current) titleRef.current.focus();
+    else focusPage();
   }, [step]);
 
   const createAccount: SubmitHandler<FormData> = async (values) => {

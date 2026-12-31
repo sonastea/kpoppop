@@ -6,7 +6,7 @@ import useReportUserStore from 'hooks/useReportUser';
 import useTitle from 'hooks/useTitle';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { focusPage } from 'utils/focus';
+import { focusPage, isFocusLost } from 'utils/focus';
 import { isValidId, mediaRatio, rememberRatio } from 'utils/meme';
 import type { MemeAction } from './ConfirmationDialog';
 import { rememberLikes } from './hooks/useLikes';
@@ -118,7 +118,9 @@ const Post = () => {
   }, [setMeme, memeid, attempt]);
 
   // Instead of the menu of the post, which is gone with it
-  useEffect(() => removedRef.current?.focus(), [removed]);
+  useEffect(() => {
+    if (isFocusLost()) removedRef.current?.focus();
+  }, [removed]);
 
   if (hasFailed)
     return (
@@ -146,9 +148,11 @@ const Post = () => {
   if (removed?.id === meme.id) {
     return (
       <div className="mt-16 animate-appear px-5 md:px-10">
-        <h1 ref={removedRef} tabIndex={-1} className={`${headingClassName} outline-none`}>
-          {removed.action === 'hide' ? `Meme #${meme.id} hidden` : 'Meme removed'}
-        </h1>
+        <div role="status">
+          <h1 ref={removedRef} tabIndex={-1} className={`${headingClassName} outline-none`}>
+            {removed.action === 'hide' ? `Meme #${meme.id} hidden` : 'Meme removed'}
+          </h1>
+        </div>
         <Link className={`${secondaryClassName} mt-4`} to="/">
           Back to feed
         </Link>
