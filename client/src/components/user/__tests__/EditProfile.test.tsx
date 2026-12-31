@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastContainer } from 'react-toastify/unstyled';
-import { fireEvent, render, screen, waitFor } from 'utils/test-utils';
+import { act, fireEvent, render, screen, waitFor } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { compressImage } from 'components/meme/CompressImage';
 import EditProfile from '../EditProfile';
@@ -64,6 +64,55 @@ describe('`EditProfile` component', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove My page' }));
     expect(deleteSocialMediaLink).toHaveBeenCalledWith('a');
     await waitFor(() => expect(previewedLinks()).toEqual([]));
+  });
+
+  test('Removing links one after the other keeps the focus', async () => {
+    const socialMedias = ['a', 'b', 'c'].map((uuid) => ({ ...link, uuid, title: uuid }));
+    vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, socialMedias });
+    vi.mocked(deleteSocialMediaLink).mockResolvedValue({ success: true });
+    render(<EditProfile />);
+    const button = (title: string) => screen.getByRole('button', { name: `Remove ${title}` });
+
+    await screen.findByRole('button', { name: 'Remove b' });
+    await userEvent.click(button('b'));
+    await waitFor(() => expect(button('c')).toHaveFocus());
+    // Before it when there is none after it
+    await userEvent.click(button('c'));
+    await waitFor(() => expect(button('a')).toHaveFocus());
+    await userEvent.click(button('a'));
+    await waitFor(() => expect(screen.getByLabelText('Link title')).toHaveFocus());
+  });
+
+  test('A link that is wrong is announced', async () => {
+    render(<EditProfile />);
+    const url = await screen.findByLabelText('Link URL');
+    expect(url).toHaveAccessibleDescription(/^For example/);
+    await userEvent.type(url, 'nope{Enter}');
+    await waitFor(() => expect(url).toHaveAccessibleDescription(/^Enter a link/));
+    expect(screen.getByText(/^Enter a link/)).toHaveRole('alert');
+  });
+
+  test('Nothing changes while saving, and the focus stays', async () => {
+    let respond = (_: object) => {};
+    vi.mocked(updateProfile).mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    render(<EditProfile />);
+    const input = await screen.findByLabelText('Display name');
+    await userEvent.type(input, 'Mock Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const save = await screen.findByRole('button', { name: 'Saving…' });
+    expect(save).toHaveFocus();
+    await userEvent.click(save);
+    await userEvent.type(input, ' Two');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.upload(screen.getByLabelText('Edit banner'), image);
+    expect(input).toHaveValue('Mock Name');
+    expect(screen.queryByText('new.png')).toBeNull();
+    expect(updateProfile).toHaveBeenCalledOnce();
+
+    await act(async () => respond({ statusCode: 500 }));
+    await userEvent.type(input, ' Two');
+    expect(input).toHaveValue('Mock Name Two');
   });
 
   test('Showing what was seen is saved right away, and goes back when that fails', async () => {
@@ -234,6 +283,7 @@ describe('`EditProfile` component', () => {
       await vi.waitFor(() => screen.getByRole('button', { name: 'Save' }));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await vi.waitFor(() => screen.getByRole('button', { name: 'Saved' }));
+      expect(screen.getByRole('status')).toHaveTextContent(/^Saved$/);
     } finally {
       vi.useRealTimers();
     }

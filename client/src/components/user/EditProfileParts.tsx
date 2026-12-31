@@ -27,16 +27,18 @@ export const TextField = ({ id, label, hint, error, ...props }: FieldProps) => (
     <input
       id={id}
       type="text"
-      aria-describedby={`${id}-hint`}
+      aria-describedby={`${id}-hint ${id}-error`}
       aria-invalid={!!error}
       className={`${inputClassName} mt-1`}
       {...props}
     />
-    <p
-      id={`${id}-hint`}
-      className={`mt-1 text-sm wrap-anywhere ${error ? 'text-error' : 'text-muted'}`}
-    >
-      {error ?? hint}
+    {!error && (
+      <p id={`${id}-hint`} className="mt-1 text-sm wrap-anywhere text-muted">
+        {hint}
+      </p>
+    )}
+    <p id={`${id}-error`} role="alert" className="text-sm text-error not-empty:mt-1">
+      {error}
     </p>
   </div>
 );
@@ -48,10 +50,12 @@ type ImageFieldProps = {
   hint: string;
   /** What was picked and isn't saved yet. */
   file?: File;
+  /** While it's being saved. */
+  isLocked: boolean;
   onPick: (file: File) => void;
 };
 
-export const ImageField = ({ id, name, hint, file, onPick }: ImageFieldProps) => (
+export const ImageField = ({ id, name, hint, file, isLocked, onPick }: ImageFieldProps) => (
   <div className="flex items-center justify-between gap-4">
     <div className="min-w-0">
       <p className="font-semibold capitalize">{name}</p>
@@ -59,18 +63,26 @@ export const ImageField = ({ id, name, hint, file, onPick }: ImageFieldProps) =>
         {file?.name ?? hint}
       </p>
     </div>
-    <label className={`${secondaryClassName} relative shrink-0 cursor-pointer`}>
+    <label
+      className={`${secondaryClassName} relative shrink-0 ${
+        isLocked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+      }`}
+    >
       Edit {name}
       <input
         id={id}
         className="sr-only"
         type="file"
         accept="image/*"
-        // Picking the same file again wouldn't be a change otherwise
-        onClick={(e) => (e.currentTarget.value = '')}
+        aria-disabled={isLocked}
+        onClick={(e) => {
+          if (isLocked) e.preventDefault();
+          // Picking the same file again wouldn't be a change otherwise
+          else e.currentTarget.value = '';
+        }}
         onChange={(e) => {
           const picked = e.currentTarget.files?.[0];
-          if (picked) onPick(picked);
+          if (picked && !isLocked) onPick(picked);
         }}
       />
     </label>

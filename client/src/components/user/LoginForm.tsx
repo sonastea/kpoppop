@@ -5,6 +5,7 @@ import { LoginFormData, useAuth } from 'contexts/AuthContext';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
+import { toastOnNextPage } from 'utils/nextPageToast';
 import { Button, CAPTCHA_FAILED, Field, Or } from './FormParts';
 
 const Captcha = lazy(() => import('./Captcha'));
@@ -79,7 +80,10 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
         setLoginSuccess(true);
         timers.current = [
           setTimeout(() => setRedirecting(true), 500),
-          setTimeout(() => (window.location.href = returnTo), 1000),
+          setTimeout(() => {
+            toastOnNextPage(`You’re logged in as ${data.username}.`);
+            window.location.href = returnTo;
+          }, 1000),
         ];
       }
       // Error responses have a body too, but it isn't a user
@@ -138,6 +142,10 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
         </Suspense>
       )}
 
+      {/* Always here, because screen readers only read what changes in it */}
+      <p role="status" className="sr-only">
+        {loginSuccess && 'You’re logged in. Redirecting…'}
+      </p>
       <Button type="submit" aria-disabled={isSubmitting}>
         {loginSuccess ? 'You’re logged in' : 'Log in'}
         {loginSuccess && !redirecting && (

@@ -12,6 +12,7 @@ import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
 import { MAX_UPLOAD_SIZE, tooBigGif } from 'utils/meme';
 import { listMotion, smoothly } from 'utils/motion';
+import { toastOnNextPage } from 'utils/nextPageToast';
 import { Card, ImageField, TextField } from './EditProfileParts';
 import EditProfilePhoto from './EditProfilePhoto';
 import ProfileHeader from './ProfileHeader';
@@ -74,6 +75,8 @@ const EditProfile = () => {
   const bannerUrl = useDataUrl(banner);
   const photoUrl = useDataUrl(photo);
 
+  /** What changes while it's being saved would be lost. */
+  const isLocked = status !== 'editing';
   const isFull = socials.length >= MAX_LINKS;
   const newLink = { uuid: 'new', ...watch() };
   const hasNewLink = !isFull && regex.test(newLink.url);
@@ -118,7 +121,7 @@ const EditProfile = () => {
   };
 
   const submitSocial: SubmitHandler<EditSocialLinkFormData> = async (link) => {
-    if (isAdding || status !== 'editing') return;
+    if (isAdding || isLocked) return;
     setAdding(true);
     if (!(await addSocial(link))) toast.error('Unable to add your link. Please try again.');
     setAdding(false);
@@ -126,7 +129,7 @@ const EditProfile = () => {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (isAdding) return;
+    if (isAdding || isLocked) return;
     setStatus('saving');
     try {
       const formData = new FormData();
@@ -154,7 +157,10 @@ const EditProfile = () => {
       }
       setStatus('saved');
       // Not when they're on another page by now, which would lose what they do there
-      delay(() => window.location.reload(), 1000);
+      delay(() => {
+        toastOnNextPage('Your profile is saved.');
+        window.location.reload();
+      }, 1000);
     } catch {
       setStatus('editing');
       toast.error('Unable to save your profile. Please try again.');
@@ -168,19 +174,34 @@ const EditProfile = () => {
   };
 
   const cancel = () => {
+    if (isLocked) return;
     setDisplayname(data?.displayname ?? '');
     setBanner(undefined);
     setPhoto(undefined);
     reset();
   };
 
-  const deleteSocial = async (uuid: string) => {
+  const deleteSocial = async (uuid: string, item: HTMLElement) => {
     if (removing.current.has(uuid)) return;
     removing.current.add(uuid);
     const response = await deleteSocialMediaLink(uuid).catch(() => undefined);
     removing.current.delete(uuid);
-    if (response?.success) setSocials((prev) => prev.filter((social) => social.uuid !== uuid));
-    else toast.error('Unable to remove your link. Please try again.');
+    if (!response?.success) {
+      toast.error('Unable to remove your link. Please try again.');
+      return;
+    }
+    const hadFocus = item.contains(document.activeElement);
+    // It's still there while it fades out
+    item.inert = true;
+    setSocials((prev) => prev.filter((social) => social.uuid !== uuid));
+    if (!hadFocus) return;
+    const others = [...item.parentElement!.children].filter(
+      (other) => !(other as HTMLElement).inert
+    );
+    const isAfter = (other: Element) =>
+      item.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING;
+    const next = others.find(isAfter) ?? others[others.length - 1];
+    (next?.querySelector('button') ?? document.getElementById('social-title'))?.focus();
   };
 
   if (hasFailed)
@@ -219,7 +240,7 @@ const EditProfile = () => {
               isChanged ? 'bg-primary text-on-primary' : 'bg-card text-muted'
             }`}
         >
-          {isChanged ? 'Preview, not saved yet' : 'Preview'}
+          {status === 'saved' ? 'Saved' : isChanged ? 'Preview, not saved yet' : 'Preview'}
         </p>
       </div>
 
@@ -227,11 +248,13 @@ const EditProfile = () => {
         <div className="-mt-6 grid w-full max-lg:divide-y sm:-mt-8 lg:grid-cols-2 lg:divide-x">
           <Card title="Your profile" description="See your changes above before you save them.">
             <form onSubmit={save}>
-              <fieldset className="min-w-0 space-y-5" disabled={status !== 'editing'}>
+              {/* Nothing is `disabled` while saving, which would drop the focus */}
+              <div className="space-y-5">
                 <TextField
                   id="displayname"
                   label="Display name"
                   hint={`Shown instead of ${data.username}`}
+                  readOnly={isLocked}
                   value={displayname}
                   onChange={(e) => setDisplayname(e.target.value)}
                 />
@@ -240,6 +263,7 @@ const EditProfile = () => {
                   name="photo"
                   hint="Cropped to a circle"
                   file={photo}
+                  isLocked={isLocked}
                   onPick={setCropping}
                 />
                 <ImageField
@@ -247,20 +271,26 @@ const EditProfile = () => {
                   name="banner"
                   hint="Wide images fit best"
                   file={banner}
+                  isLocked={isLocked}
                   onPick={pickBanner}
                 />
                 <div className="flex justify-end gap-2 border-t pt-4">
-                  <button className={secondaryClassName} type="button" onClick={cancel}>
+                  <button
+                    className={secondaryClassName}
+                    type="button"
+                    aria-disabled={isLocked}
+                    onClick={cancel}
+                  >
                     Cancel
                   </button>
-                  <button className={primaryClassName} type="submit">
+                  <button className={primaryClassName} type="submit" aria-disabled={isLocked}>
                     {{ editing: 'Save', saving: 'Saving…', saved: 'Saved' }[status]}
                     {status === 'saved' && (
                       <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
                     )}
                   </button>
                 </div>
-              </fieldset>
+              </div>
             </form>
           </Card>
 
@@ -288,7 +318,7 @@ const EditProfile = () => {
                       aria-label={`Remove ${title || url}`}
                       className="shrink-0 rounded-full px-3 py-2 text-error transition-colors
                         duration-150 hover:bg-card"
-                      onClick={() => deleteSocial(uuid)}
+                      onClick={(e) => deleteSocial(uuid, e.currentTarget.closest('li')!)}
                     >
                       <FontAwesomeIcon icon={faTrashCan} />
                     </button>
@@ -305,7 +335,7 @@ const EditProfile = () => {
                   label="Link title"
                   hint="Text shown for the link"
                   // It's emptied afterwards
-                  readOnly={isAdding || status !== 'editing'}
+                  readOnly={isAdding || isLocked}
                   {...register('title')}
                 />
                 <TextField
@@ -313,14 +343,14 @@ const EditProfile = () => {
                   label="Link URL"
                   hint="For example: https://twitter.com/OfficialKpoppop"
                   error={errors.url && 'Enter a link, like https://example.com'}
-                  readOnly={isAdding || status !== 'editing'}
+                  readOnly={isAdding || isLocked}
                   {...register('url', { required: true, pattern: regex })}
                 />
                 <div className="text-right">
                   <button
                     type="submit"
                     className={primaryClassName}
-                    aria-disabled={isAdding || status !== 'editing'}
+                    aria-disabled={isAdding || isLocked}
                   >
                     {isAdding ? 'Adding…' : 'Add'}
                   </button>

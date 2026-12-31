@@ -101,6 +101,8 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
             className={`${inputClassName} min-h-28`}
             aria-invalid={!!errors.description}
             aria-describedby="report-error"
+            // What is written after it was sent would be lost
+            readOnly={status === 'sending'}
             {...register('description', { required: 'Describe what is wrong first.' })}
           />
           <p id="report-error" role="alert" className="mt-1 text-sm text-error">

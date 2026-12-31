@@ -40,6 +40,7 @@ const RegisterRedirect = () => {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     resetField,
   } = useForm<FormData>();
 
@@ -84,6 +85,16 @@ const RegisterRedirect = () => {
   useEffect(() => {
     checkLinked();
   }, []);
+
+  // Every step takes the place of the one before it, and of the button that had the focus. Not for the
+  // first one, which is like any other page that opens.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const hasShownStep = useRef(false);
+  useEffect(() => {
+    if (step === 'loading') return;
+    if (hasShownStep.current) titleRef.current?.focus();
+    hasShownStep.current = true;
+  }, [step]);
 
   const createAccount: SubmitHandler<FormData> = async (values) => {
     if (isBusy) return;
@@ -155,7 +166,7 @@ const RegisterRedirect = () => {
 
   if (step === 'linked')
     return (
-      <FormPage title="You’re in">
+      <FormPage title="You’re in" titleRef={titleRef}>
         <Redirecting done="You’re logged in." />
       </FormPage>
     );
@@ -195,7 +206,7 @@ const RegisterRedirect = () => {
   }[step];
 
   return (
-    <FormPage title={title} text={text}>
+    <FormPage title={title} text={text} titleRef={titleRef}>
       <form
         key={step}
         className="animate-appear space-y-4"
@@ -248,6 +259,7 @@ const RegisterRedirect = () => {
               autoCapitalize="none"
               autoComplete="username"
               aria-invalid={!!errors.username}
+              aria-describedby="taken"
               {...register('username', { required: true })}
             />
             <Field
@@ -256,7 +268,8 @@ const RegisterRedirect = () => {
               autoComplete="email"
               // The API reports both a taken username and a taken email this way
               error={errors.username?.message}
-              {...register('email', { required: true })}
+              errorId="taken"
+              {...register('email', { required: true, onChange: () => clearErrors('username') })}
             />
             <Button type="submit" aria-disabled={isBusy}>
               {isBusy ? 'Creating…' : 'Create account'}

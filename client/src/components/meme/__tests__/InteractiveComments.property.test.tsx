@@ -333,7 +333,22 @@ test('More comments can be asked for again when they won’t load', async () => 
   await waitFor(() => expect(shownComments()).toHaveLength(6));
   expect(retry).not.toBeInTheDocument();
   // Instead of the button, which is gone
-  expect(screen.getByRole('region', { name: 'Comments' })).toHaveFocus();
+  expect(document.activeElement).toHaveTextContent('comment 2');
+});
+
+test('Showing more continues at the first new comment, unless the focus is elsewhere', async () => {
+  const all = makePages(12);
+  await renderPost(all.slice(0, PAGE), 'USER', 12);
+  more()!.focus();
+  await showMore();
+  expect(document.activeElement).toHaveAttribute('data-comment', '8');
+  expect(document.activeElement).toHaveAccessibleName(`Comment by ${user.username}`);
+
+  const box = screen.getByPlaceholderText('Add comment');
+  box.focus();
+  await showMore();
+  expect(shownComments()).toHaveLength(12);
+  expect(box).toHaveFocus();
 });
 
 test('Asks for more once, however often the button is clicked', async () => {
@@ -354,4 +369,13 @@ test('Writing a comment does not render the ones that are there', async () => {
   expect(screen.getByText('3/640')).toBeInTheDocument();
   const rendered = vi.mocked(Avatar).mock.calls.map(([{ username }]) => username);
   expect(rendered).not.toContain(comment.user.username);
+});
+
+test('Says that a comment is posted', async () => {
+  const success = vi.spyOn(toast, 'success');
+  await renderPost([]);
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(makeComment(1, true)));
+  fireEvent.change(screen.getByPlaceholderText('Add comment'), { target: { value: 'hi' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
+  await waitFor(() => expect(success).toHaveBeenCalledExactlyOnceWith('Your comment is posted.'));
 });

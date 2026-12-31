@@ -47,6 +47,7 @@ const CommentComposer = ({ memeId, onPosted }: CommentComposerProps) => {
           if (boxRef.current) boxRef.current.style.height = '';
         }
         onPosted(data);
+        toast.success('Your comment is posted.');
       } else {
         toast.error(
           data.statusCode === 429

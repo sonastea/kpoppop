@@ -72,10 +72,14 @@ const Comment = memo((props: CommentComponentProps) => {
   return (
     <div
       // Once the ones below it are out of the way
-      className={`comment-container p-4 ${
+      className={`comment-container p-4 -outline-offset-2 ${
         props.isNew ? 'animate-fade motion-safe:[animation-delay:80ms]' : ''
       }`}
       data-comment={comment.id}
+      role="group"
+      aria-label={`Comment by ${comment.user.displayname || comment.user.username}`}
+      // Gets the focus when it's the first one that was loaded
+      tabIndex={-1}
     >
       <div className="mb-1 flex items-center gap-3 font-bold">
         <Avatar

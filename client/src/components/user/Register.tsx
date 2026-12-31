@@ -1,6 +1,6 @@
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
 import useDelay from 'hooks/useDelay';
-import { useRef, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import type ReCAPTCHA from 'react-google-recaptcha';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
@@ -70,9 +70,14 @@ const Register = () => {
     }
   };
 
+  const submit = (e: FormEvent) => {
+    if (isSubmitting || accountCreated) e.preventDefault();
+    else handleSubmit(submitHandler)(e);
+  };
+
   return (
     <FormPage title="Join kpoppop" text="Post memes, comment and message other fans.">
-      <form className="space-y-4" id="signupForm" onSubmit={handleSubmit(submitHandler)}>
+      <form className="space-y-4" id="signupForm" onSubmit={submit}>
         <DiscordLoginButton />
         <Or />
         <Field
@@ -81,6 +86,7 @@ const Register = () => {
           autoCapitalize="none"
           autoComplete="username"
           aria-invalid={!!errors.username}
+          aria-describedby="taken"
           {...register('username', { required: true })}
         />
         <Field
@@ -89,7 +95,8 @@ const Register = () => {
           autoComplete="email"
           // The API reports both a taken username and a taken email this way
           error={errors.username?.message}
-          {...register('email', { required: true })}
+          errorId="taken"
+          {...register('email', { required: true, onChange: () => clearErrors('username') })}
         />
         <Field
           label="Password"
@@ -123,7 +130,8 @@ const Register = () => {
         </div>
 
         <div className="pt-2">
-          <Button type="submit" disabled={isSubmitting}>
+          {/* Not `disabled`, which would drop the focus */}
+          <Button type="submit" aria-disabled={isSubmitting}>
             Register
           </Button>
         </div>

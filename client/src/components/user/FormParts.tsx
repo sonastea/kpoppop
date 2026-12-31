@@ -7,7 +7,7 @@ import {
   widePrimaryClassName,
   wideSecondaryClassName,
 } from 'components/styles';
-import { ComponentProps, ReactNode, useId } from 'react';
+import { ComponentProps, ReactNode, Ref, useId } from 'react';
 
 export const CAPTCHA_FAILED = 'Unable to check that you’re not a robot. Please reload the page.';
 
@@ -15,11 +15,13 @@ type FormPageProps = {
   title: string;
   /** What it's for, below the title. */
   text?: ReactNode;
+  /** To focus the title when it changes without opening another page. */
+  titleRef?: Ref<HTMLHeadingElement>;
   children?: ReactNode;
 };
 
 /** A page that is only a form. The crowd is waiting next to it. */
-export const FormPage = ({ title, text, children }: FormPageProps) => (
+export const FormPage = ({ title, text, titleRef, children }: FormPageProps) => (
   <>
     <div
       className="relative min-h-screen-mobile max-lg:pb-(--crowd-height) lg:grid
@@ -33,13 +35,21 @@ export const FormPage = ({ title, text, children }: FormPageProps) => (
           className={`${overCrowdClassName} px-5 pt-8 pb-6 md:px-10 md:pt-[clamp(2.5rem,12vh,7rem)]`}
         >
           <h1
+            ref={titleRef}
+            tabIndex={-1}
+            aria-describedby={text ? 'form-text' : undefined}
             className="max-w-[14ch] font-display text-4xl leading-none text-balance wrap-anywhere
-              sm:text-5xl lg:text-6xl"
+              outline-none sm:text-5xl lg:text-6xl"
           >
             {title}
           </h1>
           {text && (
-            <p className="mt-3 max-w-md text-lg text-balance wrap-anywhere text-muted">{text}</p>
+            <p
+              id="form-text"
+              className="mt-3 max-w-md text-lg text-balance wrap-anywhere text-muted"
+            >
+              {text}
+            </p>
           )}
         </div>
       </div>
@@ -61,10 +71,13 @@ type FieldProps = ComponentProps<'input'> & {
   /** What to know before filling it in. */
   hint?: string;
   error?: string;
+  /** For an error that is about another field too, which can be described by it then. */
+  errorId?: string;
 };
 
-export const Field = ({ label, hint, error, children, ...props }: FieldProps) => {
+export const Field = ({ label, hint, error, errorId, children, ...props }: FieldProps) => {
   const id = useId();
+  const describedBy = errorId ?? `${id}-error`;
 
   return (
     <div className="relative">
@@ -74,7 +87,7 @@ export const Field = ({ label, hint, error, children, ...props }: FieldProps) =>
           required
           className={`${inputClassName} ${children ? 'pr-12' : ''}`}
           aria-invalid={!!error}
-          aria-describedby={`${id}-hint ${id}-error`}
+          aria-describedby={`${id}-hint ${describedBy}`}
           {...props}
         />
       </label>
@@ -85,7 +98,7 @@ export const Field = ({ label, hint, error, children, ...props }: FieldProps) =>
           {hint}
         </p>
       )}
-      <p id={`${id}-error`} role="alert" className="text-sm text-error not-empty:mt-1">
+      <p id={describedBy} role="alert" className="text-sm text-error not-empty:mt-1">
         {error}
       </p>
     </div>

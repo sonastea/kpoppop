@@ -8,11 +8,12 @@ import { AuthProvider } from 'contexts/AuthContext';
 import useLoginPrompt from 'hooks/useLoginPrompt';
 import useShowNewPage from 'hooks/useShowNewPage';
 import useTitle from 'hooks/useTitle';
-import { ComponentType, lazy, ReactElement, Suspense } from 'react';
+import { ComponentType, lazy, ReactElement, Suspense, useEffect } from 'react';
 import { Outlet, Params, createBrowserRouter, useMatches } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Slide, ToastContainer } from 'react-toastify/unstyled';
 import { isValidId } from 'utils/meme';
+import { showToastOfLastPage } from 'utils/nextPageToast';
 import NavBar from './components/NavBar';
 import 'react-toastify/ReactToastify.css';
 
@@ -22,6 +23,7 @@ const Layout = () => {
   const mainRef = useShowNewPage();
   const isAskingToLogIn = useLoginPrompt((state) => state.prompt !== null);
   useTitle((useMatches().slice(-1)[0]?.handle as { title?: string })?.title);
+  useEffect(showToastOfLastPage, []);
 
   return (
     <>

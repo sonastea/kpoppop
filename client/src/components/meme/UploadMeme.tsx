@@ -66,6 +66,8 @@ const UploadMeme = () => {
     reset,
   } = useForm<MemeFormData>();
   const preview = useObjectUrl(file);
+  /** What changes after it was sent would be lost. */
+  const isLocked = status !== 'editing';
 
   /** Forgets whatever was picked before, and the verdict on it that may still be on its way. */
   const change = (file?: File) => {
@@ -76,7 +78,7 @@ const UploadMeme = () => {
   };
 
   const pick = async (files: File[]) => {
-    if (files.length === 0 || status === 'held') return;
+    if (files.length === 0 || isLocked) return;
     setPhotoProblem('');
     if (files.length > 1) {
       setPhotoProblem('Choose one photo at a time.');
@@ -131,7 +133,7 @@ const UploadMeme = () => {
   };
 
   const memeHandler: SubmitHandler<MemeFormData> = async ({ title }) => {
-    if (status !== 'editing') return;
+    if (isLocked) return;
     setProblem('');
     if (!file) {
       setPhotoProblem('Choose a photo first.');
@@ -227,7 +229,7 @@ const UploadMeme = () => {
             aria-describedby="photo-error"
             className="peer sr-only"
             tabIndex={preview ? -1 : 0}
-            onClick={preloadModel}
+            onClick={(e) => (isLocked ? e.preventDefault() : preloadModel())}
             onInput={(e) => {
               const files = [...(e.currentTarget.files ?? [])];
               // Allows picking the same one again after removing it
@@ -252,9 +254,12 @@ const UploadMeme = () => {
               <button
                 type="button"
                 aria-label="Remove photo"
+                aria-disabled={isLocked}
                 className="absolute top-3 right-3 grid size-10 place-items-center rounded-full
-                  bg-black/75 text-white transition-colors duration-150 hover:bg-black"
+                  bg-black/75 text-white transition-colors duration-150 hover:bg-black
+                  aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 onClick={() => {
+                  if (isLocked) return;
                   change();
                   // Instead of this button, which goes away
                   fileInputRef.current?.focus();
@@ -306,6 +311,7 @@ const UploadMeme = () => {
               type="text"
               aria-invalid={!!errors.title}
               aria-describedby="title-error"
+              readOnly={isLocked}
               {...register('title', {
                 required: true,
                 minLength: 3,
@@ -333,7 +339,7 @@ const UploadMeme = () => {
             type="submit"
             className={widePrimaryClassName}
             // Not `disabled`, which would drop the focus out of the dialog
-            aria-disabled={status !== 'editing'}
+            aria-disabled={isLocked}
           >
             {{ editing: 'Post', uploading: 'Posting…', uploaded: 'Posted' }[status]}
             {status === 'uploaded' && (

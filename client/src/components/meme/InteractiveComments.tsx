@@ -58,13 +58,28 @@ const InteractiveComments = ({
     animate(section);
   }, []);
 
+  const moreRef = useRef<HTMLButtonElement>(null);
+  /** The first comment of those that somebody just asked for. */
+  const continueAt = useRef<number>(undefined);
   const { hasMore, status, loadMore } = useOlder({
     first: newest,
     total,
     fetchBefore: (id) => fetchOlderComments(memeId, id),
-    onLoaded: (older) => setComments((prev) => [...prev, ...older]),
+    onLoaded: (older) => {
+      if (document.activeElement === moreRef.current) continueAt.current = older[0].id;
+      setComments((prev) => [...prev, ...older]);
+    },
   });
   const hadMore = useRef(hasMore);
+
+  useEffect(() => {
+    // The button for more is below them now. They're where it was, so nothing has to scroll.
+    if (continueAt.current)
+      sectionRef.current
+        ?.querySelector<HTMLElement>(`[data-comment="${continueAt.current}"]`)
+        ?.focus({ preventScroll: true });
+    continueAt.current = undefined;
+  }, [comments]);
 
   useEffect(() => {
     // The button for more is gone now, and the focus with it
@@ -135,6 +150,7 @@ const InteractiveComments = ({
             {status === 'failed' && 'More comments won’t load.'}
           </p>
           <button
+            ref={moreRef}
             type="button"
             className={secondaryClassName}
             aria-disabled={status === 'loading'}

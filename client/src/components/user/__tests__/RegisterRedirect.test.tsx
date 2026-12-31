@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { createLocalLinkedUser, linkDiscord, linkedDiscord } from 'components/auth/DiscordAPI';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ToastContainer } from 'react-toastify/unstyled';
-import { render, screen } from 'utils/test-utils';
+import { render, screen, waitFor } from 'utils/test-utils';
 import { describe, expect, test, vi } from 'vitest';
 import Login from '../Login';
 import RegisterRedirect from '../RegisterRedirect';
@@ -24,7 +24,11 @@ test('An account with the same email can be linked, or left alone', async () => 
   renderPage({ existing: 'korra' });
   await userEvent.click(await screen.findByRole('button', { name: 'Use this account' }));
   expect(screen.getByRole('heading')).toHaveTextContent('Link korra to Discord?');
+  // The button that was used is gone
+  expect(screen.getByRole('heading')).toHaveFocus();
+  expect(screen.getByRole('heading')).toHaveAccessibleDescription(/^You can log in to it/);
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('heading', { name: 'Is this your account?' })).toHaveFocus();
   await userEvent.click(screen.getByRole('button', { name: 'Create a new account' }));
   expect(screen.getByText(/^Create your account/)).toBeInTheDocument();
 });
@@ -128,6 +132,27 @@ test('Says when another account has the same email', async () => {
   renderPage({ isEmailTaken: true });
   expect(await screen.findByText(/Another account uses fan@example.com/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+});
+
+test('A name or email that is taken is explained at both of them', async () => {
+  const User = 'The username and/or email is already taken.';
+  vi.mocked(createLocalLinkedUser).mockResolvedValue({ errors: { User } });
+  renderPage({});
+  const username = await screen.findByLabelText('Username');
+  const email = screen.getByLabelText('Email');
+  // Like any other page that opens
+  expect(screen.getByRole('heading')).not.toHaveFocus();
+  await userEvent.type(username, 'korra');
+  await userEvent.type(email, 'fan@example.com');
+  await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+  await waitFor(() => expect(username).toHaveAccessibleDescription(User));
+  expect(email).toHaveAccessibleDescription(User);
+  expect(screen.getAllByText(User)).toHaveLength(1);
+
+  await userEvent.type(email, 'x');
+  for (const field of [username, email]) expect(field).toBeValid();
+  expect(screen.queryByText(User)).toBeNull();
 });
 
 test('Creating an account happens once, and can be tried again when it fails', async () => {

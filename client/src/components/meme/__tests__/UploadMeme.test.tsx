@@ -72,3 +72,32 @@ test('Photos get smaller before they are sent, however big they are, and GIFs do
   }
   expect(compressImage).toHaveBeenCalledOnce();
 });
+
+test('What was sent can only change once that has failed', async () => {
+  let respond = (_: Response) => {};
+  vi.mocked(submitMeme)
+    .mockReset()
+    .mockReturnValue(new Promise((resolve) => (respond = resolve)));
+  act(() => useUploadMeme.setState({ showUploadMeme: true }));
+  render(<UploadMeme />);
+  pick(new File(['x'], 'photo.png', { type: 'image/png' }));
+  await waitFor(() => expect(screen.queryByText('Checking your photo…')).toBeNull());
+  const title = screen.getByLabelText('Title');
+  await userEvent.type(title, 'A nice picture');
+  await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await screen.findByRole('button', { name: 'Posting…' });
+
+  vi.mocked(identifyImage).mockClear();
+  await userEvent.type(title, ' of us');
+  await userEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
+  pick(new File(['y'], 'other.png', { type: 'image/png' }));
+  expect(title).toHaveValue('A nice picture');
+  expect(screen.getByAltText('Preview')).toBeInTheDocument();
+  expect(identifyImage).not.toHaveBeenCalled();
+
+  await act(async () => respond(Response.json({}, { status: 500 })));
+  await userEvent.type(title, ' of us');
+  expect(title).toHaveValue('A nice picture of us');
+  await userEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
+  expect(screen.queryByAltText('Preview')).toBeNull();
+});
