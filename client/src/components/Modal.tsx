@@ -8,7 +8,8 @@ import {
   DialogTitle,
   Transition,
 } from '@headlessui/react';
-import { ReactNode, useRef } from 'react';
+import { ReactNode, useLayoutEffect, useRef } from 'react';
+import { isFocusLost } from 'utils/focus';
 import { cardClassName, headingClassName, iconButtonClassName } from './styles';
 
 export type ModalProps = Omit<DialogPanelProps, 'title' | 'children' | 'className'> & {
@@ -36,9 +37,23 @@ const Modal = ({
   ...panel
 }: ModalProps) => {
   const panelRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<Element>(null);
+
+  // Headless UI does this as well, but it only knows what had the focus since it was downloaded.
+  // That's too late for the first window of a guest.
+  useLayoutEffect(() => {
+    if (open) openerRef.current = document.activeElement;
+  }, [open]);
+
+  const leave = () => {
+    const isLeft = isFocusLost() || panelRef.current?.contains(document.activeElement);
+    if (isLeft && openerRef.current instanceof HTMLElement)
+      openerRef.current.focus({ preventScroll: true });
+    afterClose?.();
+  };
 
   return (
-    <Transition appear show={open} afterLeave={afterClose}>
+    <Transition appear show={open} afterLeave={leave}>
       <Dialog
         onClose={onClose}
         // Forms don't open the keyboard of a phone right away. Questions focus their first button.

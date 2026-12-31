@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { hideMeme } from 'components/meme/MemeAPI';
 import { banUser } from 'components/user/UserAPI';
 import { MemoryRouter } from 'react-router';
-import { render, screen, waitFor, within } from 'utils/test-utils';
+import { act, render, screen, waitFor, within } from 'utils/test-utils';
 import { beforeEach, expect, test, vi } from 'vitest';
 import AdminPanel from '../AdminPanel';
 
@@ -78,4 +78,17 @@ test.each([
   expect(
     await screen.findByText(id ? 'Done, meme #12 is hidden.' : /^Enter the link/)
   ).toBeInTheDocument();
+});
+
+test('The focus stays while it is busy, and nothing is sent twice', async () => {
+  let respond = (_: object) => {};
+  vi.mocked(hideMeme).mockReturnValue(new Promise((resolve) => (respond = resolve)));
+  renderPanel();
+  await run('Memes', '12', 'Hide');
+  const button = section('Memes').getByRole('button', { name: 'Hide' });
+  expect(button).toHaveAttribute('aria-disabled', 'true');
+  await userEvent.keyboard('{Enter}');
+  await act(async () => respond({ id: 12 }));
+  expect(button).toHaveFocus();
+  expect(hideMeme).toHaveBeenCalledOnce();
 });

@@ -40,6 +40,7 @@ import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { focusPage, isFocusLost } from 'utils/focus';
 import { listMotion } from 'utils/motion';
 import { hasMouse } from 'utils/pointer';
 
@@ -445,7 +446,28 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     requestAnimationFrame(() => newConversationRef.current?.focus());
   };
 
-  if (!isLive && reconnectAttempts >= ATTEMPTS_UNTIL_NOTICE) {
+  const isOffline = !isLive && reconnectAttempts >= ATTEMPTS_UNTIL_NOTICE;
+  const isEmpty = conversations.length === 0 && !recipient;
+  const shown = isOffline
+    ? 'notice'
+    : loaded === 'nothing'
+      ? 'skeleton'
+      : isEmpty
+        ? 'nobody'
+        : 'conversations';
+  const lastShown = useRef<typeof shown>('skeleton');
+  useEffect(() => {
+    // Nothing in there can have the focus, so it wasn't lost
+    const wasLoading = lastShown.current === 'skeleton';
+    lastShown.current = shown;
+    if (wasLoading || !isFocusLost()) return;
+    // The box takes it when it's new, but it can be there already. Phones would open their keyboard.
+    const box = hasMouse() && document.getElementById('message-input');
+    if (box) box.focus({ preventScroll: true });
+    else focusPage();
+  }, [recipient, shown]);
+
+  if (isOffline) {
     return (
       <div role="status">
         <Notice
@@ -462,7 +484,6 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   if (loaded === 'nothing') return <MessagesSkeleton />;
 
   const profile = `/user/${recipient?.username}`;
-  const isEmpty = conversations.length === 0 && !recipient;
 
   // Always here, because screen readers only read what changes in it
   const announcer = (

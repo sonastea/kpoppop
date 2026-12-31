@@ -14,8 +14,9 @@ vi.mock('../CompressImage', () => ({ compressImage: vi.fn(async (image: File) =>
 URL.createObjectURL = () => 'blob:preview';
 URL.revokeObjectURL = () => {};
 
-const pick = (file: File) => {
-  vi.mocked(identifyImage).mockResolvedValue({ className: 'Neutral', probability: 1 });
+const pick = (file: File, isChecked = true) => {
+  if (isChecked)
+    vi.mocked(identifyImage).mockResolvedValue({ className: 'Neutral', probability: 1 });
   const input = screen.getByLabelText(/a photo/i, { selector: 'input' });
   fireEvent.input(input, { target: { files: [file] } });
 };
@@ -90,7 +91,7 @@ test('What was sent can only change once that has failed', async () => {
   vi.mocked(identifyImage).mockClear();
   await userEvent.type(title, ' of us');
   await userEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
-  pick(new File(['y'], 'other.png', { type: 'image/png' }));
+  pick(new File(['x'], 'photo.png', { type: 'image/png' }));
   expect(title).toHaveValue('A nice picture');
   expect(screen.getByAltText('Preview')).toBeInTheDocument();
   expect(identifyImage).not.toHaveBeenCalled();
@@ -100,4 +101,20 @@ test('What was sent can only change once that has failed', async () => {
   expect(title).toHaveValue('A nice picture of us');
   await userEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
   expect(screen.queryByAltText('Preview')).toBeNull();
+});
+
+test('A photo that can’t be checked leaves the focus where another one is picked', async () => {
+  useUploadMeme.setState({ showUploadMeme: true });
+  render(<UploadMeme />);
+  // It has the focus once it's open
+  await waitFor(() =>
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+  );
+  let fail = () => {};
+  vi.mocked(identifyImage).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  pick(new File(['x'], 'photo.png', { type: 'image/png' }), false);
+  screen.getByRole('button', { name: 'Remove photo' }).focus();
+  await act(async () => fail());
+  expect(await screen.findByText(/^Unable to check this photo/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/a photo/i, { selector: 'input' })).toHaveFocus();
 });

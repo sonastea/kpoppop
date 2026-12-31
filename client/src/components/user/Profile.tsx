@@ -11,6 +11,7 @@ import useStartUpload from 'hooks/useStartUpload';
 import useTitle from 'hooks/useTitle';
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
+import { focusPage } from 'utils/focus';
 import { shortForm } from 'utils/format';
 import { isVideo, memePath, resized, videoPoster } from 'utils/meme';
 import { VIDEO_KEYS, videoKeys } from 'utils/videoKeys';
@@ -190,12 +191,29 @@ type PostsProps = {
 const Posts = ({ userId, posts: newest, total }: PostsProps) => {
   const [posts, setPosts] = useState(newest);
   const endRef = useRef<HTMLDivElement>(null);
+  /** The first post of those that somebody just asked for with the button. */
+  const continueAt = useRef<number>(undefined);
   const { hasMore, status, loadMore } = useOlder({
     first: newest,
     total,
     fetchBefore: (id) => fetchOlderPosts(userId, id),
-    onLoaded: (older) => setPosts((prev) => [...prev, ...older]),
+    onLoaded: (older) => {
+      if (document.activeElement === endRef.current) continueAt.current = older[0].id;
+      setPosts((prev) => [...prev, ...older]);
+    },
   });
+
+  useEffect(() => {
+    if (continueAt.current)
+      document.querySelector<HTMLElement>(`a[href^="/meme/${continueAt.current}/"]`)?.focus();
+    continueAt.current = undefined;
+  }, [posts]);
+
+  const retry = () => {
+    // Instead of the button, which goes away
+    endRef.current?.focus({ preventScroll: true });
+    loadMore();
+  };
 
   useEffect(() => {
     // After it fails, only the button tries again
@@ -215,12 +233,17 @@ const Posts = ({ userId, posts: newest, total }: PostsProps) => {
     <>
       <Columns posts={posts} />
       {hasMore && (
-        <div ref={endRef} role="status" className="min-h-20 px-4 pb-12 text-center text-muted">
+        <div
+          ref={endRef}
+          role="status"
+          tabIndex={-1}
+          className="min-h-20 px-4 pb-12 text-center text-muted outline-none"
+        >
           {status === 'loading' && <FontAwesomeIcon icon={faSpinner} spin title="Loading" />}
           {status === 'failed' && (
             <>
               <p>More posts won’t load.</p>
-              <button type="button" className={`${secondaryClassName} mt-4`} onClick={loadMore}>
+              <button type="button" className={`${secondaryClassName} mt-4`} onClick={retry}>
                 Try again
               </button>
             </>
@@ -270,7 +293,14 @@ const Profile = () => {
   if (data?.errors?.User === UNABLE_TO_LOAD)
     return (
       <Notice title={UNABLE_TO_LOAD} text="Check your connection, or try again in a moment.">
-        <button type="button" className={primaryClassName} onClick={() => setAttempt(attempt + 1)}>
+        <button
+          type="button"
+          className={primaryClassName}
+          onClick={() => {
+            focusPage();
+            setAttempt(attempt + 1);
+          }}
+        >
           Try again
         </button>
       </Notice>

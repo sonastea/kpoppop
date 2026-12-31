@@ -1,6 +1,7 @@
 import { faArrowUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { focusPage } from 'utils/focus';
 import { smoothly } from 'utils/motion';
 
 const subscribe = (onScroll: () => void) => {
@@ -12,8 +13,6 @@ const subscribe = (onScroll: () => void) => {
 const isScrolled = () => window.scrollY >= window.innerHeight * 1.5;
 
 const scrollToTop = () => {
-  // The button goes away, and the keyboard would continue from the end of the page
-  document.getElementById('main')?.focus({ preventScroll: true });
   window.scrollTo({
     top: 0,
     behavior: smoothly(),
@@ -22,9 +21,16 @@ const scrollToTop = () => {
 
 const ScrollToTopButton = () => {
   const visible = useSyncExternalStore(subscribe, isScrolled);
+  const ref = useRef<HTMLButtonElement>(null);
+
+  // However they got to the top, the keyboard would continue from the end of the page otherwise
+  useLayoutEffect(() => {
+    if (!visible && document.activeElement === ref.current) focusPage();
+  }, [visible]);
 
   return (
     <button
+      ref={ref}
       type="button"
       aria-label="Scroll to top"
       inert={!visible}
@@ -33,7 +39,10 @@ const ScrollToTopButton = () => {
         transition-[scale,opacity,background-color] duration-150 ease-out hover:bg-raised
         motion-safe:active:scale-95 md:right-8 md:bottom-8
         ${visible ? '' : 'opacity-0 motion-safe:scale-90'}`}
-      onClick={scrollToTop}
+      onClick={() => {
+        focusPage();
+        scrollToTop();
+      }}
     >
       <FontAwesomeIcon icon={faArrowUp} />
     </button>

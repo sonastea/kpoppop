@@ -63,6 +63,7 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
   };
 
   const start = (action: Action) => {
+    if (pending) return;
     const target = parse(text.trim());
     if (!target) setResult({ text: invalid, isError: true });
     else if (action.warning) setAsking({ action, target });
@@ -96,7 +97,8 @@ const Actions = ({ title, label, placeholder, parse, name, invalid, actions }: A
             key={action.label}
             type="button"
             className={`${secondaryClassName} ${action.isDanger ? 'text-error!' : ''}`}
-            disabled={pending}
+            // Not `disabled`, which would drop the focus
+            aria-disabled={pending}
             onClick={() => start(action)}
           >
             {action.label}

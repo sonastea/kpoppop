@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
+import { focusPage } from 'utils/focus';
 import { takeReturnTo } from 'utils/returnTo';
 import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -158,7 +159,14 @@ const RegisterRedirect = () => {
         title="Unable to check your Discord account"
         text="Check your connection, or try again in a moment."
       >
-        <button type="button" className={primaryClassName} onClick={checkLinked}>
+        <button
+          type="button"
+          className={primaryClassName}
+          onClick={() => {
+            focusPage();
+            checkLinked();
+          }}
+        >
           Try again
         </button>
       </Notice>

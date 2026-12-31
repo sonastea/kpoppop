@@ -57,6 +57,7 @@ const UploadMeme = () => {
   const [dragging, setDragging] = useState(false);
   const latestChange = useRef(0);
   const delay = useDelay();
+  const previewRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { showUploadMeme, setShowUploadMeme } = useUploadMemeStore();
   const {
@@ -104,6 +105,8 @@ const UploadMeme = () => {
       if (current === latestChange.current) setVerdict(moderate(prediction));
     } catch {
       if (current !== latestChange.current) return;
+      // The button to remove it goes away
+      if (previewRef.current?.contains(document.activeElement)) fileInputRef.current?.focus();
       change();
       setPhotoProblem('Unable to check this photo. Please try again.');
     } finally {
@@ -239,7 +242,12 @@ const UploadMeme = () => {
           />
 
           {preview && (
-            <div className="relative animate-appear overflow-hidden rounded-photocard bg-raised">
+            <div
+              ref={previewRef}
+              // The input still has the focus after picking it with a keyboard
+              className="relative animate-appear overflow-hidden rounded-photocard bg-raised
+                outline-offset-2 outline-accent peer-focus-visible:outline-2"
+            >
               <img className="mx-auto max-h-[45vh]" src={preview} alt="Preview" />
               {detecting && (
                 <p

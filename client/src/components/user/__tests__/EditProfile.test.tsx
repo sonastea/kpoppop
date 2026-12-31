@@ -139,6 +139,19 @@ describe('`EditProfile` component', () => {
     expect(toggle).not.toBeChecked();
   });
 
+  test('Adding the last link that fits moves the focus to it', async () => {
+    const socialMedias = Array.from({ length: 5 }, (_, i) => ({ ...link, uuid: `${i}` }));
+    vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, socialMedias });
+    vi.mocked(addSocialMediaLink).mockResolvedValue({ ...link, uuid: 'b', title: 'Newest' });
+    render(<EditProfile />);
+
+    await userEvent.type(await screen.findByLabelText('Link title'), 'Newest');
+    await userEvent.type(screen.getByLabelText('Link URL'), `${link.url}{Enter}`);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Remove Newest' })).toHaveFocus()
+    );
+  });
+
   test('There is no way to add more than 6 links', async () => {
     const socialMedias = Array.from({ length: 6 }, (_, i) => ({ ...link, uuid: `${i}` }));
     vi.mocked(fetchUserSettings).mockResolvedValue({ ...settings, socialMedias });

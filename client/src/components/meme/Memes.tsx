@@ -223,6 +223,11 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
   };
 
   const removeMemeFromList = (memeId: number, action: MemeAction) => {
+    const post = listRef.current?.querySelector<HTMLElement>(`[data-post="${memeId}"]`);
+    const next = post?.nextElementSibling ?? post?.previousElementSibling;
+    // It's still there while it fades out, and its menu is gone with it
+    if (post) post.inert = true;
+    (next?.querySelector<HTMLElement>('h2 a') ?? listRef.current)?.focus({ preventScroll: true });
     setPosts((posts) => posts.filter((meme) => meme.id !== memeId));
     onRemoved?.(memeId);
     toast.success(action === 'hide' ? `Meme #${memeId} hidden.` : 'Meme removed.');
@@ -241,7 +246,11 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
         {loading && !hasFailed && posts.length === 0 && <MemesSkeletonLoader />}
         {posts.map((meme, index) => {
           return (
-            <li className="w-full border-b bg-page px-4 pt-4 pb-3" key={meme.id}>
+            <li
+              className="w-full border-b bg-page px-4 pt-4 pb-3"
+              key={meme.id}
+              data-post={meme.id}
+            >
               <MemeHeader
                 author={meme.author}
                 authorId={meme.authorId}

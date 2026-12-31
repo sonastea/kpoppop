@@ -147,6 +147,8 @@ describe('Render profile page according to authentication status', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
     expect(shown()).toEqual(all.map(({ id }) => id));
     expect(observing.size).toBe(0);
+    // Instead of the button
+    expect(screen.getByRole('link', { name: 'meme 2' })).toHaveFocus();
     vi.stubGlobal('IntersectionObserver', IntersectionObserver);
   });
 

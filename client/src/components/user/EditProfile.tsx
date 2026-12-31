@@ -10,6 +10,7 @@ import useDelay from 'hooks/useDelay';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'react-toastify/unstyled';
+import { isFocusLost } from 'utils/focus';
 import { MAX_UPLOAD_SIZE, tooBigGif } from 'utils/meme';
 import { listMotion, smoothly } from 'utils/motion';
 import { toastOnNextPage } from 'utils/nextPageToast';
@@ -115,6 +116,7 @@ const EditProfile = () => {
 
     const social = await addSocialMediaLink(formData).catch(() => undefined);
     if (!social?.uuid) return false;
+    hasAdded.current = true;
     setSocials((prev) => [...prev, social]);
     reset();
     return true;
@@ -172,6 +174,14 @@ const EditProfile = () => {
     if (file.type === 'image/gif' && file.size > MAX_UPLOAD_SIZE) toast.error(tooBigGif(file));
     else setBanner(file);
   };
+
+  // The form is gone after the last one that fits
+  const hasAdded = useRef(false);
+  useEffect(() => {
+    if (hasAdded.current && isFull && isFocusLost())
+      document.querySelector<HTMLElement>('[data-links] > :last-child button')?.focus();
+    hasAdded.current = false;
+  }, [socials]);
 
   const cancel = () => {
     if (isLocked) return;
@@ -299,7 +309,7 @@ const EditProfile = () => {
             description={`Up to ${MAX_LINKS}. Added and removed links are saved right away.`}
           >
             {socials.length > 0 && (
-              <ul ref={socialsRef} className="mb-5 space-y-2">
+              <ul ref={socialsRef} data-links className="mb-5 space-y-2">
                 {socials.map(({ uuid, title, url }) => (
                   <li
                     className={`flex items-center justify-between gap-2 rounded-photocard bg-raised
