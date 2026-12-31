@@ -1,16 +1,45 @@
 import { Context, ContextOf, On, Once } from 'necord';
 import { Injectable, Logger } from '@nestjs/common';
+import { minutes } from '@nestjs/throttler';
 import {
   ActionRowBuilder,
   ButtonBuilder,
+  ButtonInteraction,
   ButtonStyle,
   Client,
   EmbedBuilder,
+  MessageFlags,
   TextChannel,
 } from 'discord.js';
+import { LimitsService } from 'src/limits/limits.service';
 import { MemeService } from 'src/meme/meme.service';
 import { pgListenerProvider } from '../database/pg-listener.service';
 
+type NewMeme = { id: number; title: string; url: string | null; authorId: number };
+
+/** The most that Discord allows. */
+const MAX_TITLE = 256;
+
+/** The buttons below a meme, without the one that was used last. */
+const buttons = (used?: string) =>
+  new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId('APPROVE')
+      .setLabel('APPROVE')
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(used === 'APPROVE'),
+    new ButtonBuilder()
+      .setCustomId('DENY')
+      .setLabel('DENY')
+      .setStyle(ButtonStyle.Danger)
+      .setDisabled(used === 'DENY')
+  );
+
+/**
+ * Asks moderators to look at memes. Every process of the server has a bot that hears about
+ * everything, so they agree on which one handles it. Whatever goes wrong here stays here, because
+ * nobody else catches it and that would stop the server.
+ */
 @Injectable()
 export class BotGateway {
   private readonly logger = new Logger(BotGateway.name);
@@ -18,36 +47,31 @@ export class BotGateway {
   constructor(
     private readonly client: Client,
     private readonly listener: pgListenerProvider,
-    private readonly memeService: MemeService
+    private readonly memeService: MemeService,
+    private readonly limits: LimitsService
   ) {
-    this.listener.subscriber.notifications.on('new_meme', (payload) => {
-      this.logger.log('new meme: ', payload);
+    this.listener.subscriber.notifications.on('new_meme', (meme) => this.askForApproval(meme));
+  }
 
-      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId('APPROVE')
-          .setLabel('APPROVE')
-          .setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId('DENY').setLabel('DENY').setStyle(ButtonStyle.Danger)
-      );
+  async askForApproval({ id, title, url, authorId }: NewMeme) {
+    try {
+      if (!(await this.limits.claim(`new_meme:${id}`, minutes(5)))) return;
+      this.logger.log(`Asking for approval of meme ${id}`);
 
       const embed = new EmbedBuilder()
         .setColor('#f45990')
-        .setTitle(payload.title)
-        .setImage(payload.url)
-        .setURL(payload.url)
+        .setTitle(title.slice(0, MAX_TITLE))
+        .setImage(url)
+        .setURL(url)
         .addFields(
-          { name: 'authorId: ', value: payload.authorId.toString(), inline: true },
-          { name: 'memeId: ', value: payload.id.toString(), inline: true }
+          { name: 'authorId: ', value: `${authorId}`, inline: true },
+          { name: 'memeId: ', value: `${id}`, inline: true }
         );
-
-      (
-        this.client.channels.cache.get(process.env.DISCORD_CHANNEL_ID!) as unknown as TextChannel
-      ).send({
-        embeds: [embed],
-        components: [row],
-      });
-    });
+      const channel = await this.client.channels.fetch(process.env.DISCORD_CHANNEL_ID);
+      await (channel as TextChannel).send({ embeds: [embed], components: [buttons()] });
+    } catch (error) {
+      this.logger.error(`Unable to ask for approval of meme ${id}: ${error.message}`);
+    }
   }
 
   @Once('clientReady')
@@ -60,70 +84,44 @@ export class BotGateway {
     // Only listen to button interactions
     if (!interaction.isButton()) return;
 
-    // Retrieve member that interacted with the button and
-    // make sure they have the appropiate permissions
-    const user = (interaction.channel as unknown as TextChannel).members.get(interaction.user.id);
-    // Get meme id of current interaction
-    const memeId = interaction.message.embeds[0].fields[1].value;
+    try {
+      if (!(await this.limits.claim(`interaction:${interaction.id}`, minutes(5)))) return;
+      await this.moderate(interaction as unknown as ButtonInteraction);
+    } catch (error) {
+      this.logger.error(`Unable to handle ${interaction.customId}: ${error.message}`);
+    }
+  }
+
+  private async moderate(interaction: ButtonInteraction) {
+    const { customId } = interaction;
+    if (customId !== 'APPROVE' && customId !== 'DENY') return;
+    const reply = (content: string) =>
+      interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
     // Check if user is authorized to approve or deny the approvals list.
-    if (
-      user &&
-      user.roles.cache.some((role) => ['Administrator', 'Moderator'].includes(role.name))
-    ) {
-      this.logger.log(`[${user.displayName}:${user.id}] ${interaction.customId} memeId:${memeId}`);
-
-      if (interaction.customId === 'APPROVE') {
-        const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder()
-            .setCustomId('APPROVE')
-            .setLabel('APPROVE')
-            .setStyle(ButtonStyle.Primary)
-            .setDisabled(true),
-          new ButtonBuilder()
-            .setCustomId('DENY')
-            .setLabel('DENY')
-            .setStyle(ButtonStyle.Danger)
-            .setDisabled(false)
-        );
-
-        await this.memeService.updateMeme({
-          where: { id: parseInt(memeId) },
-          data: {
-            active: true,
-            flagged: false,
-          },
-        });
-
-        await interaction.update({ components: [row] });
-        await interaction.editReply(`${user.displayName} approved memeId: ${memeId}`);
-      } else if (interaction.customId === 'DENY') {
-        const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder()
-            .setCustomId('APPROVE')
-            .setLabel('APPROVE')
-            .setStyle(ButtonStyle.Primary)
-            .setDisabled(false),
-          new ButtonBuilder()
-            .setCustomId('DENY')
-            .setLabel('DENY')
-            .setStyle(ButtonStyle.Danger)
-            .setDisabled(true)
-        );
-
-        await this.memeService.updateMeme({
-          where: { id: parseInt(memeId) },
-          data: {
-            active: false,
-            flagged: true,
-          },
-        });
-
-        await interaction.update({ components: [row] });
-        await interaction.editReply(`${user.displayName} denied memeId: ${memeId}`);
-      }
-    } else {
-      await interaction.reply({ content: 'You do not have the required role!', ephemeral: true });
+    const user = (interaction.channel as TextChannel).members.get(interaction.user.id);
+    if (!user?.roles.cache.some(({ name }) => ['Administrator', 'Moderator'].includes(name))) {
+      await reply('You do not have the required role!');
+      return;
     }
+
+    const memeId = parseInt(interaction.message.embeds[0].fields[1].value);
+    this.logger.log(`[${user.displayName}:${user.id}] ${customId} memeId:${memeId}`);
+    const isApproved = customId === 'APPROVE';
+    try {
+      await this.memeService.updateMeme({
+        where: { id: memeId },
+        data: { active: isApproved, flagged: !isApproved },
+      });
+    } catch (error) {
+      if (error.code !== 'P2025') throw error;
+      await reply(`Meme ${memeId} doesn’t exist anymore.`);
+      return;
+    }
+
+    await interaction.update({
+      content: `${user.displayName} ${isApproved ? 'approved' : 'denied'} memeId: ${memeId}`,
+      components: [buttons(customId)],
+    });
   }
 }

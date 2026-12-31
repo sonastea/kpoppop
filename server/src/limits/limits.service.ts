@@ -67,6 +67,11 @@ export class LimitsService implements ThrottlerStorage, OnModuleDestroy {
     };
   }
 
+  /** Whether nobody else did this yet, for what every process hears about but one has to do. */
+  async claim(key: string, ttl: number): Promise<boolean> {
+    return (await this.increment(key, ttl, Number.MAX_SAFE_INTEGER, ttl)).totalHits === 1;
+  }
+
   async reset(key: string) {
     this.memory.delete(key);
     await this.tryRedis((redis) => redis.del(`limits:${key}`));

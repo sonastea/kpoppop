@@ -62,6 +62,7 @@
     "@types/passport": "^1.0.17",
     "@types/passport-local": "^1.0.38",
     "@types/supertest": "^7.2.1",
+    "fast-check": "^5.0.1",
     "passport": "^0.5.3",
     "passport-discord-auth": "^1.2.0",
     "passport-local": "^1.0.0",

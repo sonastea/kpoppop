@@ -11,9 +11,10 @@ import * as fs from 'fs';
 import passport from 'passport';
 import * as path from 'path';
 import { AppModule } from './app.module';
+import { PrismaService } from './database/prisma.service';
 import { configureHttp } from './http';
 import { MyLogger } from './logger/my-logger.service';
-import { prismaSessionStore } from './store/prisma-session-store';
+import { createSessionStore } from './store/prisma-session-store';
 
 (BigInt.prototype as any).toJSON = function () {
   return Number(this);
@@ -34,7 +35,6 @@ export const cookie: CookieOptions = {
 const sessionOpts: SessionOptions = {
   resave: false,
   saveUninitialized: false,
-  store: prismaSessionStore,
   secret: process.env.SESSION_SECRET_KEY,
 };
 
@@ -65,7 +65,7 @@ async function configureApp(options: {
   app.use(compression());
   app.use(cookieParser());
   app.use(passport.initialize());
-  app.use(expressSession(sessionOptions));
+  app.use(expressSession({ ...sessionOptions, store: createSessionStore(app.get(PrismaService)) }));
   app.enableShutdownHooks();
 
   return app;

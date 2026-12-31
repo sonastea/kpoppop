@@ -12,7 +12,7 @@ import { DiscordController } from './auth/discord.controller';
 import { DiscordAuthModule } from './auth/discord.module';
 import { LocalSerializer } from './auth/serializers/local.serializer';
 import { LocalStrategy } from './auth/strategies/local.strategy';
-import { PrismaService } from './database/prisma.service';
+import { DatabaseModule } from './database/database.module';
 import { BotModule } from './discord/bot.module';
 // import { MailController } from './mail/mail.controller';
 // import { MailModule } from './mail/mail.module';
@@ -29,6 +29,7 @@ import { AppController } from './app.controller';
   imports: [
     AuthModule,
     BotModule,
+    DatabaseModule,
     DiscordAuthModule,
     LimitsModule,
     LoggerModule,
@@ -90,13 +91,6 @@ import { AppController } from './app.controller';
     MemeController,
     UserController,
   ],
-  providers: [
-    CaptchaService,
-    PrismaService,
-    MemeService,
-    UserService,
-    LocalStrategy,
-    LocalSerializer,
-  ],
+  providers: [CaptchaService, MemeService, UserService, LocalStrategy, LocalSerializer],
 })
 export class AppModule {}
