@@ -1,9 +1,37 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Post,
+  Put,
+  Res,
+  Session,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { Request, Response } from 'express';
+import { Response } from 'express';
+import { body, name, text } from 'src/validation';
 import { DiscordAuthService } from './discord.service';
+import { DiscordDeniedFilter } from './filters/discord-denied.filter';
 import { DiscordGuard } from './guards/discord.guard';
 import { SessionGuard } from './guards/session.guard';
+import { SessionUser } from './session-user';
+import { siteUrl } from './site-url';
+
+const LinkBody = body({ username: text.required() });
+const RegisterBody = body({ username: name.required(), email: name.required() });
+
+type DiscordSession = { passport: { user: SessionUser } };
+
+/** Sessions that started with a password don't have one. */
+const discordIdOf = ({ passport }: DiscordSession) => {
+  const { discordId } = passport.user;
+  if (!discordId) throw new ForbiddenException('Log in with Discord first.');
+  return discordId;
+};
 
 @Controller('auth/discord')
 @UseGuards(ThrottlerGuard)
@@ -17,74 +45,56 @@ export class DiscordController {
   }
 
   @UseGuards(DiscordGuard)
+  @UseFilters(DiscordDeniedFilter)
   @Get('redirect')
   @HttpCode(302)
   async redirect(@Res() res: Response) {
-    const DOMAIN =
-      process.env.NODE_ENV === 'development' ? 'https://localhost:3000' : 'https://kpoppop.com';
     // redirect after user logins with social account
     // check for existing local account with discord email
     // if user wants to link both accounts with same email, link them
     // otherwise make new account with choice of us username
-    res.redirect(`${DOMAIN}/register/redirect`);
+    res.redirect(`${siteUrl()}/register/redirect`);
   }
 
   @UseGuards(SessionGuard)
   @HttpCode(200)
   @Get('linked')
-  async linked(@Req() req: Request, @Res() res: Response) {
-    const d = await this.discordService.findOneWithCredentials({
-      discordId: req.session.passport.user.discordId,
-    });
-    if (d.user) {
-      res.json({ linked: true });
-    } else {
-      const discordUser = await this.discordService.getCurrentUser(d.accessToken as string);
-      const linked = await this.discordService.findOneByEmail({ email: discordUser.email });
+  async linked(@Session() session: DiscordSession) {
+    const account = await this.discordService.findOneWithCredentials(discordIdOf(session));
+    if (account.user) return { linked: true };
 
-      if (linked === true) res.json({ linked });
-      else res.json({ ...discordUser, SocialType: 'discord', ...linked });
-    }
+    const discordUser = await this.discordService.getCurrentUser(account.accessToken);
+    const linked = await this.discordService.findOneByEmail(discordUser.email);
+    if (linked === true) return { linked };
+    return { ...discordUser, SocialType: 'discord', ...linked };
   }
 
   @UseGuards(SessionGuard)
   @HttpCode(200)
   @Put('link')
-  async link(@Req() req: Request, @Res() res: Response) {
-    const { discordId } = req.session.passport.user;
-    const account = await this.discordService.findOneWithCredentials({ discordId });
-    if (!account) return res.json({ linked: false });
+  async link(
+    @Session() session: DiscordSession,
+    @Body({ schema: LinkBody }) { username }: { username: string }
+  ) {
+    const discordId = discordIdOf(session);
+    const account = await this.discordService.findOneWithCredentials(discordId);
 
     // Only the owner of the account's email may link to it
-    const discordUser = await this.discordService.getCurrentUser(account.accessToken as string);
-    if (!discordUser.email || !discordUser.verified) return res.json({ linked: false });
+    const discordUser = await this.discordService.getCurrentUser(account.accessToken);
+    if (!discordUser.email || !discordUser.verified) return { linked: false };
 
-    const user = await this.discordService.linkUserToDiscord({
-      where: { username: req.body.username, email: discordUser.email },
-      data: { discord: { connect: { discordId } } },
-    });
-    res.json({ linked: user?.discord?.discordId === discordId });
+    const where = { username, email: discordUser.email };
+    return { linked: await this.discordService.linkUserToDiscord(where, discordId) };
   }
 
   @UseGuards(SessionGuard)
   @Post('register')
   async register(
-    @Req() req: Request,
+    @Session() session: DiscordSession,
     @Res() res: Response,
-    @Body() data: { email: string; username: string }
+    @Body({ schema: RegisterBody }) data: { email: string; username: string }
   ): Promise<any> {
-    const { discordId } = req.session.passport.user;
-    // Only pick these, the body could contain a role
-    const { username, email } = data;
-    const exist = await this.discordService.findOneExisting({ username, email });
-    if (exist.errors) {
-      res.status(200).json(exist);
-    } else {
-      const user = await this.discordService.createLocalUserAndConnect(
-        { username, email },
-        { discordId }
-      );
-      res.status(201).json(user);
-    }
+    const user = await this.discordService.createLocalUserAndConnect(data, discordIdOf(session));
+    return res.status('errors' in user ? 200 : 201).json(user);
   }
 }

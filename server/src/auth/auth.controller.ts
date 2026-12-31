@@ -1,4 +1,12 @@
-import { Controller, Get, HttpCode, Session, UseFilters, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Session,
+  UnauthorizedException,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
 import { UserService } from 'src/user/user.service';
 import { DiscordAuthService } from './discord.service';
 import { AuthenticatedFilter } from './filters/authenticated.filter';
@@ -17,7 +25,11 @@ export class AuthController {
   @Get('session')
   async checkUser(@Session() session: Record<string, any>): Promise<object> {
     const { id, discordId } = session.passport.user;
-    if (id) return await this.userService.findOne({ id });
-    if (discordId) return await this.discordService.findOne({ discordId });
+    const user = await (id
+      ? this.userService.findOne({ id })
+      : this.discordService.findOne({ discordId }));
+    // Their account doesn't exist anymore
+    if (!user) throw new UnauthorizedException();
+    return user;
   }
 }

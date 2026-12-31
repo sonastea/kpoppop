@@ -1,4 +1,8 @@
 import * as bcrypt from 'bcrypt';
+import { UnauthorizedException } from '@nestjs/common';
+import * as fc from 'fast-check';
+import { DiscordGuard } from 'src/auth/guards/discord.guard';
+import { LocalSerializer } from 'src/auth/serializers/local.serializer';
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, type TestApp } from './app';
 
@@ -258,5 +262,57 @@ describe('Discord', () => {
 
     expect(response.body).toEqual({ linked: false });
     expect(await app.prisma.discordUser.findFirst({ where: { userId: korra.id } })).toBeNull();
+  });
+
+  test('Needs a session of Discord, and access to it', async () => {
+    const korra = await app.createUser('korra');
+    const linked = (as: { id?: number; discordId?: string }) =>
+      app.send('get', '/auth/discord/linked', { as });
+    expect((await linked(korra)).status).toBe(403);
+    expect((await linked({ discordId: 'nobody' })).status).toBe(403);
+
+    const respond = (status: number) =>
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ message: '' }, { status }));
+    respond(401);
+    expect((await linked(discord)).status).toBe(403);
+    respond(500);
+    expect((await linked(discord)).status).toBe(503);
+  });
+
+  test('Registering again leaves the account as it is', async () => {
+    const register = (username: string) => {
+      const body = { username, email: `${username}@example.com` };
+      return app.send('post', '/auth/discord/register', { as: discord, body });
+    };
+    expect((await register('korra')).status).toBe(201);
+    expect((await register('asami')).status).toBe(404);
+    expect(await app.prisma.user.count()).toBe(1);
+  });
+
+  test('Is never mistaken for the user with the same id', () => {
+    const serializer = new LocalSerializer(null, null);
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1 }),
+        fc.option(fc.string({ minLength: 1 })),
+        (id, discordId) => {
+          const done = vi.fn();
+          serializer.serializeUser({ id, discordId }, done);
+          expect(done.mock.calls).toEqual([[null, discordId ? { discordId } : { id }]]);
+        }
+      )
+    );
+  });
+
+  test('Only errors that are not up to the visitor are errors of the server', () => {
+    const guard = new DiscordGuard();
+    const handle = (error: Error) => () => guard.handleRequest(error, false, undefined, null);
+    const invalidGrant = Object.assign(new Error(), { name: 'TokenError', code: 'invalid_grant' });
+    const invalidClient = Object.assign(new Error('Wrong'), { code: 'invalid_client' });
+    const denied = Object.assign(new Error(), { name: 'AuthorizationError' });
+
+    expect(handle(invalidGrant)).toThrow(UnauthorizedException);
+    expect(handle(denied)).toThrow(UnauthorizedException);
+    expect(handle(invalidClient)).toThrow(invalidClient);
   });
 });

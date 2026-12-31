@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { INestApplication } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -15,6 +15,7 @@ import { DiscordAuthService } from 'src/auth/discord.service';
 import { LocalSerializer } from 'src/auth/serializers/local.serializer';
 import { LocalStrategy } from 'src/auth/strategies/local.strategy';
 import { PrismaService } from 'src/database/prisma.service';
+import { configureHttp } from 'src/http';
 import { LimitsService } from 'src/limits/limits.service';
 import { MemeController } from 'src/meme/meme.controller';
 import { MemeService } from 'src/meme/meme.service';
@@ -25,7 +26,7 @@ import request from 'supertest';
 type SessionUser = { id?: number; discordId?: string };
 
 /** The real controllers, guards and queries on an in-memory Postgres. */
-export const createApp = async ({ limit = 10000 } = {}) => {
+export const createApp = async ({ limit }: { limit?: number } = {}) => {
   const database = new PGlite();
   const schema = ['migrate', 'diff', '--from-empty', '--to-schema', 'prisma/schema.prisma'];
   await database.exec(execFileSync('npx', ['prisma', ...schema, '--script'], { encoding: 'utf8' }));
@@ -34,7 +35,7 @@ export const createApp = async ({ limit = 10000 } = {}) => {
   const module = await Test.createTestingModule({
     imports: [
       PassportModule.register({ session: true }),
-      ThrottlerModule.forRoot([{ ttl: 1000, limit }]),
+      ThrottlerModule.forRoot([{ ttl: 1000, limit: limit ?? 10000 }]),
     ],
     controllers: [AuthController, DiscordController, MemeController, UserController],
     providers: [
@@ -53,7 +54,8 @@ export const createApp = async ({ limit = 10000 } = {}) => {
     ],
   }).compile();
 
-  const app: INestApplication = module.createNestApplication({ logger: false });
+  const app = module.createNestApplication<NestExpressApplication>({ logger: false });
+  configureHttp(app);
   // Stands in for express-session: the `session` header says who is logged in
   app.use((req: Request, _res: Response, next: NextFunction) => {
     const user = req.get('session');
@@ -62,12 +64,15 @@ export const createApp = async ({ limit = 10000 } = {}) => {
       session: {
         regenerate: callback,
         save: callback,
+        destroy: callback,
         ...(user && { passport: { user: JSON.parse(user) } }),
       },
     });
     next();
   });
-  await app.init();
+  // Otherwise supertest listens on another port for each request, until there are none left
+  await app.listen(0, '127.0.0.1');
+  let requests = 0;
 
   return {
     prisma,
@@ -81,7 +86,10 @@ export const createApp = async ({ limit = 10000 } = {}) => {
       { as, body }: { as?: SessionUser; body?: object } = {}
     ) => {
       const session = as && JSON.stringify(as.id ? { id: as.id } : { discordId: as.discordId });
-      const req = request(app.getHttpServer())[method](url);
+      // From another visitor each time, so that nobody goes over a limit unless that is tested
+      if (!limit) requests++;
+      const address = `10.${requests >> 16}.${(requests >> 8) & 255}.${requests & 255}`;
+      const req = request(app.getHttpServer())[method](url).set('X-Forwarded-For', address);
       if (session) req.set('session', session);
       return body ? req.send(body) : req;
     },

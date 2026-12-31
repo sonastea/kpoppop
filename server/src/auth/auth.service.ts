@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/database/prisma.service';
+import { SessionUser, whereSessionUser } from './session-user';
 import { UserService } from 'src/user/user.service';
 
 @Injectable()
@@ -25,31 +26,11 @@ export class AuthService {
     return null;
   }
 
-  async isAuthorized(roles: string[], user: { id?: number; discordId?: string }): Promise<boolean> {
-    let found: { role: string };
-    if (user.id) {
-      found = await this.prisma.user.findUnique({
-        where: {
-          id: user.id,
-        },
-        select: {
-          role: true,
-        },
-      });
-    } else {
-      found = await this.prisma.user.findFirst({
-        where: {
-          discord: {
-            discordId: {
-              equals: user.discordId,
-            },
-          },
-        },
-        select: {
-          role: true,
-        },
-      });
-    }
-    return roles.includes(found.role);
+  async isAuthorized(roles: string[], user: SessionUser): Promise<boolean> {
+    const found = await this.prisma.user.findFirst({
+      where: whereSessionUser(user),
+      select: { role: true },
+    });
+    return !!found && roles.includes(found.role);
   }
 }

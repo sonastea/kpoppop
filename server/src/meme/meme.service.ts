@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { Meme, Prisma } from '@prisma/client';
 import { whereSessionUser } from '../auth/session-user';
@@ -77,70 +77,19 @@ export class MemeService {
     return like !== null;
   }
 
-  async likeMeme(params: {
-    where: Prisma.MemeWhereUniqueInput;
-    user: Prisma.UserWhereUniqueInput;
-  }) {
-    const { where, user } = params;
-    const liked = await this.prisma.meme.update({
-      where,
-      data: {
-        likes: {
-          create: {
-            userId: user.id,
-          },
-        },
-      },
-      include: {
-        likes: {
-          where: {
-            userId: user.id,
-          },
-          select: {
-            id: true,
-          },
-        },
-      },
-    });
-
-    if (liked.likes.length >= 1) {
-      return { LikeMeme: true };
-    } else if (liked.likes.length === 0) {
-      return { LikeMeme: false };
-    } else {
-      return { LikeMeme: { error: 'There was an error liking this.' } };
-    }
+  /** Liking it again changes nothing, like with a double click or in another tab. */
+  async likeMeme(memeId: number, userId: number) {
+    await this.prisma.userMemeLike.createMany({ data: { memeId, userId }, skipDuplicates: true });
+    return { LikeMeme: true };
   }
 
-  async unlikeMeme(params: {
-    where: Prisma.MemeWhereUniqueInput;
-    user: Prisma.UserWhereUniqueInput;
-  }) {
-    const { where, user } = params;
-    try {
-      const liked = await this.prisma.userMemeLike.delete({
-        where: {
-          userId_memeId: {
-            memeId: where.id,
-            userId: user.id,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-
-      if (liked.id) {
-        return { UnlikeMeme: true };
-      } else {
-        return { UnlikeMeme: false };
-      }
-    } catch {
-      return { UnlikeMeme: { error: 'There was an error unliking this.' } };
-    }
+  async unlikeMeme(memeId: number, userId: number) {
+    const { count } = await this.prisma.userMemeLike.deleteMany({ where: { memeId, userId } });
+    if (count > 0) return { UnlikeMeme: true };
+    return { UnlikeMeme: { error: 'There was an error unliking this.' } };
   }
 
-  async createMeme(data: Prisma.MemeCreateInput, select?: Prisma.MemeSelect) {
+  async createMeme(data: Prisma.MemeUncheckedCreateInput, select?: Prisma.MemeSelect) {
     return this.prisma.meme.create({
       data,
       select,
@@ -158,17 +107,8 @@ export class MemeService {
     });
   }
 
-  async totalComments(params: { where: Prisma.MemeWhereUniqueInput }): Promise<any> {
-    const { where } = params;
-    const likes = await this.prisma.meme.findUnique({
-      where,
-      include: {
-        _count: {
-          select: { comments: { where: { active: true } } },
-        },
-      },
-    });
-    return likes._count.comments;
+  async totalComments(memeId: number): Promise<number> {
+    return this.prisma.comment.count({ where: { memeId, active: true } });
   }
 
   async comments(params: {
@@ -184,7 +124,7 @@ export class MemeService {
   }
 
   async commentMeme(params: {
-    data: Prisma.CommentCreateInput;
+    data: Prisma.CommentUncheckedCreateInput;
     select: Prisma.CommentSelect;
   }): Promise<any> {
     const { data, select } = params;
@@ -195,68 +135,55 @@ export class MemeService {
     return comment;
   }
 
-  async toggleComment(memeId: number): Promise<any> {
-    const meme = await this.prisma
-      .$queryRaw`update "Comment" SET "active" = not "active" WHERE "id" = ${memeId} returning "id", "active"`; // eslint-disable-line max-len
-    return meme[0];
-  }
-
-  async deleteComment(params: {
-    where: Prisma.UserWhereUniqueInput;
-    select: Prisma.UserSelect;
-    data: Prisma.UserUpdateInput;
-  }): Promise<any> {
-    const { where, select, data } = params;
-    const comment = await this.prisma.user.update({
-      where,
-      select,
-      data,
-    });
+  async toggleComment(id: number): Promise<any> {
+    const [comment] = await this.prisma.$queryRaw<
+      any[]
+    >`update "Comment" SET "active" = not "active" WHERE "id" = ${id} returning "id", "active"`; // eslint-disable-line max-len
+    if (!comment) throw new NotFoundException('Comment not found.');
     return comment;
   }
 
-  async editComment(params: {
-    where: Prisma.UserWhereUniqueInput;
-    select: Prisma.UserSelect;
-    data: Prisma.UserUpdateInput;
-  }): Promise<any> {
-    const { where, select, data } = params;
-    const comment = await this.prisma.user.update({
-      where,
-      select,
-      data,
+  /** Only hides it when somebody reported it, because the report is about what it says. */
+  async deleteComment(id: number, userId: number): Promise<{ id: number }> {
+    const { count } = await this.prisma.comment.deleteMany({
+      where: { id, userId, ReportComment: { none: {} } },
     });
-    return comment['comments'][0];
+    if (count > 0) return { id };
+    return this.prisma.comment.update({
+      where: { id, userId },
+      data: { active: false },
+      select: { id: true },
+    });
+  }
+
+  async editComment(id: number, userId: number, text: string): Promise<any> {
+    return this.prisma.comment.update({
+      where: { id, userId },
+      data: { text, edited: true },
+      select: { id: true, text: true, updatedAt: true, edited: true },
+    });
   }
 
   async removeMeme(memeId: number, author: Prisma.UserWhereInput): Promise<any> {
-    const meme = await this.prisma.meme.update({
-      where: {
-        id: memeId,
-        author,
-      },
-      data: {
-        id: memeId,
-        active: false,
-      },
-      select: {
-        id: true,
-        active: true,
-      },
+    await this.prisma.meme.update({
+      where: { id: memeId, author },
+      data: { active: false },
+      select: { id: true },
     });
-    if (meme.id) return { memeId: meme.id, success: true };
-    return { memeId: meme.id, success: false };
+    return { memeId, success: true };
   }
 
-  async reportMeme(params: { data: Prisma.ReportMemeCreateInput }): Promise<any> {
+  async reportMeme(params: { data: Prisma.ReportMemeUncheckedCreateInput }): Promise<any> {
     const { data } = params;
     const reported = await this.prisma.reportMeme.create({ data });
     return reported;
   }
 
   async toggleMeme(memeId: number): Promise<any> {
-    const meme = await this.prisma
-      .$queryRaw`update "Meme" SET "active" = not "active" WHERE "id" = ${memeId} returning "id", "active"`; // eslint-disable-line max-len
-    return meme[0];
+    const [meme] = await this.prisma.$queryRaw<
+      any[]
+    >`update "Meme" SET "active" = not "active" WHERE "id" = ${memeId} returning "id", "active"`; // eslint-disable-line max-len
+    if (!meme) throw new NotFoundException('Post not found.');
+    return meme;
   }
 }

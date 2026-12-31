@@ -34,7 +34,8 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
     username: unknown,
     password: unknown
   ): Promise<Prisma.UserWhereInput> {
-    if (typeof username !== 'string' || typeof password !== 'string') {
+    // Postgres can't look for a null character, and nobody has it in their name
+    if (typeof username !== 'string' || typeof password !== 'string' || username.includes('\0')) {
       throw new UnauthorizedException();
     }
 

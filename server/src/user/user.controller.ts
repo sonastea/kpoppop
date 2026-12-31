@@ -18,28 +18,28 @@ import {
   Req,
   Res,
   Session,
-  UploadedFile,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { Prisma, Role, User } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { getStorage } from 'firebase-admin/storage';
+import * as path from 'path';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { LoginSessionGuard } from 'src/auth/guards/login-session.guard';
 import { RecaptchaGuard } from 'src/auth/guards/recaptcha.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { SessionGuard } from 'src/auth/guards/session.guard';
-import { whereSessionUser } from 'src/auth/session-user';
+import { sessionUserId, whereSessionUser } from 'src/auth/session-user';
 import { PrismaService } from 'src/database/prisma.service';
 /* import { MailService } from 'src/mail/mail.service'; */
-import * as cookieParser from 'cookie-parser';
 import { UserService } from './user.service';
-import * as path from 'path';
+import { ParseIdPipe } from 'src/pipes/parse-id.pipe';
+import { body, id, name, text } from 'src/validation';
 
 type UpdateProfileData = {
   displayname?: string;
@@ -47,20 +47,26 @@ type UpdateProfileData = {
   photo?: string;
 };
 
-type SocialMediaLinkData = {
-  title?: string;
-  url: string;
-};
+const RegisterBody = body({
+  username: name.required(),
+  password: text.required(),
+  email: name.required(),
+});
+const ProfileBody = body({ displayname: text.allow('', null) });
+const SocialMediaBody = body({ title: text.allow('', null), url: text.required() });
+const ReportCommentBody = body({
+  commentId: id.required(),
+  description: text.allow('').required(),
+});
+const ReportUserBody = body({
+  user: body({ id: id.required(), username: text.required() }),
+  description: text.allow('').required(),
+});
+const UserBody = body({ username: text, userId: id }).or('username', 'userId');
 
-export type RegisterUserData = {
-  id?: number;
-  createdAt?: Date;
-  username?: string;
-  email?: string;
-  displayname?: string;
-  role?: string;
-  errors?: { User: string };
-};
+type UserQuery = { username?: string; userId?: number };
+
+const ModeratedUser = { id: true, username: true, status: true } satisfies Prisma.UserSelect;
 
 @Controller('user')
 @UseGuards(ThrottlerGuard)
@@ -75,19 +81,11 @@ export class UserController {
   @Post('register')
   async signupUser(
     @Res() res: Response,
-    @Body() data: { username: string; password: string; email: string; recaptcha: string }
-  ): Promise<User | RegisterUserData | object> {
-    // Only pick these, the body could contain a role
-    const { username, password, email } = data;
-    const user = await this.userService.createUser({ username, password, email });
-    // Check if user is valid
-    if (user['errors']) {
-      return res.status(200).json(user);
-    } else {
-      console.log(user);
-      // this.mailService.sendVerificationLink(user.email);
-      res.status(201).json(user);
-    }
+    @Body({ schema: RegisterBody }) data: { username: string; password: string; email: string }
+  ): Promise<any> {
+    const user = await this.userService.createUser(data);
+    // this.mailService.sendVerificationLink(user.email);
+    return res.status('errors' in user ? 200 : 201).json(user);
   }
 
   @UseGuards(LoginSessionGuard)
@@ -99,38 +97,27 @@ export class UserController {
   @UseGuards(SessionGuard)
   @Get('profile/settings')
   async getUserSettings(@Session() session: Record<string, any>): Promise<any> {
-    const { id, discordId } = session.passport.user;
-    if (id) return this.userService.getUserProfile({ id });
-    else return this.userService.getUserProfile({ discordId });
+    const id = await sessionUserId(this.prisma, session.passport.user);
+    const profile = await this.userService.getUserProfile(id);
+    if (!profile) throw new NotFoundException('User not found.');
+    return profile;
   }
 
   @UseGuards(SessionGuard)
   @HttpCode(205)
   @Post('logout')
   async logout(@Req() req: Request, @Res() res: Response): Promise<any> {
-    let deleted: Prisma.SessionCreateInput;
-    const sid = cookieParser.signedCookie(
-      req.cookies['connect.sid'],
-      process.env.SESSION_SECRET_KEY
+    // Also when another tab just did this
+    await new Promise<void>((resolve, reject) =>
+      req.session.destroy((error) => (error ? reject(error) : resolve()))
     );
-
-    if (sid) {
-      deleted = await this.prisma.session.delete({ where: { sid } });
-    }
-
     res.clearCookie('connect.sid', {
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       httpOnly: true,
       secure: true,
       domain: process.env.NODE_ENV === 'production' ? '.kpoppop.com' : null,
       sameSite: process.env.NODE_ENV === 'production' ? 'lax' : 'none',
     });
-
-    if (deleted.sid === sid) {
-      return res.send('Logout successfull.');
-    }
-
-    return res.status(404).send('Session not found.');
+    return res.end();
   }
 
   @UseGuards(SessionGuard)
@@ -143,43 +130,30 @@ export class UserController {
   @HttpCode(200)
   @Post('update_profile')
   async updateProfile(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Session() session: Record<string, any>,
+    @Body({ schema: ProfileBody }) { displayname }: { displayname?: string | null },
     @UploadedFiles() files: { banner?: Express.Multer.File[]; photo?: Express.Multer.File[] }
   ): Promise<any> {
-    const { id, discordId } = req.session.passport.user;
-    const data: UpdateProfileData = { displayname: req.body.displayname };
+    const id = await sessionUserId(this.prisma, session.passport.user);
+    const data: UpdateProfileData = { displayname: displayname === '' ? null : displayname };
 
     const baseUrl =
       process.env.NODE_ENV === 'production'
         ? 'https://images.kpoppop.com/'
         : 'https://test.kpoppop.com/';
-
-    for (const key in files) {
-      const uuid = randomUUID();
-      const fileName = uuid + path.extname(files[key][0].originalname);
-      const url = baseUrl + fileName;
-      data[key] = url;
-
+    for (const key of ['banner', 'photo'] as const) {
+      const file = files?.[key]?.[0];
+      if (!file) continue;
+      const fileName = randomUUID() + path.extname(file.originalname);
+      data[key] = baseUrl + fileName;
       // The page reloads after this, and would request the file before it exists
       await getStorage()
         .bucket()
         .file(fileName)
-        .save(files[key][0].buffer, {
-          metadata: {
-            metadata: {
-              contentType: files[key][0].mimetype,
-            },
-          },
-        });
+        .save(file.buffer, { metadata: { metadata: { contentType: file.mimetype } } });
     }
 
-    if (data.displayname === '') data.displayname = null;
-
-    let user: User;
-    if (id) user = await this.userService.updateProfile({ id }, data);
-    if (discordId) user = await this.userService.updateProfile({ discordId }, data);
-    return res.json(user);
+    return this.userService.updateProfile(id, data);
   }
 
   /** Whether to show when messages were seen, which works in both directions. */
@@ -230,28 +204,20 @@ export class UserController {
 
   @Get('exists-:name')
   @SkipThrottle()
-  async getUserExists(@Res() res: Response, @Param('name') username: string): Promise<any> {
-    return res.json(await this.userService.getUserCard({ username }));
+  async getUserExists(@Param('name', { schema: text }) username: string): Promise<any> {
+    return this.userService.getUserCard({ username });
   }
 
   @Get('id-:id')
   @SkipThrottle()
-  async getUserById(@Res() res: Response, @Param('id') userID: string): Promise<any> {
-    if (userID === undefined) return res.status(400).send('Invalid url request').end();
-
-    const id = parseInt(userID, 10);
-    return res.json(await this.userService.getUserCard({ id }));
+  async getUserById(@Param('id', ParseIdPipe) id: number): Promise<any> {
+    return this.userService.getUserCard({ id });
   }
 
   @Get(':name')
   @SkipThrottle()
-  async getUser(@Res() res: Response, @Param('name') username: string): Promise<any> {
-    const user = await this.userService.getUser({ username });
-
-    if (user['errors']) {
-      return res.status(200).json(user).end();
-    }
-    return res.json(user);
+  async getUser(@Param('name', { schema: text }) username: string): Promise<any> {
+    return this.userService.getUser({ username });
   }
 
   @UseGuards(SessionGuard)
@@ -259,210 +225,87 @@ export class UserController {
   @Put('add_social')
   @UseInterceptors(FileInterceptor('file'))
   async addSocialMediaLink(
-    @Req() req: Request,
-    @UploadedFile() _file: Express.Multer.File
+    @Session() session: Record<string, any>,
+    @Body({ schema: SocialMediaBody }) { title, url }: { title?: string; url: string }
   ): Promise<any> {
-    const { id, discordId } = req.session.passport.user;
     // Others click on it, so it can't be something like `javascript:`
-    if (!/^https?:$/.test(URL.parse(req.body.url)?.protocol))
+    if (!/^https?:$/.test(URL.parse(url)?.protocol))
       throw new BadRequestException('Links have to start with http:// or https://');
-    const data: SocialMediaLinkData = { title: req.body.title, url: req.body.url };
-    if (id) {
-      return await this.userService.addSocialMediaLink({
-        ...data,
-        user: { connect: { id } },
-      });
-    }
-    if (discordId) {
-      const user = await this.prisma.discordUser.findUnique({ where: { discordId } });
-      const u = await this.userService.addSocialMediaLink({
-        ...data,
-        user: { connect: { id: user.userId } },
-      });
-      return u;
-    }
+    const userId = await sessionUserId(this.prisma, session.passport.user);
+    return this.userService.addSocialMediaLink({ title, url, userId });
   }
 
   @UseGuards(SessionGuard)
   @SkipThrottle()
   @Delete('delete_social')
-  async deleteSocialMediaLink(@Req() req: Request, @Res() res: Response): Promise<any> {
-    const { uuid } = req.body;
-    const user = whereSessionUser(req.session.passport.user);
-    const success = await this.userService.deleteSocialMediaLink({ uuid, user });
-    return res.json({ success });
+  async deleteSocialMediaLink(
+    @Session() session: Record<string, any>,
+    @Body('uuid', ParseUUIDPipe) uuid: string
+  ): Promise<{ success: boolean }> {
+    const user = whereSessionUser(session.passport.user);
+    return { success: await this.userService.deleteSocialMediaLink({ uuid, user }) };
   }
 
   @UseGuards(SessionGuard)
   @Post('report_comment')
   async reportComment(
-    @Res() res: Response,
-    @Body() body: { commentId: number; description: string },
+    @Body({ schema: ReportCommentBody }) data: { commentId: number; description: string },
     @Session() session: Record<string, any>
-  ): Promise<any> {
-    const { commentId, description } = body;
-
-    // Check if user is logged in through local-account or discord
-    const { id: reporterId, discordId: reporterDiscordId } = session.passport.user;
-    let reporter: { id: number };
-    if (reporterId) {
-      reporter = { id: reporterId };
-    } else {
-      reporter = { id: reporterDiscordId };
-      const user = await this.prisma.discordUser.findUnique({
-        where: { discordId: reporterDiscordId },
-      });
-      reporter = { id: user.userId };
-    }
-
-    const reported = await this.userService.reportComment({
-      description: description,
-      comment: {
-        connect: {
-          id: commentId,
-        },
-      },
-      reporter: {
-        connect: reporter,
-      },
-    });
-
-    if (reported.id) {
-      res.json({ message: `You successfully reported the comment.` });
-    } else {
-      res.status(400).json({ message: 'Error processing your report' });
-    }
+  ): Promise<{ message: string }> {
+    const reporterId = await sessionUserId(this.prisma, session.passport.user);
+    await this.userService.reportComment({ ...data, reporterId });
+    return { message: 'You successfully reported the comment.' };
   }
 
   @UseGuards(SessionGuard)
   @Post('report')
   async reportUser(
-    @Res() res: Response,
-    @Body() body: { user: { id: number; username: string }; description: string },
+    @Body({ schema: ReportUserBody })
+    { user, description }: { user: { id: number; username: string }; description: string },
     @Session() session: Record<string, any>
-  ): Promise<any> {
-    const {
-      user: { id, username },
-      description,
-    } = body;
-
-    // Check if user is logged in through local-account or discord
-    const { id: reporterId, discordId: reporterDiscordId } = session.passport.user;
-    let reporter: { id: number };
-    if (reporterId) {
-      reporter = { id: reporterId };
-    } else {
-      reporter = { id: reporterDiscordId };
-      const user = await this.prisma.discordUser.findUnique({
-        where: { discordId: reporterDiscordId },
-      });
-      reporter = { id: user.userId };
-    }
-
-    const reported = await this.userService.reportUser({
-      description: description,
-      username: username,
-      user: {
-        connect: { id },
-      },
-      reporter: {
-        connect: reporter,
-      },
-    });
-
-    if (reported.id) {
-      res.json({ message: `You successfully reported ${reported.username}.` });
-    } else {
-      res.status(400).json({ message: 'Error processing your report' });
-    }
+  ): Promise<{ message: string }> {
+    const reporterId = await sessionUserId(this.prisma, session.passport.user);
+    const { username } = user;
+    await this.userService.reportUser({ userId: user.id, username, description, reporterId });
+    return { message: `You successfully reported ${username}.` };
   }
 
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('ADMIN')
   @SkipThrottle()
   @Put('mod_user')
-  async modUser(
-    @Res() res: Response,
-    @Body() data: { username?: string; userId?: number }
-  ): Promise<any> {
-    const { username, userId } = data;
-    const moddedUser = await this.userService.modUser(
-      { username: username, id: userId },
-      { role: 'MODERATOR' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
-    );
-    res.json(moddedUser);
+  async modUser(@Body({ schema: UserBody }) { username, userId }: UserQuery): Promise<any> {
+    const where = { username, id: userId };
+    return this.userService.updateUser(where, { role: 'MODERATOR' }, ModeratedUser);
   }
 
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('ADMIN')
   @SkipThrottle()
   @Put('unmod_user')
-  async unmodUser(
-    @Res() res: Response,
-    @Body() data: { username?: string; userId?: number }
-  ): Promise<any> {
-    const { username, userId } = data;
-    const unmoddedUser = await this.userService.unmodUser(
-      { username: username, id: userId },
-      { role: 'USER' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
-    );
-    res.json(unmoddedUser);
+  async unmodUser(@Body({ schema: UserBody }) { username, userId }: UserQuery): Promise<any> {
+    const where = { username, id: userId };
+    return this.userService.updateUser(where, { role: 'USER' }, ModeratedUser);
   }
 
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('ADMIN', 'MODERATOR')
   @SkipThrottle()
   @Put('ban_user')
-  async banUser(
-    @Res() res: Response,
-    @Body() data: { username?: string; userId?: number }
-  ): Promise<any> {
-    const where = { username: data.username, id: data.userId };
+  async banUser(@Body({ schema: UserBody }) { username, userId }: UserQuery): Promise<any> {
+    const where = { username, id: userId };
     await this.checkCanBan(where);
-
-    const bannedUser = await this.userService.banUser(
-      where,
-      { status: 'BANNED' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
-    );
-    res.json(bannedUser);
+    return this.userService.updateUser(where, { status: 'BANNED' }, ModeratedUser);
   }
 
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('ADMIN', 'MODERATOR')
   @SkipThrottle()
   @Put('unban_user')
-  async unbanUser(
-    @Res() res: Response,
-    @Body() data: { username?: string; userId?: number }
-  ): Promise<any> {
-    const where = { username: data.username, id: data.userId };
+  async unbanUser(@Body({ schema: UserBody }) { username, userId }: UserQuery): Promise<any> {
+    const where = { username, id: userId };
     await this.checkCanBan(where);
-
-    const unbannedUser = await this.userService.unbanUser(
-      where,
-      { status: 'ACTIVE' },
-      {
-        id: true,
-        username: true,
-        status: true,
-      }
-    );
-    res.json(unbannedUser);
+    return this.userService.updateUser(where, { status: 'ACTIVE' }, ModeratedUser);
   }
 
   /** Throws unless the user exists and isn't an admin. */

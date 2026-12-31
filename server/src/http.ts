@@ -1,5 +1,7 @@
+import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { NextFunction, Request, Response } from 'express';
+import { PrismaExceptionFilter } from './filters/prisma-exception.filter';
 
 /** What every response needs, no matter who asks for it. */
 export const configureHttp = (app: NestExpressApplication) => {
@@ -8,6 +10,9 @@ export const configureHttp = (app: NestExpressApplication) => {
   // Without this, everybody has the address of cloudflared and shares the same rate limits.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  // For parameters with a `schema`
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
+  app.useGlobalFilters(new PrismaExceptionFilter(app.getHttpAdapter()));
 
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.set({

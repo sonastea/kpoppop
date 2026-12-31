@@ -13,18 +13,19 @@ export class LocalSerializer extends PassportSerializer {
   }
 
   async serializeUser(user: Auth.SessionType, done: CallableFunction) {
-    if (user.id) done(null, { id: user.id });
+    // From Discord it also has an `id`, which isn't the one of a user
     if (user.discordId) done(null, { discordId: user.discordId });
+    else done(null, { id: user.id });
   }
 
-  async deserializeUser(user: Auth.SessionType, done: CallableFunction) {
-    const { id, discordId } = user;
-    let result;
-    if (id) {
-      result = this.userService.findOne({ id });
-    } else if (discordId) {
-      result = this.discordService.findOne({ discordId });
+  async deserializeUser({ id, discordId }: Auth.SessionType, done: CallableFunction) {
+    try {
+      const user = await (id
+        ? this.userService.findOne({ id })
+        : this.discordService.findOne({ discordId }));
+      done(null, user);
+    } catch (error) {
+      done(error);
     }
-    return result ? done(null, result) : done(null, null);
   }
 }
