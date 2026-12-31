@@ -30,7 +30,8 @@ export class FileNsfwDetector implements PipeTransform {
       throw new UnprocessableEntityException(
         'This content has been flagged as potentially explicit.'
       );
-    } else if (probability > 0.25) {
+    } else if (probability === undefined || probability > 0.25) {
+      // Also when the detector can't tell, so that a moderator looks at it
       file.flagged = true;
       file.probability = probability;
     }

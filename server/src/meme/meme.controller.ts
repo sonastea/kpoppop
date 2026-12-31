@@ -13,9 +13,6 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import * as path from 'path';
-import { randomUUID } from 'crypto';
-import { getStorage } from 'firebase-admin/storage';
 import { MemeService } from './meme.service';
 import { Comment, Meme, MemeResource, Prisma } from '@prisma/client';
 import Joi from 'joi';
@@ -30,6 +27,7 @@ import { UserProfileData } from 'src/user/user.service';
 import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
 import { FileSizeExtValidator } from './pipes/file-size-ext';
 import { ParseIdPipe } from 'src/pipes/parse-id.pipe';
+import { storeImage } from 'src/storage/store-image';
 import { body, id, MAX_ID, shortText, text } from 'src/validation';
 import { linkPreview } from './link-preview';
 import { withCounts } from './with-counts';
@@ -64,15 +62,10 @@ export class MemeController {
     @Session() session: Record<string, any>
   ): Promise<any> {
     const authorId = await sessionUserId(this.prisma, session.passport.user);
-    const fileName = randomUUID() + path.extname(file.originalname);
-    getStorage()
-      .bucket()
-      .file(fileName)
-      .save(file.buffer, { metadata: { metadata: { contentType: file.mimetype } } });
     return this.memeService.createMeme(
       {
         title,
-        url: photoBaseUrl + fileName,
+        url: photoBaseUrl + (await storeImage(file)),
         resource: MemeResource.URL,
         authorId,
         flagged: flagged || file.flagged,

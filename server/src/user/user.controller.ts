@@ -25,10 +25,7 @@ import {
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Prisma, Role } from '@prisma/client';
-import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
-import { getStorage } from 'firebase-admin/storage';
-import * as path from 'path';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { LoginSessionGuard } from 'src/auth/guards/login-session.guard';
 import { RecaptchaGuard } from 'src/auth/guards/recaptcha.guard';
@@ -39,6 +36,7 @@ import { PrismaService } from 'src/database/prisma.service';
 /* import { MailService } from 'src/mail/mail.service'; */
 import { UserService } from './user.service';
 import { ParseIdPipe } from 'src/pipes/parse-id.pipe';
+import { storeImage } from 'src/storage/store-image';
 import { body, id, name, text } from 'src/validation';
 
 type UpdateProfileData = {
@@ -143,14 +141,7 @@ export class UserController {
         : 'https://test.kpoppop.com/';
     for (const key of ['banner', 'photo'] as const) {
       const file = files?.[key]?.[0];
-      if (!file) continue;
-      const fileName = randomUUID() + path.extname(file.originalname);
-      data[key] = baseUrl + fileName;
-      // The page reloads after this, and would request the file before it exists
-      await getStorage()
-        .bucket()
-        .file(fileName)
-        .save(file.buffer, { metadata: { metadata: { contentType: file.mimetype } } });
+      if (file) data[key] = baseUrl + (await storeImage(file));
     }
 
     return this.userService.updateProfile(id, data);
