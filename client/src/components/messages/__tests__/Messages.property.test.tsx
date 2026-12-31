@@ -171,7 +171,7 @@ const receiveConversations = (conversations: UserCardProps[]) =>
   FakeSocket.latest.receive(
     EventMessage.encode({ event: EventType.CONVERSATIONS, respConvos: { conversations } }).finish()
   );
-const box = () => screen.getByRole('textbox', { name: 'Message' });
+const box = () => screen.getByRole('textbox', { name: /^Message / });
 const write = (text: string) => fireEvent.change(box(), { target: { value: text } });
 const pressEnter = () => fireEvent.keyDown(box(), { code: 'Enter' });
 
@@ -184,6 +184,12 @@ test('What is being written stays with who it is for', () => {
   write('only for 3');
   fireEvent.click(card(2));
   expect(box()).toHaveValue('only for 2');
+});
+
+test('The box says who the message is for', () => {
+  openInbox([2]);
+  fireEvent.click(card(2));
+  expect(box()).toHaveAccessibleName('Message user2');
 });
 
 test('A message shows right away, is sent once, and keeps what is written after it', () => {

@@ -587,6 +587,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
             />
             <MessageInputBox
               key={`input-${recipient.id}`}
+              username={recipient.username}
+              displayname={recipient.displayname}
               message={drafts[recipient.id] ?? ''}
               setMessage={write}
               onSend={send}

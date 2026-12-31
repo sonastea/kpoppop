@@ -4,12 +4,16 @@ import { KeyboardEvent, useRef } from 'react';
 import { hasMouse } from 'utils/pointer';
 
 type MessageInputBoxProps = {
+  /** Who it's for. */
+  username: string;
+  displayname?: string;
   message: string;
   setMessage: (message: string) => void;
   onSend: (message: string) => void;
 };
 
-const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) => {
+const MessageInputBox = (props: MessageInputBoxProps) => {
+  const { username, displayname, message, setMessage, onSend } = props;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isBlank = message.trim() === '';
 
@@ -31,19 +35,26 @@ const MessageInputBox = ({ message, setMessage, onSend }: MessageInputBoxProps) 
   return (
     <div className="px-3 pt-1 pb-3">
       <div
-        className="flex items-end rounded-[1.375rem] border border-edge bg-card -outline-offset-1
-          outline-accent has-[textarea:focus]:outline-2"
+        className="relative flex items-end rounded-[1.375rem] border border-edge bg-card
+          -outline-offset-1 outline-accent has-[textarea:focus]:outline-2"
       >
+        {/* In place of a placeholder, which can't be cut off or have two styles. Still names the box
+            once it's out of sight. */}
+        <label
+          htmlFor="message-input"
+          className={`pointer-events-none absolute top-[0.5625rem] right-12 left-4 truncate
+            text-muted ${message ? 'opacity-0' : ''}`}
+        >
+          Message <span className="font-semibold">{displayname || username}</span>
+          {displayname && <span className="text-sm"> @{username}</span>}
+        </label>
         <textarea
           autoFocus={hasMouse()}
           ref={inputRef}
           id="message-input"
-          aria-label="Message"
           // Grows with what is written, up to a few lines
           className="field-sizing-content max-h-36 min-h-[2.625rem] min-w-0 flex-1 resize-none
-            overflow-y-auto bg-transparent py-[0.5625rem] pl-4 wrap-anywhere outline-none
-            placeholder:text-muted"
-          placeholder="Write a message"
+            overflow-y-auto bg-transparent py-[0.5625rem] pl-4 wrap-anywhere outline-none"
           rows={1}
           // The chat server closes the connection for more than 16 KB
           maxLength={5000}

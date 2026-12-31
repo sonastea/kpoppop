@@ -27,11 +27,21 @@ const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardCompone
     <li
       // Doesn't lay out the ones that are scrolled away, which can all move down for a new message.
       // What is in them is as high as the photo.
-      className={`flex cursor-pointer border-b px-4 py-3 transition-colors duration-150
-        [contain-intrinsic-size:auto_3rem] [content-visibility:auto]
+      className={`group relative flex cursor-pointer border-b px-4 py-3 transition-colors
+        duration-150 [contain-intrinsic-size:auto_3rem] [content-visibility:auto]
         ${isOpen ? 'bg-tint' : 'hover:bg-raised'}`}
       onClick={() => setRecipient(user)}
     >
+      {/* On the edge of the list: a dot for what is unread, which grows into a line for the one that
+          is open. A border, because that also shows in forced colors. */}
+      <div
+        className={`absolute top-1/2 left-0 -translate-y-1/2 rounded-r-full border-l-4 border-accent
+          transition-[height] duration-200 ease-out motion-reduce:transition-none ${
+            isOpen
+              ? 'h-10'
+              : `${user.unread > 0 ? 'h-2' : 'h-0'} group-hover:h-5 group-has-focus-visible:h-5`
+          }`}
+      />
       <div className="shrink-0">
         <Avatar
           photo={user.photo}
@@ -51,12 +61,16 @@ const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardCompone
               aria-current={isOpen}
               // Long ones can only be different at the end
               title={user.username}
-              className="max-w-full truncate rounded font-semibold"
+              className={`max-w-full truncate rounded font-semibold ${isOpen ? 'text-accent' : ''}`}
             >
               <span>{user.displayname || user.username}</span>
             </button>
           </div>
-          <small className="flex h-6 shrink-0 text-muted">
+          <small
+            className={`flex h-6 shrink-0 ${
+              user.unread > 0 ? 'font-semibold text-accent' : 'text-muted'
+            }`}
+          >
             {latest && shortDate(latest.createdAt)}
           </small>
         </div>
