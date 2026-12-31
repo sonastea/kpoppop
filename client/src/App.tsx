@@ -12,6 +12,7 @@ import { ComponentType, lazy, ReactElement, Suspense } from 'react';
 import { Outlet, Params, createBrowserRouter, useMatches } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { Slide, ToastContainer } from 'react-toastify/unstyled';
+import { isValidId } from 'utils/meme';
 import NavBar from './components/NavBar';
 import 'react-toastify/ReactToastify.css';
 
@@ -91,7 +92,10 @@ const memes = page(
 const post = page(
   undefined,
   () => import('components/meme/Post'),
-  ({ memeid }) => prefetchMeme(parseInt(memeid!))
+  ({ memeid }) => {
+    const id = parseInt(memeid!);
+    if (isValidId(id)) prefetchMeme(id);
+  }
 );
 const profile = page(
   undefined,

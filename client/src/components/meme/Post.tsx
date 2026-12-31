@@ -6,7 +6,7 @@ import useReportUserStore from 'hooks/useReportUser';
 import useTitle from 'hooks/useTitle';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { mediaRatio } from 'utils/meme';
+import { isValidId, mediaRatio } from 'utils/meme';
 import type { MemeAction } from './ConfirmationDialog';
 import { rememberLikes } from './hooks/useLikes';
 import InteractiveButtons from './InteractiveButtons';
@@ -62,10 +62,6 @@ const PostSkeleton = () => (
     </div>
   </div>
 );
-
-/** The highest one the database can have. The API fails for the ones that it can't. */
-const MAX_ID = 2 ** 31 - 1;
-const isValidId = (id: number) => id > 0 && id <= MAX_ID;
 
 const Post = () => {
   const { memeid } = useParams();

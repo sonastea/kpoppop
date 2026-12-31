@@ -1,3 +1,8 @@
+/** The highest ID the database can have. The API rejects the ones that it can't. */
+const MAX_ID = 2 ** 31 - 1;
+/** Whether a post could have this ID. */
+export const isValidId = (id: number) => id > 0 && id <= MAX_ID;
+
 /** Link to a post. The title is only there to be readable, the id is what finds the post. */
 export const memePath = (id: number, title: string) =>
   `/meme/${id}/${encodeURIComponent(title.replace(/ /g, '_'))}`;
