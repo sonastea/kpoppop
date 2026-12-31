@@ -78,6 +78,7 @@ const Register = () => {
         <Field
           label="Username"
           type="text"
+          autoCapitalize="none"
           autoComplete="username"
           aria-invalid={!!errors.username}
           {...register('username', { required: true })}

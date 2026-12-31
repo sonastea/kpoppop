@@ -31,6 +31,11 @@ export const railItemClassName =
   'relative flex h-12 items-center gap-4 rounded-full text-lg transition-colors duration-150 ' +
   'hover:bg-raised active:bg-line max-xl:w-12 max-xl:justify-center xl:w-fit xl:pr-6 xl:pl-3';
 
+/** Marked when there is no space for its name, as only its color would be different then. */
+export const currentRailItemClassName =
+  'font-extrabold text-accent max-xl:before:absolute max-xl:before:inset-y-3 ' +
+  'max-xl:before:left-0 max-xl:before:border-l-3 max-xl:before:border-accent';
+
 /** For what is on top of the page. Everything on it is only divided by lines. */
 export const cardClassName = 'rounded-photocard border border-line bg-card';
 

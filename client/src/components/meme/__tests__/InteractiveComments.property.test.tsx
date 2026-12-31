@@ -243,6 +243,21 @@ test('Any part of the edit button opens the editor, and cancelling undoes it', a
   );
 });
 
+test('Escape only closes the suggestions while writing Korean, and not the editor', async () => {
+  await renderPost([makeComment(0, true)]);
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  const editor = screen.getByLabelText('Edit comment');
+  const box = within(editor).getByRole('textbox');
+  fireEvent.change(box, { target: { value: '안녕' } });
+
+  fireEvent.keyDown(box, { key: 'Escape', isComposing: true });
+  expect(editor).not.toHaveClass('hidden');
+  expect(box).toHaveValue('안녕');
+
+  fireEvent.keyDown(box, { key: 'Escape' });
+  expect(editor).toHaveClass('hidden');
+});
+
 /** Like the API, which has `total` comments and sends this many at a time. */
 const PAGE = 4;
 const makePages = (total: number) => {

@@ -97,10 +97,18 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
       <DiscordLoginButton returnTo={returnTo} />
       <Or />
 
-      <Field label="Username" type="text" autoComplete="username" {...register('username')} />
+      {/* Capitals matter in both, and phones start with one in anything that isn't hidden */}
+      <Field
+        label="Username"
+        type="text"
+        autoCapitalize="none"
+        autoComplete="username"
+        {...register('username')}
+      />
       <Field
         label="Password"
         type={showPassword ? 'text' : 'password'}
+        autoCapitalize="none"
         autoComplete="current-password"
         error={errors.password?.message}
         {...register('password')}

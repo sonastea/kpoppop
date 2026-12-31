@@ -9,6 +9,11 @@ const iconClassName =
 const itemClassName =
   'group flex min-w-0 flex-col items-center justify-center gap-1 text-xs font-semibold ' +
   '-outline-offset-2 transition-[background-color,color] duration-150 active:bg-raised';
+// Its color is too close to that of the others to tell them apart by only that. A border, because
+// that also shows in forced colors.
+const currentClassName =
+  'text-accent before:absolute before:inset-x-5 before:top-0 before:border-t-3 ' +
+  'before:border-accent';
 
 type BottomNavProps = { username?: string; unread: number; onUpload: () => void };
 
@@ -22,7 +27,7 @@ const BottomNav = ({ username, unread, onUpload }: BottomNavProps) => {
       <Link
         to={to}
         aria-current={isCurrent ? 'page' : undefined}
-        className={`relative ${itemClassName} ${isCurrent ? 'text-accent' : 'text-muted'}`}
+        className={`relative ${itemClassName} ${isCurrent ? currentClassName : 'text-muted'}`}
         // Gets the latest posts, like the logo
         reloadDocument={to === '/'}
       >

@@ -19,7 +19,12 @@ import Avatar from './Avatar';
 import BottomNav from './BottomNav';
 import LightsSwitch from './LightsSwitch';
 import useUploadMeme from './meme/hooks/useUploadMeme';
-import { iconButtonClassName, primaryClassName, railItemClassName } from './styles';
+import {
+  currentRailItemClassName,
+  iconButtonClassName,
+  primaryClassName,
+  railItemClassName,
+} from './styles';
 import ThemeToggle from './ThemeToggle';
 import UnreadBadge from './UnreadBadge';
 
@@ -85,7 +90,7 @@ const NavBar = () => {
       reloadDocument={to === '/' && pathname === to}
       aria-current={pathname === to ? 'page' : undefined}
       className={`${railItemClassName}
-        ${pathname === to ? 'font-extrabold text-accent' : 'font-medium'}`}
+        ${pathname === to ? currentRailItemClassName : 'font-medium'}`}
     >
       <span className="grid w-6 shrink-0 place-items-center text-xl">
         <FontAwesomeIcon icon={icon} />

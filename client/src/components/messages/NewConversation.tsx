@@ -60,7 +60,8 @@ const NewConversation = ({
             setError('');
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') findUser();
+            // Enter also picks a suggestion while writing Korean or Japanese
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) findUser();
           }}
         />
         <button type="button" className={primaryClassName} onClick={findUser}>

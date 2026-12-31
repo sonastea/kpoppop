@@ -64,3 +64,17 @@ test('Only the last name that was asked for opens a conversation, however long t
     )
   );
 });
+
+test('Enter only picks a suggestion while writing Korean, and doesn’t search yet', async () => {
+  vi.mocked(findUserIfExists).mockReset().mockResolvedValue({ id: 1, username: '트와이스' });
+  const setRecipient = vi.fn();
+  render(<NewConversation setDrafting={vi.fn()} setRecipient={setRecipient} />);
+  const box = screen.getByLabelText('Username');
+  fireEvent.change(box, { target: { value: '트와이스' } });
+
+  fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+  expect(findUserIfExists).not.toHaveBeenCalled();
+
+  await act(async () => fireEvent.keyDown(box, { key: 'Enter' }));
+  expect(setRecipient).toHaveBeenCalledOnce();
+});

@@ -12,6 +12,8 @@ const subscribe = (onScroll: () => void) => {
 const isScrolled = () => window.scrollY >= window.innerHeight * 1.5;
 
 const scrollToTop = () => {
+  // The button goes away, and the keyboard would continue from the end of the page
+  document.getElementById('main')?.focus({ preventScroll: true });
   window.scrollTo({
     top: 0,
     behavior: smoothly(),

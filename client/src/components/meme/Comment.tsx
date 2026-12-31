@@ -114,7 +114,8 @@ const Comment = memo((props: CommentComponentProps) => {
           ref={editorRef}
           className={`${inputClassName} field-sizing-content max-h-60 min-h-11 resize-none`}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') cancel();
+            // Escape also closes the suggestions while writing Korean or Japanese
+            if (e.key === 'Escape' && !e.nativeEvent.isComposing) cancel();
           }}
           aria-label="Your comment"
           readOnly={isSaving}
