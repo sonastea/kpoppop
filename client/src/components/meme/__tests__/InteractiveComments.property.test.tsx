@@ -307,8 +307,12 @@ test('Every comment shows up once and in order, whatever is added and deleted me
             fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).pop()!);
             const dialog = await screen.findByRole('dialog');
             fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
             shown = shown.slice(0, -1);
+            // The comment goes away right after the dialog, and not at the same time
+            await waitFor(() => {
+              expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+              expect(shownComments()).toEqual(shown.map(({ text }) => text));
+            });
           }
           expect(shownComments()).toEqual(shown.map(({ text }) => text));
         }
