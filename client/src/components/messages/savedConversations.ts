@@ -46,7 +46,7 @@ export const flushConversations = () => {
     sessionStorage.setItem(KEY, JSON.stringify({ userId, conversations: recent }));
   } catch {
     // There is no space for it, and an old one would be confusing
-    forgetConversations();
+    sessionStorage.removeItem(KEY);
   }
 };
 
@@ -56,8 +56,33 @@ export const saveConversations = (userId: number, conversations: UserCardProps[]
   timer ??= setTimeout(flushConversations, SAVE_DELAY);
 };
 
+const PLACE_KEY = 'messages-place';
+
+/** Where somebody was: who they last wrote with, and what they didn't send yet, by who it's for. */
+export type Place = { last?: number; drafts: Record<number, string> };
+
+/** For as long as the messages themselves, and no longer. */
+export const getSavedPlace = (userId?: number): Place => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(PLACE_KEY)!);
+    if (userId && saved?.userId === userId) return { last: saved.last, drafts: saved.drafts };
+  } catch {
+    // As if there wasn't any
+  }
+  return { drafts: {} };
+};
+
+export const savePlace = (userId: number, place: Place) => {
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ userId, ...place }));
+  } catch {
+    // It's still there until they leave the page
+  }
+};
+
 /** Also what isn't saved yet, which would come back after logging out otherwise. */
 export const forgetConversations = () => {
   forgetUnsaved();
   sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(PLACE_KEY);
 };

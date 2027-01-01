@@ -1,6 +1,6 @@
-import { faEye } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
+import Icon from 'components/Icon';
+import { IconEye } from 'components/icons';
 import { MessageProps } from 'components/user/Messages';
 import { Conversation } from 'proto/ipc/ts/messages';
 import { memo } from 'react';
@@ -14,7 +14,7 @@ type UserCardComponentProps = {
   user: UserCardProps;
   isOpen: boolean;
   isTyping: boolean;
-  setRecipient: (u: UserCardProps | null) => void;
+  setRecipient: (u: UserCardProps) => void;
 };
 
 // Memoized so that a message only renders the card of its own conversation
@@ -32,14 +32,12 @@ const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardCompone
         ${isOpen ? 'bg-tint' : 'hover:bg-raised'}`}
       onClick={() => setRecipient(user)}
     >
-      {/* On the edge of the list: a dot for what is unread, which grows into a line for the one that
-          is open. A border, because that also shows in forced colors. */}
+      {/* On the edge of the list: a line for the one that is open. A border, because that also shows
+          in forced colors. */}
       <div
         className={`absolute top-1/2 left-0 -translate-y-1/2 rounded-r-full border-l-4 border-accent
           transition-[height] duration-200 ease-out motion-reduce:transition-none ${
-            isOpen
-              ? 'h-10'
-              : `${user.unread > 0 ? 'h-2' : 'h-0'} group-hover:h-5 group-has-focus-visible:h-5`
+            isOpen ? 'h-10' : 'h-0 group-hover:h-5 group-has-focus-visible:h-5'
           }`}
       />
       <div className="shrink-0">
@@ -89,8 +87,8 @@ const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardCompone
             )}
           </div>
           {isMine && latest.read && !isTyping && (
-            <small className="ml-2 h-6 shrink-0 animate-fade leading-6 text-accent" title="Seen">
-              <FontAwesomeIcon icon={faEye} />
+            <small className="ml-2 h-6 shrink-0 animate-fade leading-6 text-muted" title="Seen">
+              <Icon icon={IconEye} />
               <span className="sr-only"> Seen</span>
             </small>
           )}

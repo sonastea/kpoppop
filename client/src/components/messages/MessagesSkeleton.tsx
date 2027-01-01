@@ -5,14 +5,18 @@ export const pageClassName = 'flex h-screen-mobile w-full overflow-x-clip md:bor
 /** Above the list. */
 export const listHeaderClassName = 'flex h-16 shrink-0 items-center justify-between border-b px-4';
 /** On the left of the conversation. Phones show either one. */
-export const listClassName = 'w-full flex-col md:w-80 md:shrink-0 md:border-r';
+export const listClassName = 'w-full flex-col md:w-80 md:shrink-0 md:border-r xl:w-88';
 
 /** Has the same layout as the inbox, so that nothing moves when that takes its place. */
 const MessagesSkeleton = () => (
   <div className={pageClassName} aria-busy>
     <div className={`${listClassName} flex`}>
       <div className={listHeaderClassName}>
-        <h1 className={headingClassName}>Messages</h1>
+        <div>
+          <h1 className={headingClassName}>Messages</h1>
+          {/* The setting for read receipts */}
+          <div className="h-5" />
+        </div>
       </div>
       <ul className="min-h-0 w-full animate-pulse overflow-hidden">
         {Array.from({ length: 6 }, (_, index) => (

@@ -2,6 +2,7 @@ import { fetchRecentConversations } from 'components/messages/MessagesAPI';
 import MessagesSocket, { ATTEMPTS_UNTIL_NOTICE } from 'components/messages/socket';
 import Messages from 'components/user/Messages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
+import { MemoryRouter } from 'react-router';
 import { act, render, screen } from 'utils/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -74,7 +75,7 @@ test.each([
       '206e756d6265722a14323032362d30312d30315430303a30303a30305a3201ff',
   ],
 ])('A message with an event %s does not replace the inbox', (_, hex) => {
-  render(<Messages />);
+  render(<Messages />, { wrapper: MemoryRouter });
   const socket = FakeSocket.latest;
   act(() => socket.onopen?.());
   socket.receive(inbox);
@@ -93,7 +94,7 @@ test.each([
 
 test('Says that it does not work when it connects without ever getting messages', () => {
   vi.useFakeTimers();
-  render(<Messages />);
+  render(<Messages />, { wrapper: MemoryRouter });
   for (let i = 0; i < ATTEMPTS_UNTIL_NOTICE; i++) {
     act(() => FakeSocket.latest.onopen?.());
     act(() => FakeSocket.latest.onclose?.({ code: 1013 }));

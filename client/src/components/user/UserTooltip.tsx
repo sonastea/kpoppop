@@ -1,3 +1,5 @@
+import Icon from 'components/Icon';
+import { IconFlag } from 'components/icons';
 import {
   autoUpdate,
   flip,
@@ -10,11 +12,10 @@ import {
   useInteractions,
   useTransitionStyles,
 } from '@floating-ui/react';
-import { faFlag } from '@fortawesome/free-regular-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Avatar from 'components/Avatar';
 import { CommentProps } from 'components/meme/InteractiveComments';
 import { MenuItemProps } from 'components/PopoverMenu';
+import { menuItemClassName } from 'components/styles';
 import useReportCommentStore from 'hooks/useReportComment';
 import { DAY } from 'Global.d';
 import { useState } from 'react';
@@ -29,8 +30,8 @@ export interface UserTooltipProps {
 const TooltipItem = ({ icon, onClick, className, children }: MenuItemProps) => (
   <button
     type="button"
-    className={`flex min-h-10 items-center gap-2 rounded-photocard px-3 text-sm font-medium
-      whitespace-nowrap hover:bg-raised active:bg-line ${className ?? ''}`}
+    className={`${menuItemClassName} gap-2 text-sm font-medium whitespace-nowrap hover:bg-raised
+      active:bg-line ${className ?? ''}`}
     onClick={onClick}
   >
     {icon}
@@ -107,7 +108,7 @@ const UserTooltip = ({ comment }: UserTooltipProps) => {
             </div>
             <div className="flex flex-wrap p-1">
               <TooltipItem
-                icon={<FontAwesomeIcon icon={faFlag} />}
+                icon={<Icon icon={IconFlag} />}
                 onClick={() => reportingComment(comment.id)}
               >
                 Report comment

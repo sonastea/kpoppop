@@ -8,6 +8,8 @@ import {
 import { fetchUserSettings, setShowSeen } from 'components/user/UserAPI';
 import * as fc from 'fast-check';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
+import { createMemoryRouter, MemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { shortDate } from 'utils/format';
 import { act, fireEvent, render, screen, within } from 'utils/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -127,7 +129,7 @@ test('Cards show the latest message, and only the open chat is marked as read', 
       fc.array(incoming, { minLength: 1, maxLength: 6 }),
       (openUser, messages) => {
         localStorage.setItem('userID', `${ME}`);
-        render(<Messages />);
+        render(<Messages />, { wrapper: MemoryRouter });
         const respConvos = {
           conversations: users.map((user) => ({ ...conversation(user), unread: 1 })),
         };
@@ -164,7 +166,7 @@ test('Cards show the latest message, and only the open chat is marked as read', 
 /** Opens the inbox with these conversations. */
 const openInbox = (users: number[]) => {
   localStorage.setItem('userID', `${ME}`);
-  render(<Messages />);
+  render(<Messages />, { wrapper: MemoryRouter });
   receiveConversations(users.map(conversation));
 };
 const receiveConversations = (conversations: UserCardProps[]) =>
@@ -399,7 +401,7 @@ describe('Before the chat server responds', () => {
   test('Shows the latest messages, and all of them after that', async () => {
     localStorage.setItem('userID', `${ME}`);
     vi.mocked(fetchRecentConversations).mockResolvedValue([conversation(2), conversation(3)]);
-    render(<Messages />);
+    render(<Messages />, { wrapper: MemoryRouter });
     await act(async () => {});
     fireEvent.click(card(2));
     expect(screen.getAllByText('hello from 2')).toHaveLength(2);
@@ -435,7 +437,7 @@ describe('Before the chat server responds', () => {
         }
       }
     );
-    render(<Messages />, { Context: { session: 'checking' } });
+    render(<Messages />, { wrapper: MemoryRouter, Context: { session: 'checking' } });
     expect(card(2)).toBeInTheDocument();
     fireEvent.click(card(2));
     write('hi');
@@ -451,14 +453,14 @@ describe('Before the chat server responds', () => {
   ])('Does not show what this tab had when %s', (_, userID) => {
     saveInbox([conversation(2)]);
     if (userID) localStorage.setItem('userID', userID);
-    render(<Messages />, { Context: { session: 'checking' } });
+    render(<Messages />, { wrapper: MemoryRouter, Context: { session: 'checking' } });
     expect(screen.queryByText('user2')).not.toBeInTheDocument();
   });
 
   test('A message waits for it, and is sent once even when you said the same before', () => {
     localStorage.setItem('userID', `${ME}`);
     saveInbox([conversation(2)]);
-    render(<Messages />);
+    render(<Messages />, { wrapper: MemoryRouter });
     fireEvent.click(card(2));
     const before = FakeSocket.latest.raw.length;
     write('hi');
@@ -479,7 +481,7 @@ test('Opening a card while connecting does not fail, and marks it as read afterw
   localStorage.setItem('userID', `${ME}`);
   const unread = { ...conversation(2), unread: 1 };
   saveInbox([unread]);
-  render(<Messages />);
+  render(<Messages />, { wrapper: MemoryRouter });
   FakeSocket.latest.readyState = 0;
   fireEvent.click(card(2));
   expect(FakeSocket.latest.sent).toHaveLength(0);
@@ -491,7 +493,7 @@ test('Opening a card while connecting does not fail, and marks it as read afterw
 
 test.each(['leaving the page', 'hiding the tab', 'reloading'])('Saves the inbox when %s', (how) => {
   localStorage.setItem('userID', `${ME}`);
-  const { unmount } = render(<Messages />);
+  const { unmount } = render(<Messages />, { wrapper: MemoryRouter });
   receiveConversations([conversation(2)]);
   expect(getSavedConversations(ME)).toBeUndefined();
 
@@ -526,7 +528,9 @@ const listOf = (user: number) =>
 /** Without what is above and below the messages. */
 const shownIn = (list: HTMLElement) =>
   [...list.querySelectorAll('li:not([aria-hidden])')].filter(
-    (item) => !item.querySelector('[role=status]')
+    // Not the one for loading older ones, or who the conversation is with
+    (item) =>
+      !item.querySelector('[role=status]') && !/where your chat starts/.test(item.textContent!)
   );
 const scrollTo = (list: HTMLElement, top: number) => {
   // Browsers also say so when it was a script that scrolled
@@ -537,7 +541,7 @@ const scrollTo = (list: HTMLElement, top: number) => {
 
 test('Only shows the latest messages of a long conversation, until scrolling up', () => {
   localStorage.setItem('userID', `${ME}`);
-  render(<Messages />);
+  render(<Messages />, { wrapper: MemoryRouter });
   const messages = Array.from({ length: 120 }, (_, i) => message(2, false, `number ${i}.`, 1));
   receiveConversations([{ ...conversation(2), messages }]);
   fireEvent.click(card(2));
@@ -569,7 +573,7 @@ describe('Older messages', () => {
     receiveConversations([{ ...conversation(2), messages, unread }]);
   const open = (messages: MessageProps[]) => {
     localStorage.setItem('userID', `${ME}`);
-    render(<Messages />);
+    render(<Messages />, { wrapper: MemoryRouter });
     inbox(messages);
     fireEvent.click(card(2));
   };
@@ -631,7 +635,7 @@ describe('Older messages', () => {
     localStorage.setItem('userID', `${ME}`);
     const latest = { ...conversation(2), messages: range(200, 200) };
     vi.mocked(fetchRecentConversations).mockResolvedValue([latest, conversation(3)]);
-    render(<Messages />);
+    render(<Messages />, { wrapper: MemoryRouter });
     await act(async () => {});
     expect(fetchOlderMessages).not.toHaveBeenCalled();
 
@@ -652,7 +656,7 @@ describe('Older messages', () => {
     localStorage.setItem('userID', `${ME}`);
     const latest = { ...conversation(2), messages: range(200, 200) };
     vi.mocked(fetchRecentConversations).mockResolvedValue([latest]);
-    render(<Messages />);
+    render(<Messages />, { wrapper: MemoryRouter });
     await act(async () => {});
     const older = defer();
     fireEvent.click(card(2));
@@ -848,7 +852,7 @@ describe('Older messages', () => {
   test('What this tab had does not say that there are none before it', async () => {
     localStorage.setItem('userID', `${ME}`);
     saveInbox([{ ...conversation(2), messages: range(41, 100) }]);
-    render(<Messages />);
+    render(<Messages />, { wrapper: MemoryRouter });
     fireEvent.click(card(2));
     scrollTo(list(), 0);
     expect(numbers()).toEqual(numbersFrom(71, 100));
@@ -862,7 +866,7 @@ describe('Older messages', () => {
 
   test('A message that comes in twice is shown and counted once', () => {
     localStorage.setItem('userID', `${ME}`);
-    render(<Messages />);
+    render(<Messages />, { wrapper: MemoryRouter });
     inbox(range(1, 10), 1);
     const receive = (message: MessageProps) =>
       FakeSocket.latest.receive(Message.encode(message).finish());
@@ -1039,6 +1043,19 @@ describe('Messages only count as read', () => {
     expect(markedAsRead()).toHaveLength(1);
   });
 
+  test('while they are using this window', () => {
+    openInbox([2]);
+    fireEvent.click(card(2));
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    receiveMessage(from(2, 'anybody there?', 2));
+    expect(markedAsRead()).toEqual([]);
+    isUnread();
+
+    hasFocus.mockReturnValue(true);
+    fireEvent(window, new Event('focus'));
+    expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2 }]);
+  });
+
   test('once somebody is done reading older ones', () => {
     openInbox([2, 3]);
     const messages = Array.from({ length: 40 }, (_, i) => message(2, false, `number ${i}.`, 1));
@@ -1067,9 +1084,55 @@ describe('Without an open conversation', () => {
     openInbox([2, 3]);
     expect(screen.getByRole('heading', { name: 'Pick a conversation' })).toBeInTheDocument();
     receiveMessage(message(3, false, 'are you there', 2));
-    expect(screen.getByRole('heading', { name: '1 unread message' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'user3 wrote to you' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
     expect(screen.getByRole('heading', { name: 'user3' })).toBeInTheDocument();
+  });
+
+  test('the last one is a click away, with what was written there, but does not open itself', () => {
+    const first = render(<Messages />, { wrapper: MemoryRouter });
+    receiveConversations([conversation(2), conversation(3)]);
+    fireEvent.click(card(3));
+    write('not done yet');
+    first.unmount();
+
+    render(<Messages />, { wrapper: MemoryRouter });
+    receiveConversations([conversation(2), { ...conversation(3), unread: 1 }]);
+    expect(markedAsRead()).toEqual([]);
+    receiveConversations([conversation(2), conversation(3)]);
+    expect(screen.getByRole('heading', { name: 'Pick up with user3' })).toBeInTheDocument();
+    expect(screen.getByText('Your draft: not done yet')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue chat' }));
+    expect(screen.getByRole('textbox')).toHaveValue('not done yet');
+  });
+
+  test('going back in the browser closes it first, and forward opens it again', async () => {
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: 'home' },
+        { path: '/messages', element: <Messages /> },
+      ],
+      { initialEntries: ['/', '/messages'] }
+    );
+    render(<RouterProvider router={router} />);
+    receiveConversations([conversation(2), conversation(3)]);
+    const isOpen = (name: string) => screen.findByRole('heading', { name });
+    fireEvent.click(card(2));
+    await isOpen('user2');
+    await vi.waitFor(() => expect(router.state.location.state).toEqual({ conversation: 2 }));
+    fireEvent.click(card(3));
+    await isOpen('user3');
+    await vi.waitFor(() => expect(router.state.location.state).toEqual({ conversation: 3 }));
+
+    await act(() => router.navigate(-1));
+    await isOpen('Pick up with user3');
+    await act(() => router.navigate(1));
+    await isOpen('user3');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to conversations' }));
+    await vi.waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(router.state.location.pathname).toBe('/messages');
+    await act(() => router.navigate(-1));
+    expect(screen.getByText('home')).toBeInTheDocument();
   });
 });
 
@@ -1120,7 +1183,7 @@ describe('Seen', () => {
     vi.mocked(fetchUserSettings).mockResolvedValue({ showSeen: true });
     vi.mocked(setShowSeen).mockResolvedValueOnce({ success: true });
     open([from(ME, 'mine', 1, true)]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Read receipts are on' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Read receipts on' }));
 
     const asked = () =>
       FakeSocket.latest.sent.filter(({ event }) => event === EventType.CONVERSATIONS).length;

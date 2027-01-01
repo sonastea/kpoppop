@@ -88,28 +88,38 @@ const CommentComposer = ({ memeId, onPosted }: CommentComposerProps) => {
           value={comment}
           onChange={handleChange}
         />
-        {/* Only once somebody is writing, so that the comments get the space */}
+        {/* Only once somebody is writing, so that the comments get the space. `invisible` keeps the
+            keyboard out of it while it's closed. */}
         <div
-          className={`mt-2 items-center justify-end gap-3 text-sm ${
-            comment === '' && !isCommenting ? 'hidden group-focus-within:flex' : 'flex'
-          }`}
+          className={`-mx-1 grid transition-[grid-template-rows,opacity,visibility] duration-200
+            ease-out motion-reduce:transition-[opacity] ${
+              comment === '' && !isCommenting
+                ? `invisible grid-rows-[0fr] opacity-0 group-focus-within:visible
+                  group-focus-within:grid-rows-[1fr] group-focus-within:opacity-100`
+                : 'grid-rows-[1fr]'
+            }`}
         >
-          <span
-            className={
-              comment.length > MAX_COMMENT_CHAR_LENGTH
-                ? 'font-bold text-error'
-                : `text-muted ${isBlank ? 'invisible' : ''}`
-            }
-          >
-            {comment.length}/{MAX_COMMENT_CHAR_LENGTH}
-          </span>
-          <button
-            type="submit"
-            className={primaryClassName}
-            aria-disabled={isCommenting || isBlank}
-          >
-            {isCommenting ? 'Posting…' : 'Comment'}
-          </button>
+          <div className="min-h-0 overflow-hidden">
+            {/* With space for the outline of the button, which would be cut off */}
+            <div className="flex items-center justify-end gap-3 px-1 pt-2 pb-1 text-sm">
+              <span
+                className={
+                  comment.length > MAX_COMMENT_CHAR_LENGTH
+                    ? 'font-bold text-error'
+                    : `text-muted ${isBlank ? 'invisible' : ''}`
+                }
+              >
+                {comment.length}/{MAX_COMMENT_CHAR_LENGTH}
+              </span>
+              <button
+                type="submit"
+                className={primaryClassName}
+                aria-disabled={isCommenting || isBlank}
+              >
+                {isCommenting ? 'Posting…' : 'Comment'}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </form>

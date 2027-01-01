@@ -1,7 +1,8 @@
-import { useAutoAnimate } from '@formkit/auto-animate/react';
-import { faArrowLeft, faPenToSquare, faXmark } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconArrowLeft, IconEdit, IconX } from 'components/icons';
+import { Transition } from '@headlessui/react';
 import Avatar from 'components/Avatar';
+import IconSwap from 'components/IconSwap';
 import { mergeHistory, PAGE_SIZE } from 'components/messages/history';
 import { fetchOlderMessages, fetchRecentConversations } from 'components/messages/MessagesAPI';
 import MessageInputBox from 'components/messages/MessageInputBox';
@@ -16,7 +17,9 @@ import NoConversation from 'components/messages/NoConversation';
 import {
   flushConversations,
   getSavedConversations,
+  getSavedPlace,
   saveConversations,
+  savePlace,
 } from 'components/messages/savedConversations';
 import SeenMenu from 'components/messages/SeenMenu';
 import MessagesSocket, {
@@ -39,9 +42,8 @@ import useReorderMotion from 'hooks/useReorderMotion';
 import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { focusPage, isFocusLost } from 'utils/focus';
-import { listMotion } from 'utils/motion';
 import { hasMouse } from 'utils/pointer';
 
 export type MessageProps = Message;
@@ -110,6 +112,10 @@ const getInitialState = (userId?: number): MessagesState => {
 /** Not before what this tab had. The chat server is about to say what comes after that. */
 const canLoadOlder = (loaded: MessagesState['loaded']) => loaded === 'latest' || loaded === 'all';
 
+/** Which conversation is open in this entry of the history of the browser, by who it's with. */
+const openIn = ({ state }: { state: unknown }) =>
+  (state as { conversation?: number } | null)?.conversation;
+
 const findConversation = ({ conversations, recipient }: MessagesState) =>
   recipient
     ? (conversations.find(({ convid }) => convid === recipient.convid) ??
@@ -159,8 +165,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const userId = user?.id;
   /** Whether what is on the screen keeps up with the chat server. */
   const [isLive, setLive] = useState(false);
-  const { ws, connect, close, reconnect, resetAttempts, reconnectAttempts, reconnectNow } =
-    MessagesSocket();
+  const { ws, connect, close: disconnect, reconnect, ...socket } = MessagesSocket();
+  const { resetAttempts, reconnectAttempts, reconnectNow } = socket;
   const [state, setState] = useState(() => getInitialState(userId));
   const { recipient, conversations, loaded } = state;
   // Not only state, because messages can come in faster than it renders
@@ -172,16 +178,20 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
 
   const [draft, setDrafting] = useState(false);
   /** What is being written, by the id of who it's for. */
-  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [drafts, setDrafts] = useState(() => getSavedPlace(userId).drafts);
+  /** The id of who the last open conversation was with. */
+  const [last, setLast] = useState(() => getSavedPlace(userId).last);
+  useEffect(() => {
+    if (userId) savePlace(userId, { last, drafts });
+  }, [userId, last, drafts]);
   const newConversationRef = useRef<HTMLButtonElement>(null);
+  const draftRef = useRef<HTMLDivElement>(null);
   // The one with the latest message goes to the top
   const conversationsRef = useRef<HTMLUListElement>(null);
   useReorderMotion(
     conversationsRef,
     useMemo(() => conversations.map(({ convid }) => convid), [conversations])
   );
-  // They move down for starting another one
-  const [columnRef] = useAutoAnimate<HTMLDivElement>(listMotion);
   /** Whether the list takes the place of a conversation on phones, instead of being there first. */
   const [isBack, setBack] = useState(false);
   /** What screen readers say about a new message. */
@@ -227,14 +237,67 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   /** Whether the latest messages of the open conversation are there, not older ones. */
   const isFollowing = useRef(true);
 
-  const setRecipient = useCallback(
+  // So that going back in the browser goes to the list first, like the button for it
+  const location = useLocation();
+  const navigate = useNavigate();
+  const router = useRef({ location, navigate });
+  router.current = { location, navigate };
+
+  const show = useCallback(
     (recipient: UserCardProps | null) => {
       setDrafting(false);
       if (recipient?.id !== latest.current.recipient?.id) latestSignal.current.stop();
+      if (recipient) setLast(recipient.id);
       dispatch({ type: 'SET_RECIPIENT', recipient });
     },
     [dispatch]
   );
+
+  const setRecipient = useCallback(
+    (recipient: UserCardProps) => {
+      const isOpen = recipient.id === latest.current.recipient?.id;
+      show(recipient);
+      if (isOpen) return;
+      const { location, navigate } = router.current;
+      // Another conversation takes the place of this one
+      const replace = openIn(location) !== undefined;
+      navigate('.', { replace, state: { conversation: recipient.id } });
+    },
+    [show]
+  );
+
+  const close = useCallback(() => {
+    const id = latest.current.recipient?.id;
+    setBack(true);
+    show(null);
+    // What had the focus is gone now
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(`[data-conversation="${id}"]`);
+      (card ?? newConversationRef.current)?.focus();
+    });
+  }, [show]);
+
+  const goBack = () => {
+    close();
+    if (openIn(location) !== undefined) navigate(-1);
+  };
+
+  const hasOpened = useRef(false);
+  useEffect(() => {
+    const isNew = !hasOpened.current;
+    hasOpened.current = true;
+    const id = openIn(location);
+    const { recipient, conversations } = latest.current;
+    if (id === recipient?.id) return;
+    if (id === undefined) {
+      close();
+      return;
+    }
+    // Not after reloading, as opening one tells them that you've seen what they wrote
+    const conversation = isNew ? undefined : conversations.find((c) => c.id === id);
+    if (conversation) show(conversation);
+    else router.current.navigate('.', { replace: true, state: null });
+  }, [location, close, show]);
 
   const loadOlder = useCallback(() => {
     const { loaded, complete, older } = latest.current;
@@ -266,11 +329,15 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   useEffect(() => {
     if (!canConnect) return;
     connect();
-    return close;
-  }, [canConnect, connect, close]);
+    return disconnect;
+  }, [canConnect, connect, disconnect]);
 
   /** Whether somebody can see what comes in, others are told that they did. */
-  const isReading = useCallback(() => isFollowing.current && !document.hidden, []);
+  const isReading = useCallback(
+    // It can be visible next to another window that they're using
+    () => isFollowing.current && !document.hidden && document.hasFocus(),
+    []
+  );
 
   const markAsRead = useCallback(
     ({ convid, id }: { convid: string; id: number }) => {
@@ -297,7 +364,11 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
 
   useEffect(() => {
     document.addEventListener('visibilitychange', readOpenConversation);
-    return () => document.removeEventListener('visibilitychange', readOpenConversation);
+    window.addEventListener('focus', readOpenConversation);
+    return () => {
+      document.removeEventListener('visibilitychange', readOpenConversation);
+      window.removeEventListener('focus', readOpenConversation);
+    };
   }, [readOpenConversation]);
 
   useEffect(() => {
@@ -429,17 +500,6 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     latestPending.current.retry(id);
   }, []);
 
-  const goBack = () => {
-    const id = recipient?.id;
-    setBack(true);
-    setRecipient(null);
-    // The button that was used is gone now
-    requestAnimationFrame(() => {
-      const card = document.querySelector<HTMLElement>(`[data-conversation="${id}"]`);
-      (card ?? newConversationRef.current)?.focus();
-    });
-  };
-
   const cancelDraft = () => {
     setDrafting(false);
     // It's another button when there are no conversations
@@ -460,12 +520,14 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     // Nothing in there can have the focus, so it wasn't lost
     const wasLoading = lastShown.current === 'skeleton';
     lastShown.current = shown;
-    if (wasLoading || !isFocusLost()) return;
+    // It can also still be in the field for somebody new, which goes away slowly
+    const isLeaving = !draft && draftRef.current?.contains(document.activeElement);
+    if (wasLoading || !(isFocusLost() || isLeaving)) return;
     // The box takes it when it's new, but it can be there already. Phones would open their keyboard.
     const box = hasMouse() && document.getElementById('message-input');
     if (box) box.focus({ preventScroll: true });
     else focusPage();
-  }, [recipient, shown]);
+  }, [recipient, shown, draft]);
 
   if (isOffline) {
     return (
@@ -520,27 +582,42 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       <div className={pageClassName}>
         {/* A conversation needs all of the space there is on a phone */}
         <div
-          ref={columnRef}
           className={`${listClassName} ${recipient ? 'hidden md:flex' : 'flex'}
             ${isBack ? 'max-md:animate-back' : ''}`}
         >
           <div className={listHeaderClassName}>
-            <h1 className={headingClassName}>Messages</h1>
-            <div className="-mr-2 flex text-lg">
+            <div>
+              <h1 className={headingClassName}>Messages</h1>
               <SeenMenu onSaved={updateSeen} />
-              <button
-                ref={newConversationRef}
-                type="button"
-                className={`${iconButtonClassName} text-accent`}
-                onClick={draft ? cancelDraft : () => setDrafting(true)}
-                aria-expanded={draft}
-                aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
-              >
-                <FontAwesomeIcon icon={draft ? faXmark : faPenToSquare} />
-              </button>
             </div>
+            <button
+              ref={newConversationRef}
+              type="button"
+              className={draft ? secondaryClassName : primaryClassName}
+              onClick={draft ? cancelDraft : () => setDrafting(true)}
+              aria-expanded={draft}
+              aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
+            >
+              <span className="flex items-center gap-2">
+                <IconSwap isOn={draft} on={IconX} off={IconEdit} />
+                {draft ? 'Cancel' : 'New'}
+              </span>
+            </button>
           </div>
-          {draft && <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />}
+          <Transition
+            appear
+            as="div"
+            ref={draftRef}
+            show={draft}
+            inert={!draft}
+            className="grid shrink-0 grid-rows-[1fr] transition-[grid-template-rows,opacity]
+              duration-200 ease-out data-closed:grid-rows-[0fr] data-closed:opacity-0
+              motion-reduce:transition-[opacity]"
+          >
+            <div className="min-h-0 overflow-hidden">
+              <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />
+            </div>
+          </Transition>
           <ul
             ref={conversationsRef}
             className="conversations-scroll-bar min-h-0 w-full overflow-auto"
@@ -567,7 +644,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
                 autoFocus={!hasMouse()}
                 onClick={goBack}
               >
-                <FontAwesomeIcon icon={faArrowLeft} />
+                <Icon icon={IconArrowLeft} />
               </button>
               <a className="group flex min-w-0 items-center gap-3" href={profile}>
                 <Avatar
@@ -616,7 +693,12 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
             />
           </div>
         ) : (
-          <NoConversation conversations={conversations} setRecipient={setRecipient} />
+          <NoConversation
+            conversations={conversations}
+            last={conversations.find(({ id }) => id === last)}
+            draft={last === undefined ? undefined : drafts[last]}
+            setRecipient={setRecipient}
+          />
         )}
       </div>
     </>

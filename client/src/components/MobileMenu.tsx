@@ -1,18 +1,19 @@
-import { faArrowRightFromBracket, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import useMediaQuery from 'hooks/useMediaQuery';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
+import Icon, { type IconType } from './Icon';
+import { IconLogout } from './icons';
 import Modal from './Modal';
 
 const itemClassName =
   'flex min-h-12 items-center gap-3 rounded-photocard px-3 text-left font-semibold ' +
-  'transition-colors duration-150 active:bg-line';
+  'transition-[background-color,color,scale] duration-150 ease-out active:bg-line ' +
+  'motion-safe:active:scale-[0.98]';
 
 type MobileMenuProps = {
   open: boolean;
   onClose: () => void;
-  items: { name: string; to: string; icon: IconDefinition }[];
+  items: { name: string; to: string; icon: IconType }[];
   /** Left out when logged out. */
   logout?: () => void;
 };
@@ -38,13 +39,13 @@ const MobileMenu = ({ open, onClose, items, logout }: MobileMenuProps) => {
             ${pathname === to ? 'bg-tint text-accent' : 'hover:bg-raised'}`}
             onClick={onClose}
           >
-            <FontAwesomeIcon icon={icon} />
+            <Icon icon={icon} />
             {name}
           </Link>
         ))}
         {logout && (
           <button type="button" className={`${itemClassName} hover:bg-raised`} onClick={logout}>
-            <FontAwesomeIcon icon={faArrowRightFromBracket} />
+            <Icon icon={IconLogout} />
             Log out
           </button>
         )}

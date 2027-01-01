@@ -8,7 +8,7 @@ const NewConversation = ({
   setRecipient,
 }: {
   setDrafting: React.Dispatch<React.SetStateAction<boolean>>;
-  setRecipient: (u: UserCardProps | null) => void;
+  setRecipient: (u: UserCardProps) => void;
 }) => {
   const [error, setError] = useState<string>();
   const [username, setUsername] = useState<string>('');
@@ -43,7 +43,7 @@ const NewConversation = ({
   };
 
   return (
-    <div className="w-full shrink-0 animate-appear border-b px-4 py-3 [--from:-0.375rem]">
+    <div className="border-b px-4 py-3">
       <div className="flex gap-2">
         <input
           className={inputClassName}

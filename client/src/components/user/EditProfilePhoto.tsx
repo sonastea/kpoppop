@@ -1,10 +1,5 @@
-import {
-  faArrowDown,
-  faArrowLeft,
-  faArrowRight,
-  faArrowUp,
-} from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowUp } from 'components/icons';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle, Transition } from '@headlessui/react';
 import {
   cardClassName,
@@ -26,10 +21,10 @@ type EditProfilePhotoProps = {
 
 /** The same way as the arrow keys, which move the photo and not the circle. */
 const DIRECTIONS = [
-  { name: 'left', icon: faArrowLeft, x: -1, y: 0 },
-  { name: 'up', icon: faArrowUp, x: 0, y: -1 },
-  { name: 'down', icon: faArrowDown, x: 0, y: 1 },
-  { name: 'right', icon: faArrowRight, x: 1, y: 0 },
+  { name: 'left', icon: IconArrowLeft, x: -1, y: 0 },
+  { name: 'up', icon: IconArrowUp, x: 0, y: -1 },
+  { name: 'down', icon: IconArrowDown, x: 0, y: 1 },
+  { name: 'right', icon: IconArrowRight, x: 1, y: 0 },
 ];
 /** How far that is each time, compared to the circle. */
 const STEP = 0.08;
@@ -143,7 +138,7 @@ const EditProfilePhoto = ({ file, onCancel, onApply }: EditProfilePhotoProps) =>
                     aria-disabled:opacity-50"
                   onClick={() => setCrop(moved(direction))}
                 >
-                  <FontAwesomeIcon icon={icon} />
+                  <Icon icon={icon} />
                 </button>
               ))}
             </div>

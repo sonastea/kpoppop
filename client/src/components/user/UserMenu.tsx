@@ -1,5 +1,5 @@
-import { faFlag, faFrown } from '@fortawesome/free-regular-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconFlag, IconUserExclamation } from 'components/icons';
 import PopoverMenu, { MenuItem } from 'components/PopoverMenu';
 import { DAY } from 'Global.d';
 import useReportCommentStore from 'hooks/useReportComment';
@@ -23,14 +23,11 @@ const UserMenu = ({ comment }: UserMenuProps) => {
           <p className="text-muted">Joined {DAY(createdAt).format('MMM YYYY')}</p>
           <Badges user={{ ...comment.user, status: moderation.status }} />
         </div>
-        <MenuItem
-          icon={<FontAwesomeIcon icon={faFlag} />}
-          onClick={() => reportingComment(comment.id)}
-        >
+        <MenuItem icon={<Icon icon={IconFlag} />} onClick={() => reportingComment(comment.id)}>
           Report comment
         </MenuItem>
         <MenuItem
-          icon={<FontAwesomeIcon icon={faFrown} />}
+          icon={<Icon icon={IconUserExclamation} />}
           onClick={() => reportingUser({ id, username })}
         >
           Report @{username}

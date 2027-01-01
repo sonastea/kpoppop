@@ -1,11 +1,11 @@
-import { faGavel, faGem, faShieldHalved, IconDefinition } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon, { type IconType } from 'components/Icon';
+import { IconDiamond, IconGavel, IconShieldCheck } from 'components/icons';
 import { IUserProps } from 'components/meme/InteractiveComments';
 
-const roles: Record<string, { name: string; icon: IconDefinition }> = {
-  ADMIN: { name: 'Admin', icon: faShieldHalved },
-  MODERATOR: { name: 'Moderator', icon: faGavel },
-  VIP: { name: 'VIP', icon: faGem },
+const roles: Record<string, { name: string; icon: IconType }> = {
+  ADMIN: { name: 'Admin', icon: IconShieldCheck },
+  MODERATOR: { name: 'Moderator', icon: IconGavel },
+  VIP: { name: 'VIP', icon: IconDiamond },
 };
 
 const badgeClassName = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold';
@@ -19,7 +19,7 @@ const Badges = ({ user }: { user: IUserProps }) => {
     <div className="mt-1.5 flex flex-wrap gap-1.5">
       {role && (
         <span className={`${badgeClassName} bg-tint text-accent`}>
-          <FontAwesomeIcon icon={role.icon} />
+          <Icon className="stroke-[2.5]" icon={role.icon} />
           {role.name}
         </span>
       )}

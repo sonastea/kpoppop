@@ -1,6 +1,5 @@
-import { faImage } from '@fortawesome/free-regular-svg-icons';
-import { faCheck, faSpinner, faXmark } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon, { Spinner } from 'components/Icon';
+import { IconCheck, IconPhotoUp, IconX } from 'components/icons';
 import Modal from 'components/Modal';
 import { inputClassName, primaryClassName, widePrimaryClassName } from 'components/styles';
 import useDelay from 'hooks/useDelay';
@@ -255,7 +254,7 @@ const UploadMeme = () => {
                   className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 text-sm
                     font-semibold text-white"
                 >
-                  <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />
+                  <Spinner className="mr-2" />
                   Checking your photo…
                 </p>
               )}
@@ -273,7 +272,7 @@ const UploadMeme = () => {
                   fileInputRef.current?.focus();
                 }}
               >
-                <FontAwesomeIcon icon={faXmark} />
+                <Icon icon={IconX} />
               </button>
             </div>
           )}
@@ -287,10 +286,10 @@ const UploadMeme = () => {
                 peer-focus-visible:outline-accent hover:border-primary hover:bg-tint
                 ${dragging ? 'border-primary bg-tint' : 'border-edge'}`}
             >
-              <FontAwesomeIcon
-                className={`mb-2 text-4xl text-accent transition-[translate] duration-200 ease-out
-                  ${dragging ? 'motion-safe:-translate-y-2' : ''}`}
-                icon={faImage}
+              <Icon
+                className={`mb-2 stroke-[1.75] text-4xl text-accent transition-[translate]
+                  duration-200 ease-out ${dragging ? 'motion-safe:-translate-y-2' : ''}`}
+                icon={IconPhotoUp}
               />
               <span className="font-semibold">
                 <span className="pointer-coarse:hidden">Drop a photo here, or click to choose</span>
@@ -350,9 +349,7 @@ const UploadMeme = () => {
             aria-disabled={isLocked}
           >
             {{ editing: 'Post', uploading: 'Posting…', uploaded: 'Posted' }[status]}
-            {status === 'uploaded' && (
-              <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
-            )}
+            {status === 'uploaded' && <Icon className="ml-2 animate-pop" icon={IconCheck} />}
           </button>
         </form>
       )}

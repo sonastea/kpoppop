@@ -2,6 +2,7 @@ import {
   autoUpdate,
   flip,
   offset,
+  type Placement,
   shift,
   useClick,
   useDismiss,
@@ -9,11 +10,11 @@ import {
   useInteractions,
   useTransitionStyles,
 } from '@floating-ui/react';
-import { faEllipsis, IconDefinition } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { FocusEvent, ReactNode, useState } from 'react';
 import { popoverTransition } from 'utils/motion';
-import { iconButtonClassName } from './styles';
+import Icon from './Icon';
+import { IconDots } from './icons';
+import { iconButtonClassName, menuItemClassName } from './styles';
 
 export type MenuItemProps = {
   icon: ReactNode;
@@ -25,27 +26,29 @@ export type MenuItemProps = {
 export const MenuItem = ({ icon, onClick, className, children }: MenuItemProps) => (
   <button
     type="button"
-    className={`flex min-h-10 w-full items-center gap-2 rounded-photocard px-3 py-2 text-left
-      hover:bg-raised focus-visible:outline-offset-[-1.5px] active:bg-line ${className ?? ''}`}
+    className={`${menuItemClassName} w-full gap-2.5 py-2 text-left hover:bg-raised
+      focus-visible:outline-offset-[-1.5px] active:bg-line ${className ?? ''}`}
     onClick={onClick}
   >
-    <span className="w-5 shrink-0 text-center">{icon}</span>
+    <span className="grid w-5 shrink-0 place-items-center text-base">{icon}</span>
     <span className="wrap-anywhere">{children}</span>
   </button>
 );
 
 type PopoverMenuProps = {
-  label: string;
-  icon?: IconDefinition;
-  /** How much further to the right it is than the button, in pixels. */
-  shiftRight?: number;
+  /** What the button is called, when that isn't what is in it. */
+  label?: string;
+  /** Three dots when left out, which turn while it's open. */
+  button?: ReactNode;
+  buttonClassName?: string;
+  placement?: Placement;
   /** For what isn't a list of things to do, after which it closes. */
   staysOpen?: boolean;
   children: ReactNode;
 };
 
 const PopoverMenu = (props: PopoverMenuProps) => {
-  const { label, icon = faEllipsis, shiftRight = 0, staysOpen, children } = props;
+  const { label, button, buttonClassName, placement = 'bottom-end', staysOpen, children } = props;
   const [open, setOpen] = useState(false);
   /** Before it closes, so that a dialog can give the focus back to the button too. */
   const close = () => {
@@ -55,14 +58,10 @@ const PopoverMenu = (props: PopoverMenuProps) => {
   };
   const { context, refs, floatingStyles } = useFloating({
     open,
-    placement: 'bottom-end',
+    placement,
     onOpenChange: (open) => (open ? setOpen(true) : close()),
     whileElementsMounted: autoUpdate,
-    middleware: [
-      offset({ mainAxis: 4, crossAxis: shiftRight }),
-      flip({ padding: { top: 68 } }),
-      shift({ padding: 8 }),
-    ],
+    middleware: [offset(4), flip({ padding: { top: 68 } }), shift({ padding: 8 })],
   });
   const { isMounted, styles } = useTransitionStyles(context, popoverTransition);
   const { getReferenceProps, getFloatingProps } = useInteractions([
@@ -79,15 +78,18 @@ const PopoverMenu = (props: PopoverMenuProps) => {
     <div onBlur={closeWhenLeft}>
       <button
         type="button"
-        className={`${iconButtonClassName} text-muted hover:text-ink aria-expanded:bg-raised
-          aria-expanded:text-ink`}
+        className={
+          buttonClassName ??
+          `${iconButtonClassName} text-muted hover:text-ink aria-expanded:bg-raised
+          aria-expanded:text-ink`
+        }
         ref={refs.setReference}
         aria-label={label}
         title={label}
         aria-expanded={open}
         {...getReferenceProps()}
       >
-        <FontAwesomeIcon icon={icon} />
+        {button ?? <Icon className={open ? 'motion-safe:rotate-90' : ''} icon={IconDots} />}
       </button>
       {isMounted && (
         <div

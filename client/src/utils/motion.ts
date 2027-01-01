@@ -28,6 +28,20 @@ export const fadeIn = (element: HTMLElement) =>
   element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: EASE_OUT });
 
 /**
+ * Messages that don't fill their list are at the end of it, so they move up for another one. More of
+ * these add up, for when the next one comes in before that is done.
+ */
+export const rise = (list: HTMLElement, distance: number) => {
+  if (reducesMotion()) return;
+  for (const item of list.children)
+    item.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], {
+      duration: 300,
+      easing: EASE_OUT,
+      composite: 'add',
+    });
+};
+
+/**
  * Moves a chat bubble from your side of the conversation to where it is, and out of your color. Only
  * emoji don't have one.
  */

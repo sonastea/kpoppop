@@ -23,7 +23,11 @@ const Composer = ({ onUpload }: { onUpload: () => void }) => (
       <path d="M27.7 33.5v16M19.7 41.5h16" className="stroke-on-primary" strokeWidth="4" />
     </svg>
     <span>
-      <span className="block text-lg font-bold group-hover:text-accent">Upload a meme</span>
+      <span
+        className="block text-lg font-bold transition-colors duration-150 group-hover:text-accent"
+      >
+        Upload a meme
+      </span>
       <span className="block text-muted">A photo, or a GIF up to 2 MB</span>
     </span>
   </button>

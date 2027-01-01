@@ -1,8 +1,7 @@
-import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import useLoginPrompt from 'hooks/useLoginPrompt';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Spinner } from './Icon';
 import Modal from './Modal';
 import { inputClassName, primaryClassName, secondaryClassName } from './styles';
 
@@ -114,7 +113,7 @@ const ReportModal = ({ subject, send, onClose, closeAfter }: ReportModalProps) =
               Cancel
             </button>
             <button className={primaryClassName} type="submit" aria-disabled={status === 'sending'}>
-              {status === 'sending' && <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />}
+              {status === 'sending' && <Spinner className="mr-2" />}
               {status === 'sending' ? 'Sending…' : 'Send report'}
             </button>
           </div>

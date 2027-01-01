@@ -1,15 +1,3 @@
-import {
-  faArrowRightToBracket,
-  faBars,
-  faCircleQuestion,
-  faGavel,
-  faGears,
-  faHouse,
-  faMessage,
-  faPlus,
-  faUserPlus,
-} from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { isModerator, useAuth } from 'contexts/AuthContext';
 import useStartUpload from 'hooks/useStartUpload';
 import useUnreadMessages from 'hooks/useUnreadMessages';
@@ -17,14 +5,31 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import Avatar from './Avatar';
 import BottomNav from './BottomNav';
+import Icon, { type IconType } from './Icon';
+import {
+  IconGavel,
+  IconHome,
+  IconHomeFilled,
+  IconLogin2,
+  IconMail,
+  IconMailFilled,
+  IconMenu2,
+  IconMessageCircle,
+  IconMessageCircleFilled,
+  IconPlus,
+  IconSettings,
+  IconUserPlus,
+} from './icons';
 import LightsSwitch from './LightsSwitch';
 import useUploadMeme from './meme/hooks/useUploadMeme';
 import {
-  currentRailItemClassName,
   iconButtonClassName,
   primaryClassName,
+  railIconClassName,
   railItemClassName,
+  railLinkClassName,
 } from './styles';
+import NavIcon from './NavIcon';
 import ThemeToggle from './ThemeToggle';
 import UnreadBadge from './UnreadBadge';
 
@@ -32,13 +37,20 @@ import UnreadBadge from './UnreadBadge';
 const NavBarLoggedIn = lazy(() => import('./NavBarLoggedIn'));
 const MobileMenu = lazy(() => import('./MobileMenu'));
 
-const HOME = { name: 'Home', to: '/', icon: faHouse };
-const MESSAGES = { name: 'Messages', to: '/messages', icon: faMessage };
-const CONTACT = { name: 'Contact', to: '/contact', icon: faCircleQuestion };
-const MODERATION = { name: 'Moderation', to: '/employees-only-do-not-enter', icon: faGavel };
+type NavItem = { name: string; to: string; icon: IconType; filled?: IconType };
+
+const HOME = { name: 'Home', to: '/', icon: IconHome, filled: IconHomeFilled };
+const MESSAGES = {
+  name: 'Messages',
+  to: '/messages',
+  icon: IconMessageCircle,
+  filled: IconMessageCircleFilled,
+};
+const CONTACT = { name: 'Contact', to: '/contact', icon: IconMail, filled: IconMailFilled };
+const MODERATION = { name: 'Moderation', to: '/employees-only-do-not-enter', icon: IconGavel };
 const LOGGED_OUT = [
-  { name: 'Log in', to: '/login', icon: faArrowRightToBracket },
-  { name: 'Register', to: '/register', icon: faUserPlus },
+  { name: 'Log in', to: '/login', icon: IconLogin2 },
+  { name: 'Register', to: '/register', icon: IconUserPlus },
 ];
 
 const Logo = ({ className }: { className: string }) => (
@@ -75,13 +87,13 @@ const NavBar = () => {
   // The rest is in the bottom nav
   const mobileNavItems = username
     ? [
-        { name: 'Settings', to: '/profile/settings', icon: faGears },
+        { name: 'Settings', to: '/profile/settings', icon: IconSettings },
         ...(isModerator(user) ? [MODERATION] : []),
         CONTACT,
       ]
     : [...LOGGED_OUT, CONTACT];
 
-  const railLink = ({ name, to, icon }: typeof HOME) => (
+  const railLink = ({ name, to, icon, filled }: NavItem) => (
     <Link
       key={to}
       to={to}
@@ -89,12 +101,10 @@ const NavBar = () => {
       // Gets the latest posts, like the logo
       reloadDocument={to === '/' && pathname === to}
       aria-current={pathname === to ? 'page' : undefined}
-      className={`${railItemClassName}
-        ${pathname === to ? currentRailItemClassName : 'font-medium'}`}
+      className={`${railLinkClassName}
+        ${pathname === to ? 'font-extrabold text-accent' : 'font-medium'}`}
     >
-      <span className="grid w-6 shrink-0 place-items-center text-xl">
-        <FontAwesomeIcon icon={icon} />
-      </span>
+      <NavIcon icon={icon} filled={filled} className={railIconClassName} />
       <span className="max-xl:sr-only">{name}</span>
       {/* On the corner of the icon when there is no space for the name */}
       {to === MESSAGES.to && (
@@ -131,7 +141,7 @@ const NavBar = () => {
             className={`${iconButtonClassName} text-xl`}
             onClick={() => setMobileNav(true)}
           >
-            <FontAwesomeIcon icon={faBars} />
+            <Icon icon={IconMenu2} />
           </button>
         </div>
       </nav>
@@ -178,10 +188,17 @@ const NavBar = () => {
             <button
               type="button"
               title="Upload"
-              className={`${primaryClassName} mt-3 shrink-0 max-xl:size-12 max-xl:p-0 xl:text-lg`}
+              // Not as text, which would put the plus above the middle
+              className={`${primaryClassName} group mt-3 shrink-0 max-xl:grid max-xl:size-12
+                max-xl:place-items-center max-xl:p-0 xl:flex xl:items-center xl:justify-center
+                xl:gap-2 xl:text-lg`}
               onClick={upload}
             >
-              <FontAwesomeIcon className="text-lg xl:mr-2" icon={faPlus} />
+              <Icon
+                icon={IconPlus}
+                className="size-7 stroke-[2.75] transition-[rotate] duration-200 ease-out
+                  motion-safe:group-hover:rotate-90 xl:size-6"
+              />
               <span className="max-xl:sr-only">Upload</span>
             </button>
             <div className="mt-2 roomy:hidden">

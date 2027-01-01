@@ -1,6 +1,5 @@
-import { faComment, faHeart } from '@fortawesome/free-regular-svg-icons';
-import { faHeart as fasHeart } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconHeart, IconHeartFilled, IconMessage } from 'components/icons';
 import { useAuth } from 'contexts/AuthContext';
 import useCheer from 'hooks/useCheer';
 import useLoginPrompt from 'hooks/useLoginPrompt';
@@ -109,9 +108,9 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
       >
         <span className="relative grid place-items-center">
           {liked && hasChanged && <Petals />}
-          <FontAwesomeIcon
+          <Icon
             className={liked ? `liked text-lg ${hasChanged ? 'just-liked' : ''}` : 'text-lg'}
-            icon={liked ? fasHeart : faHeart}
+            icon={liked ? IconHeartFilled : IconHeart}
           />
         </span>
         <span
@@ -127,7 +126,7 @@ const InteractiveButtons = (props: InteractiveButtonProps) => {
         className={`comments ${pillClassName}`}
         href={standalone ? '#comments' : memePath(memeId, memeTitle)}
       >
-        <FontAwesomeIcon className="text-lg" icon={faComment} />
+        <Icon className="text-lg" icon={IconMessage} />
         <span>{shortForm(comments)}</span>
       </a>
     </div>

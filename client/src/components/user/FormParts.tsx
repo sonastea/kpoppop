@@ -1,6 +1,5 @@
-import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
+import { Spinner } from 'components/Icon';
 import {
   inputClassName,
   overCrowdClassName,
@@ -129,7 +128,7 @@ export const Redirecting = ({ done, to = '' }: { done: string; to?: string }) =>
   <div role="status" className="animate-appear text-center">
     {done}
     <br />
-    <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />
+    <Spinner className="mr-2" />
     Redirecting{to}…
   </div>
 );

@@ -1,7 +1,6 @@
+import Icon from 'components/Icon';
+import { IconCheck, IconTrash } from 'components/icons';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
-import { faTrashCan } from '@fortawesome/free-regular-svg-icons';
-import { faCheck } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Notice from 'components/Notice';
 import { primaryClassName, secondaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
@@ -289,9 +288,7 @@ const EditProfile = () => {
                   </button>
                   <button className={primaryClassName} type="submit" aria-disabled={isLocked}>
                     {{ editing: 'Save', saving: 'Saving…', saved: 'Saved' }[status]}
-                    {status === 'saved' && (
-                      <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
-                    )}
+                    {status === 'saved' && <Icon className="ml-2 animate-pop" icon={IconCheck} />}
                   </button>
                 </div>
               </div>
@@ -324,7 +321,7 @@ const EditProfile = () => {
                         duration-150 hover:bg-card"
                       onClick={(e) => deleteSocial(uuid, e.currentTarget.closest('li')!)}
                     >
-                      <FontAwesomeIcon icon={faTrashCan} />
+                      <Icon icon={IconTrash} />
                     </button>
                   </li>
                 ))}

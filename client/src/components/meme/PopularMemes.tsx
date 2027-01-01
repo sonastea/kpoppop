@@ -1,6 +1,5 @@
-import { faImage } from '@fortawesome/free-regular-svg-icons';
-import { faHeart } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconHeartFilled, IconPhotoOff } from 'components/icons';
 import { headingClassName } from 'components/styles';
 import { useEffect, useState } from 'react';
 import { shortForm } from 'utils/format';
@@ -35,7 +34,7 @@ const Photocard = ({ meme: { id, title, url, likes }, large }: PhotocardProps) =
             className="grid h-full place-content-center justify-items-center gap-2 p-2 text-center
               text-sm text-muted"
           >
-            <FontAwesomeIcon className="text-2xl" icon={faImage} />
+            <Icon className="text-2xl" icon={IconPhotoOff} />
             <span className="line-clamp-3 wrap-anywhere">{title}</span>
           </div>
         )}
@@ -43,7 +42,7 @@ const Photocard = ({ meme: { id, title, url, likes }, large }: PhotocardProps) =
           className="absolute bottom-1.5 left-1.5 rounded-sm bg-black/75 px-2 py-0.5 text-xs
             font-semibold text-white"
         >
-          <FontAwesomeIcon icon={faHeart} className="mr-1 text-once" />
+          <Icon icon={IconHeartFilled} className="mr-1 text-once" />
           {shortForm(likes)}
           <span className="sr-only"> likes</span>
         </span>

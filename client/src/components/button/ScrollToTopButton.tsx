@@ -1,5 +1,5 @@
-import { faArrowUp } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconArrowUp } from 'components/icons';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { focusPage } from 'utils/focus';
 import { smoothly } from 'utils/motion';
@@ -44,7 +44,7 @@ const ScrollToTopButton = () => {
         scrollToTop();
       }}
     >
-      <FontAwesomeIcon icon={faArrowUp} />
+      <Icon icon={IconArrowUp} />
     </button>
   );
 };

@@ -1,10 +1,9 @@
-import { faCopy, faEnvelope } from '@fortawesome/free-regular-svg-icons';
-import { faCheck } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import useCheer from 'hooks/useCheer';
 import { ReactNode, useEffect, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import Crowd from './Crowd';
+import Icon from './Icon';
+import { IconCheck, IconCopy, IconMail } from './icons';
 import { overCrowdClassName, secondaryClassName } from './styles';
 
 const ADDRESS = 'help@kpoppop.com';
@@ -77,10 +76,10 @@ const CopyButton = () => {
         className={`${secondaryClassName} min-w-40 max-md:min-h-11`}
         onClick={copy}
       >
-        <FontAwesomeIcon
+        <Icon
           key={String(copied)}
           className={`mr-2 ${copied ? 'animate-pop' : ''}`}
-          icon={copied ? faCheck : faCopy}
+          icon={copied ? IconCheck : IconCopy}
         />
         {copied ? 'Copied' : 'Copy address'}
       </button>
@@ -140,8 +139,8 @@ const ContactUs = () => (
                 </span>
                 <span className="mt-0.5 block text-pretty text-muted">{topic.text}</span>
               </span>
-              <FontAwesomeIcon
-                icon={faEnvelope}
+              <Icon
+                icon={IconMail}
                 className="text-lg text-muted transition-colors duration-150 group-hover:text-accent
                   group-focus-visible:text-accent"
               />

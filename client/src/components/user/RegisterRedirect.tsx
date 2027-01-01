@@ -1,4 +1,5 @@
 import { createLocalLinkedUser, linkDiscord, linkedDiscord } from 'components/auth/DiscordAPI';
+import { Spinner } from 'components/Icon';
 import Notice from 'components/Notice';
 import { primaryClassName } from 'components/styles';
 import useDelay from 'hooks/useDelay';
@@ -8,8 +9,6 @@ import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify/unstyled';
 import { focusPage, isFocusLost } from 'utils/focus';
 import { takeReturnTo } from 'utils/returnTo';
-import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Button, Field, FormPage, Redirecting } from './FormParts';
 
 type FormData = {
@@ -153,7 +152,7 @@ const RegisterRedirect = () => {
   if (step === 'loading')
     return (
       <p role="status" className="px-5 py-8 text-muted md:px-10">
-        <FontAwesomeIcon className="mr-2" icon={faSpinner} spin />
+        <Spinner className="mr-2" />
         Checking your Discord account…
       </p>
     );

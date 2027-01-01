@@ -1,10 +1,11 @@
-import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { Spinner } from 'components/Icon';
 import type { MessageProps, OlderStatus } from 'components/user/Messages';
 import useGlideToEnd from 'hooks/useGlideToEnd';
 import { memo, type UIEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dayName } from 'utils/format';
+import { rise } from 'utils/motion';
 import { BUBBLE_DURATION } from './bubble';
+import ChatIntro from './ChatIntro';
 import JumpToLatest from './JumpToLatest';
 import Message from './Message';
 import PendingMessage from './PendingMessage';
@@ -115,6 +116,8 @@ const MessagesList = memo((props: MessagesListProps) => {
   const previousTop = useRef(0);
   const previous = useRef<{
     height: number;
+    /** How much space there is above the messages, when they don't fill the list. */
+    space: number;
     hidden: number;
     isPartial: boolean;
     isTyping: boolean;
@@ -128,8 +131,10 @@ const MessagesList = memo((props: MessagesListProps) => {
     const list = listRef.current!;
     const before = previous.current;
     const height = heightOf(list);
+    const space = (list.firstElementChild as HTMLElement | null)?.offsetTop ?? 0;
     previous.current = {
       height,
+      space,
       hidden,
       isPartial,
       isTyping,
@@ -151,6 +156,7 @@ const MessagesList = memo((props: MessagesListProps) => {
       const hasStopped = before.isTyping && !isTyping && before.height === height;
       // The list follows its end by itself while that gets closer
       if (!hasStopped) glide();
+      if (before.space > space) rise(list, before.space - space);
     } else if (hasMoreAbove) {
       list.scrollTop += height - before.height;
     }
@@ -252,8 +258,10 @@ const MessagesList = memo((props: MessagesListProps) => {
         ref={listRef}
         // Keeps its own place when older messages are added, not every browser does. `relative` keeps
         // what is only for screen readers inside of it, that would make the page higher otherwise.
-        className="messages-scroll-bar relative min-h-0 w-full flex-1 overflow-auto pt-3
-          -outline-offset-2 [overflow-anchor:none] md:animate-fade"
+        // The messages are next to the box when there are only a few.
+        className="messages-scroll-bar relative flex min-h-0 w-full flex-1 flex-col overflow-auto
+          pt-3 -outline-offset-2 [overflow-anchor:none] *:shrink-0 md:animate-fade
+          [&>:first-child]:mt-auto"
         aria-label={`Conversation with ${name}`}
         // Not every browser lets the keyboard scroll it otherwise
         tabIndex={0}
@@ -264,12 +272,20 @@ const MessagesList = memo((props: MessagesListProps) => {
         onKeyDown={stop}
         onMouseDown={({ target, currentTarget }) => target === currentTarget && stop()}
       >
+        {!hasStatus.current && hidden === 0 && !isPartial && (
+          <ChatIntro
+            name={name}
+            username={username}
+            photo={photo}
+            isEmpty={!messages.length && !pending.length}
+          />
+        )}
         {hasStatus.current && hidden === 0 && (
           <li className="flex h-12 items-center justify-center px-4 text-sm text-muted">
             <div role="status">
               {olderStatus === 'loading' && (
                 <>
-                  <FontAwesomeIcon icon={faSpinner} spin />
+                  <Spinner />
                   <span className="sr-only">Loading older messages</span>
                 </>
               )}

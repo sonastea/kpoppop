@@ -1,7 +1,6 @@
-import { faImage } from '@fortawesome/free-regular-svg-icons';
-import { faComment, faHeart, faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Crowd from 'components/Crowd';
+import Icon, { Spinner } from 'components/Icon';
+import { IconHeartFilled, IconMessageFilled, IconPhotoOff } from 'components/icons';
 import Notice from 'components/Notice';
 import { overCrowdClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import { useAuth } from 'contexts/AuthContext';
@@ -56,7 +55,7 @@ const Thumbnail = ({ id, title, url }: Post) => {
   if (hasFailed)
     return (
       <div className="grid aspect-square place-items-center bg-raised text-3xl text-muted">
-        <FontAwesomeIcon icon={faImage} />
+        <Icon icon={IconPhotoOff} />
       </div>
     );
 
@@ -105,11 +104,11 @@ const Counts = ({ likes, comments }: { likes: number; comments: number }) => (
       group-has-focus-visible:opacity-100"
   >
     <span>
-      <FontAwesomeIcon icon={faHeart} className="mr-1 text-once" />
+      <Icon icon={IconHeartFilled} className="mr-1 text-once" />
       {shortForm(likes)}
     </span>
     <span>
-      <FontAwesomeIcon icon={faComment} className="mr-1" />
+      <Icon icon={IconMessageFilled} className="mr-1" />
       {shortForm(comments)}
     </span>
   </div>
@@ -127,7 +126,11 @@ const PostCard = ({ post }: { post: Post }) => {
       {_count && <Counts {..._count} />}
     </div>
   );
-  const name = <span className="line-clamp-2 group-hover:text-accent">{title}</span>;
+  const name = (
+    <span className="line-clamp-2 transition-colors duration-150 group-hover:text-accent">
+      {title}
+    </span>
+  );
 
   // A video has its own controls, which can't be in a link
   if (isVideo(url))
@@ -240,7 +243,7 @@ const Posts = ({ userId, posts: newest, total }: PostsProps) => {
           tabIndex={-1}
           className="min-h-20 px-4 pb-12 text-center text-muted outline-none"
         >
-          {status === 'loading' && <FontAwesomeIcon icon={faSpinner} spin title="Loading" />}
+          {status === 'loading' && <Spinner title="Loading" />}
           {status === 'failed' && (
             <>
               <p>More posts won’t load.</p>

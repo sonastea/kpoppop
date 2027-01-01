@@ -1,5 +1,5 @@
-import { faBan, faGavel } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconBan, IconShieldMinus, IconShieldPlus, IconUserCheck } from 'components/icons';
 import { IUserProps } from 'components/meme/InteractiveComments';
 import { MenuItemProps } from 'components/PopoverMenu';
 import { isModerator, useAuth } from 'contexts/AuthContext';
@@ -103,16 +103,19 @@ const ModerationButtons = ({ moderation, Item }: ModerationButtonsProps) => {
   return (
     <>
       {status === 'BANNED' ? (
-        <Item icon={<FontAwesomeIcon icon={faBan} />} onClick={unban}>
+        <Item icon={<Icon icon={IconUserCheck} />} onClick={unban}>
           Unban
         </Item>
       ) : (
-        <Item icon={<FontAwesomeIcon icon={faBan} />} className="text-error" onClick={ban}>
+        <Item icon={<Icon icon={IconBan} />} className="text-error" onClick={ban}>
           Ban
         </Item>
       )}
       {user?.role === 'ADMIN' && (
-        <Item icon={<FontAwesomeIcon icon={faGavel} />} onClick={isModded ? unmod : mod}>
+        <Item
+          icon={<Icon icon={isModded ? IconShieldMinus : IconShieldPlus} />}
+          onClick={isModded ? unmod : mod}
+        >
           {isModded ? 'Remove as moderator' : 'Make moderator'}
         </Item>
       )}

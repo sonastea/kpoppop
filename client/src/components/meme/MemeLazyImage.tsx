@@ -1,5 +1,5 @@
-import { faImage } from '@fortawesome/free-regular-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconPhotoOff, IconVideoOff } from 'components/icons';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { smoothly } from 'utils/motion';
 import { isVideo, knownRatio, mediaRatio, resized, videoPoster } from 'utils/meme';
@@ -142,7 +142,7 @@ const MemeLazyImage = ({
           text-center text-muted`}
         style={style}
       >
-        <FontAwesomeIcon className="text-3xl" icon={faImage} />
+        <Icon className="text-3xl" icon={video ? IconVideoOff : IconPhotoOff} />
         <p>This {video ? 'video' : 'image'} won’t load</p>
       </div>
     );

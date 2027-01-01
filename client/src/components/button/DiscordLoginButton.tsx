@@ -1,5 +1,5 @@
-import { faDiscord } from '@fortawesome/free-brands-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconBrandDiscordFilled } from 'components/icons';
 import { API_URL } from 'Global.d';
 import { rememberReturnTo } from 'utils/returnTo';
 
@@ -13,7 +13,7 @@ const DiscordLoginButton = ({ returnTo = '/' }: { returnTo?: string }) => (
       transition-[background-color,scale] duration-150 ease-out hover:bg-[#4752c4]
       focus-visible:outline-2 motion-safe:active:scale-[0.97]"
   >
-    <FontAwesomeIcon className="mr-2" icon={faDiscord} />
+    <Icon className="mr-2" icon={IconBrandDiscordFilled} />
     Continue with Discord
   </a>
 );

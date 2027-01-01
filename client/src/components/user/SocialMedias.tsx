@@ -1,16 +1,74 @@
-import { ComponentType, lazy, Suspense } from 'react';
-import type { SocialIconProps } from 'react-social-icons';
+import Icon, { type IconType } from 'components/Icon';
+import {
+  IconBrandApple,
+  IconBrandBluesky,
+  IconBrandDeviantart,
+  IconBrandDiscord,
+  IconBrandFacebook,
+  IconBrandGithub,
+  IconBrandInstagram,
+  IconBrandKakaoTalk,
+  IconBrandLine,
+  IconBrandLinkedin,
+  IconBrandLinktree,
+  IconBrandMastodon,
+  IconBrandPatreon,
+  IconBrandPinterest,
+  IconBrandReddit,
+  IconBrandSnapchat,
+  IconBrandSoundcloud,
+  IconBrandSpotify,
+  IconBrandTelegram,
+  IconBrandThreads,
+  IconBrandTiktok,
+  IconBrandTumblr,
+  IconBrandTwitch,
+  IconBrandVk,
+  IconBrandWeibo,
+  IconBrandWhatsapp,
+  IconBrandX,
+  IconBrandYoutube,
+  IconLink,
+} from 'components/icons';
 
-const IconPlaceholder = () => <span className="size-6 rounded-full bg-line" />;
-
-// Has the icons of every network, which is more than the rest of the profile together
-const SocialIcon = lazy(() =>
-  import('react-social-icons').then(
-    ({ SocialIcon }) => ({ default: SocialIcon as ComponentType<SocialIconProps> }),
-    // The links work without them
-    () => ({ default: () => <IconPlaceholder /> })
-  )
-);
+/** By the end of the host, so that `m.youtube.com` is there too. */
+const NETWORKS: Record<string, IconType> = {
+  'x.com': IconBrandX,
+  'twitter.com': IconBrandX,
+  'instagram.com': IconBrandInstagram,
+  'tiktok.com': IconBrandTiktok,
+  'youtube.com': IconBrandYoutube,
+  'youtu.be': IconBrandYoutube,
+  'facebook.com': IconBrandFacebook,
+  'fb.com': IconBrandFacebook,
+  'discord.gg': IconBrandDiscord,
+  'discord.com': IconBrandDiscord,
+  'spotify.com': IconBrandSpotify,
+  'twitch.tv': IconBrandTwitch,
+  'reddit.com': IconBrandReddit,
+  'tumblr.com': IconBrandTumblr,
+  'pinterest.com': IconBrandPinterest,
+  'pin.it': IconBrandPinterest,
+  'github.com': IconBrandGithub,
+  'threads.net': IconBrandThreads,
+  'threads.com': IconBrandThreads,
+  'bsky.app': IconBrandBluesky,
+  'soundcloud.com': IconBrandSoundcloud,
+  'linktr.ee': IconBrandLinktree,
+  'kakao.com': IconBrandKakaoTalk,
+  'snapchat.com': IconBrandSnapchat,
+  't.me': IconBrandTelegram,
+  'whatsapp.com': IconBrandWhatsapp,
+  'wa.me': IconBrandWhatsapp,
+  'linkedin.com': IconBrandLinkedin,
+  'patreon.com': IconBrandPatreon,
+  'mastodon.social': IconBrandMastodon,
+  'weibo.com': IconBrandWeibo,
+  'line.me': IconBrandLine,
+  'deviantart.com': IconBrandDeviantart,
+  'music.apple.com': IconBrandApple,
+  'vk.com': IconBrandVk,
+};
 
 type SocialMediasProps = {
   socialMedias: Array<SocialMediaLink> | undefined;
@@ -35,6 +93,13 @@ const hostOf = (url: string) => {
   }
 };
 
+/** The logo of the network, when it's a well-known one. */
+const iconOf = (url: string) => {
+  const host = `.${hostOf(url)}`;
+  const network = Object.keys(NETWORKS).find((network) => host.endsWith(`.${network}`));
+  return network ? NETWORKS[network] : IconLink;
+};
+
 const SocialMedias = ({ socialMedias: socials }: SocialMediasProps) => {
   if (!socials?.length) return null;
   return (
@@ -43,13 +108,11 @@ const SocialMedias = ({ socialMedias: socials }: SocialMediasProps) => {
         <li key={uuid} className="min-w-0">
           <a
             href={url}
-            className="flex h-9 items-center gap-2 rounded-full bg-raised pr-4 pl-1.5 text-sm
-              font-semibold transition-colors duration-150 hover:bg-tint hover:text-accent"
+            className="flex h-9 items-center gap-2 rounded-full bg-raised pr-4 pl-3 text-sm
+              font-semibold transition-[background-color,color,scale] duration-150 ease-out
+              hover:bg-tint hover:text-accent motion-safe:active:scale-[0.97]"
           >
-            <Suspense fallback={<IconPlaceholder />}>
-              {/* It's a link by itself, but this is already in one */}
-              <SocialIcon as="span" aria-hidden style={{ width: 24, height: 24 }} url={url} />
-            </Suspense>
+            <Icon className="text-base" icon={iconOf(url)} />
             <span className="max-w-48 truncate">{title || hostOf(url)}</span>
           </a>
         </li>

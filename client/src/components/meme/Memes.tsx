@@ -1,6 +1,5 @@
+import { Spinner } from 'components/Icon';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
-import { faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { overCrowdClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import throttle from 'lodash/throttle';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
@@ -69,9 +68,7 @@ const FeedStatus = (props: FeedStatusProps) => {
           showsCrowd ? `pt-12 pb-4 ${overCrowdClassName}` : 'bg-page py-5'
         }`}
       >
-        {loading && !isEmpty && !hasFailed && (
-          <FontAwesomeIcon className="mx-auto block" icon={faSpinner} spin title="Loading" />
-        )}
+        {loading && !isEmpty && !hasFailed && <Spinner className="mx-auto block" title="Loading" />}
         {hasFailed && (
           <>
             <p className={isEmpty ? titleClassName : ''}>

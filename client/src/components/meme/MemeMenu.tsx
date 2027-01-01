@@ -1,6 +1,7 @@
-import { faEyeSlash, faFlag, faTrashCan } from '@fortawesome/free-regular-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconEyeOff, IconFlag, IconTrash } from 'components/icons';
 import PopoverMenu, { MenuItem } from 'components/PopoverMenu';
+import { quietButtonClassName } from 'components/styles';
 import { isModerator, useAuth } from 'contexts/AuthContext';
 import useLoginPrompt from 'hooks/useLoginPrompt';
 import { lazy, Suspense, useState } from 'react';
@@ -37,11 +38,11 @@ const MemeMenu = ({ authorId, memeId, title, standalone, onRemoved }: MemeMenuPr
       {canHide && standalone && (
         <button
           type="button"
-          className="flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-muted
-            transition-colors duration-150 hover:bg-raised hover:text-ink active:bg-line"
+          className={`${quietButtonClassName} h-10 gap-2 px-3 font-semibold text-muted
+          hover:text-ink`}
           onClick={() => setAction('hide')}
         >
-          <FontAwesomeIcon icon={faEyeSlash} />
+          <Icon icon={IconEyeOff} />
           Hide meme
         </button>
       )}
@@ -49,18 +50,18 @@ const MemeMenu = ({ authorId, memeId, title, standalone, onRemoved }: MemeMenuPr
         {ownPost && (
           <MenuItem
             className="text-error"
-            icon={<FontAwesomeIcon icon={faTrashCan} />}
+            icon={<Icon icon={IconTrash} />}
             onClick={() => setAction('remove')}
           >
             Remove meme
           </MenuItem>
         )}
         {canHide && !standalone && (
-          <MenuItem icon={<FontAwesomeIcon icon={faEyeSlash} />} onClick={() => setAction('hide')}>
+          <MenuItem icon={<Icon icon={IconEyeOff} />} onClick={() => setAction('hide')}>
             Hide meme
           </MenuItem>
         )}
-        <MenuItem icon={<FontAwesomeIcon icon={faFlag} />} onClick={handleReport}>
+        <MenuItem icon={<Icon icon={IconFlag} />} onClick={handleReport}>
           {user?.id ? 'Report meme' : 'Log in to report'}
         </MenuItem>
       </PopoverMenu>

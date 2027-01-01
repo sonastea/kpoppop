@@ -1,5 +1,5 @@
-import { faArrowUp } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconSend2 } from 'components/icons';
 import { KeyboardEvent, useRef } from 'react';
 import { hasMouse } from 'utils/pointer';
 
@@ -74,7 +74,7 @@ const MessageInputBox = (props: MessageInputBoxProps) => {
           disabled={isBlank}
           onClick={send}
         >
-          <FontAwesomeIcon icon={faArrowUp} />
+          <Icon icon={IconSend2} />
         </button>
       </div>
     </div>

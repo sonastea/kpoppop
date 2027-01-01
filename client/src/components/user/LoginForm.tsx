@@ -1,6 +1,7 @@
-import { faCheck, faEye, faEyeSlash, faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import DiscordLoginButton from 'components/button/DiscordLoginButton';
+import Icon, { Spinner } from 'components/Icon';
+import IconSwap from 'components/IconSwap';
+import { IconCheck, IconEye, IconEyeOff } from 'components/icons';
 import { LoginFormData, useAuth } from 'contexts/AuthContext';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type ReCAPTCHA from 'react-google-recaptcha';
@@ -124,7 +125,7 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
           aria-label={showPassword ? 'Hide password' : 'Show password'}
           onClick={() => setShowPassword((toggle) => !toggle)}
         >
-          <FontAwesomeIcon icon={showPassword ? faEye : faEyeSlash} />
+          <IconSwap isOn={showPassword} on={IconEyeOff} off={IconEye} />
         </button>
       </Field>
 
@@ -148,10 +149,8 @@ const LoginForm = ({ returnTo = '/' }: { returnTo?: string }) => {
       </p>
       <Button type="submit" aria-disabled={isSubmitting}>
         {loginSuccess ? 'You’re logged in' : 'Log in'}
-        {loginSuccess && !redirecting && (
-          <FontAwesomeIcon className="ml-2 animate-pop" icon={faCheck} />
-        )}
-        {redirecting && <FontAwesomeIcon className="ml-2" icon={faSpinner} spin />}
+        {loginSuccess && !redirecting && <Icon className="ml-2 animate-pop" icon={IconCheck} />}
+        {redirecting && <Spinner className="ml-2" />}
       </Button>
       <p className="text-center text-sm">
         New to kpoppop?{' '}

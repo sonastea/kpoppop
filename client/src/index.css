@@ -226,6 +226,19 @@
   }
 }
 
+@layer components {
+  /* As large as the text next to it, and in the middle of it. Thicker than Tabler makes them, as most
+     are next to bold text. Classes go before all of this. */
+  .icon {
+    display: inline-block;
+    flex-shrink: 0;
+    height: 1.25em;
+    stroke-width: 2.25;
+    vertical-align: -0.28em;
+    width: 1.25em;
+  }
+}
+
 /* Opening a post from its thumbnail, see useMemeThumbnails. It's turned on in index.html. */
 .post-media :is(img:not([aria-hidden]), video) {
   view-transition-name: meme;

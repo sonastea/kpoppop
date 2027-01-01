@@ -1,5 +1,5 @@
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconEye, IconEyeOff } from 'components/icons';
 import { Nine } from 'components/Lightstick';
 
 type SideProps = {
@@ -85,8 +85,8 @@ const SeenPoster = ({ isOn }: { isOn: boolean }) => (
         </g>
         <circle cx="60" cy="58" r="30" className="fill-card" />
       </svg>
-      <FontAwesomeIcon
-        icon={isOn ? faEye : faEyeSlash}
+      <Icon
+        icon={isOn ? IconEye : IconEyeOff}
         className={`relative text-xl transition-colors duration-300
           ${isOn ? 'text-accent' : 'text-muted'}`}
       />

@@ -1,5 +1,5 @@
-import { faArrowDown } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon from 'components/Icon';
+import { IconArrowDown } from 'components/icons';
 import UnreadBadge from 'components/UnreadBadge';
 import { useLayoutEffect, useRef } from 'react';
 
@@ -32,7 +32,7 @@ const JumpToLatest = ({ isVisible, unseen, onClick }: JumpToLatestProps) => {
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
     >
-      <FontAwesomeIcon icon={faArrowDown} />
+      <Icon icon={IconArrowDown} />
       <span className="sr-only">Go to the latest message</span>
       <UnreadBadge count={unseen} className="absolute -top-1.5 -right-1" />
     </button>

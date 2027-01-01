@@ -1,7 +1,7 @@
-import { faEdit, faTrashCan } from '@fortawesome/free-regular-svg-icons';
-import { faTrashCan as fasTrashCan, IconDefinition } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Icon, { type IconType } from 'components/Icon';
+import { IconEyeOff, IconPencil, IconTrash } from 'components/icons';
 import { isModerator, useAuth } from 'contexts/AuthContext';
+import { quietButtonClassName } from 'components/styles';
 import { lazy, MouseEvent, Ref, Suspense, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { deleteComment, toggleMemeComment } from './MemeAPI';
@@ -10,7 +10,7 @@ const ConfirmDialog = lazy(() => import('components/ConfirmDialog'));
 
 type CommentButtonProps = {
   ref?: Ref<HTMLButtonElement>;
-  icon: IconDefinition;
+  icon: IconType;
   highlighted?: boolean;
   isDanger?: boolean;
   onClick: (e: MouseEvent) => void;
@@ -23,12 +23,12 @@ const CommentButton = (props: CommentButtonProps) => {
     <button
       ref={ref}
       type="button"
-      className={`${highlighted ? 'text-error' : 'text-muted'} flex min-h-8 items-center gap-1.5
-        rounded-full px-2 text-sm font-medium whitespace-nowrap transition-colors duration-150
-        hover:bg-raised active:bg-line ${isDanger ? 'hover:text-error' : 'hover:text-ink'}`}
+      className={`${highlighted ? 'text-error' : 'text-muted'} ${quietButtonClassName} min-h-8
+        gap-1.5 px-2 font-medium whitespace-nowrap
+        ${isDanger ? 'hover:text-error' : 'hover:text-ink'}`}
       onClick={onClick}
     >
-      <FontAwesomeIcon icon={icon} />
+      <Icon icon={icon} />
       {children}
     </button>
   );
@@ -75,10 +75,10 @@ const CommentButtons = (props: CommentButtonsProps) => {
     <div className="mt-2 ml-11 flex flex-wrap gap-2">
       {isAuthor ? (
         <>
-          <CommentButton isDanger icon={faTrashCan} onClick={() => setDeleting(true)}>
+          <CommentButton isDanger icon={IconTrash} onClick={() => setDeleting(true)}>
             Delete
           </CommentButton>
-          <CommentButton ref={editButtonRef} icon={faEdit} onClick={onEdit}>
+          <CommentButton ref={editButtonRef} icon={IconPencil} onClick={onEdit}>
             Edit
           </CommentButton>
           <Suspense>
@@ -98,12 +98,7 @@ const CommentButtons = (props: CommentButtonsProps) => {
           </Suspense>
         </>
       ) : (
-        <CommentButton
-          isDanger
-          icon={isActive ? faTrashCan : fasTrashCan}
-          highlighted={!isActive}
-          onClick={handleRemove}
-        >
+        <CommentButton isDanger icon={IconEyeOff} highlighted={!isActive} onClick={handleRemove}>
           {isActive ? 'Remove' : 'Removed'}
         </CommentButton>
       )}

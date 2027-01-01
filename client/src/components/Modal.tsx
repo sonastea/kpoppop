@@ -1,5 +1,3 @@
-import { faXmark } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   Dialog,
   DialogBackdrop,
@@ -10,6 +8,8 @@ import {
 } from '@headlessui/react';
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { focusPage, isFocusLost } from 'utils/focus';
+import Icon from './Icon';
+import { IconX } from './icons';
 import { cardClassName, headingClassName, iconButtonClassName } from './styles';
 
 export type ModalProps = Omit<DialogPanelProps, 'title' | 'children' | 'className'> & {
@@ -106,7 +106,7 @@ const Modal = ({
                   className={`${iconButtonClassName} -mr-2`}
                   onClick={onClose}
                 >
-                  <FontAwesomeIcon icon={faXmark} />
+                  <Icon icon={IconX} />
                 </button>
               )}
             </div>
