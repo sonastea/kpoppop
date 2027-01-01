@@ -2,7 +2,6 @@ import {
   Controller,
   Get,
   HttpCode,
-  Session,
   UnauthorizedException,
   UseFilters,
   UseGuards,
@@ -11,6 +10,8 @@ import { UserService } from 'src/user/user.service';
 import { DiscordAuthService } from './discord.service';
 import { AuthenticatedFilter } from './filters/authenticated.filter';
 import { SessionGuard } from './guards/session.guard';
+import { Visitor } from './decorators/current-user.decorator';
+import { SessionUser } from './session-user';
 
 @Controller('auth')
 export class AuthController {
@@ -23,8 +24,7 @@ export class AuthController {
   @UseFilters(AuthenticatedFilter)
   @HttpCode(200)
   @Get('session')
-  async checkUser(@Session() session: Record<string, any>): Promise<object> {
-    const { id, discordId } = session.passport.user;
+  async checkUser(@Visitor() { id, discordId }: SessionUser): Promise<object> {
     const user = await (id
       ? this.userService.findOne({ id })
       : this.discordService.findOne({ discordId }));

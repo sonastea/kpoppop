@@ -12,7 +12,7 @@ disableTypes(types.filter((type) => !['jpg', 'png', 'gif'].includes(type)));
  */
 export const measureImage = (image: Uint8Array): { width?: number; height?: number } => {
   try {
-    const { width, height, orientation } = imageSize(image);
+    const { width, height, orientation = 1 } = imageSize(image);
     if (![width, height].every((size) => size > 0 && size <= MAX_SIZE)) return {};
     // Photos of phones are often stored on their side, and say so
     return orientation >= 5 ? { width: height, height: width } : { width, height };

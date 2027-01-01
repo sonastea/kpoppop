@@ -8,6 +8,7 @@ import { DiscordUser as User } from 'passport-discord-auth';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/database/prisma.service';
+import { isPrismaError, messageOf } from 'src/errors';
 
 const LOG_IN_AGAIN = 'Log in with Discord again.';
 
@@ -58,7 +59,11 @@ export class DiscordAuthService {
    * Without a user when they're new. The site then asks them to make a local account, or to link
    * the one they have.
    */
-  async validateUser(data: { discordId: string; accessToken: string; refreshToken: string }) {
+  async validateUser(data: {
+    discordId: string;
+    accessToken: string;
+    refreshToken: string | null;
+  }) {
     const { discordId } = data;
     return this.prisma.discordUser.upsert({ where: { discordId }, create: data, update: data });
   }
@@ -72,15 +77,15 @@ export class DiscordAuthService {
         select: { discordId: true, userId: true },
       });
     } catch (err) {
-      if (err.code !== 'P2002') throw err;
+      if (!isPrismaError(err, 'P2002')) throw err;
       return { errors: { User: 'The username and/or email is already taken.' } };
     }
   }
 
   /**
-   * Links to the account with the email that Discord verified. Anybody can register with an email of
-   * somebody else, so whoever has the password has to be the same person. When they don't know it,
-   * `reset` makes the account theirs alone.
+   * Links to the account with the email that Discord verified. Anybody can register with an email
+   * of somebody else, so whoever has the password has to be the same person. When they don't know
+   * it, `reset` makes the account theirs alone.
    */
   async linkUserToDiscord(
     where: { username: string; email: string },
@@ -103,22 +108,25 @@ export class DiscordAuthService {
           data: { userId: user.id },
         }),
         ...(reset
-          ? [this.prisma.user.update({ where: { id: user.id }, data: { password: null } })]
+          ? [
+              this.prisma.user.update({ where: { id: user.id }, data: { password: null } }),
+              // After that, because `PrismaSessionStore` waits for it before it saves another one
+              this.prisma.session.deleteMany({
+                where: { data: { contains: `"passport":{"user":{"id":${user.id}}}` } },
+              }),
+            ]
           : []),
       ]);
     } catch (err) {
-      if (!['P2025', 'P2002'].includes(err.code)) throw err;
+      if (!isPrismaError(err, 'P2025', 'P2002')) throw err;
       return { linked: false };
-    }
-    // After that, because `SessionStore` deletes the ones that are saved from then on
-    if (reset) {
-      const data = { contains: `"passport":{"user":{"id":${user.id}}}` };
-      await this.prisma.session.deleteMany({ where: { data } });
     }
     return { linked: true };
   }
 
-  /** Which account has that email, unless they can't use it: it has another Discord, or is banned. */
+  /**
+   * Which account has that email, unless they can't use it: it has another Discord, or is banned.
+   */
   async findOneByEmail(
     email?: string
   ): Promise<{ existing: string; hasPassword: boolean } | { isEmailTaken: true } | null> {
@@ -132,7 +140,7 @@ export class DiscordAuthService {
     return { existing: user.username, hasPassword: user.password !== null };
   }
 
-  async getCurrentUser(discordId: string, accessToken: string): Promise<Partial<User>> {
+  async getCurrentUser(discordId: string, accessToken: string | null): Promise<Partial<User>> {
     let response: Response;
     let user: Partial<User>;
     try {
@@ -144,7 +152,7 @@ export class DiscordAuthService {
       user = await response.json().catch(() => null);
       if (response.ok && user?.id !== discordId) throw new Error('It is somebody else, or nobody');
     } catch (error) {
-      this.logger.error(`Unable to get a user of Discord: ${error.message}`);
+      this.logger.error(`Unable to get a user of Discord: ${messageOf(error)}`);
       throw new ServiceUnavailableException();
     }
     // It expired, or they removed our access to it

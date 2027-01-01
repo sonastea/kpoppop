@@ -20,9 +20,9 @@ export class ParseIdPipe implements PipeTransform {
     this.isOptional = optional;
   }
 
-  async transform(value: string): Promise<number> {
-    if (this.isOptional && value === undefined) return;
-    const id = await this.parseInt.transform(value, { type: 'custom' });
+  async transform(value: string): Promise<number | undefined> {
+    if (this.isOptional && value === undefined) return undefined;
+    const id = (await this.parseInt.transform(value, { type: 'custom' })) as number;
     if (id < 1 || id > MAX_ID) throw new BadRequestException('Validation failed (ID is expected)');
     return id;
   }

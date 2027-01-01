@@ -1,28 +1,21 @@
 import { PGlite } from '@electric-sql/pglite';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { Prisma, PrismaClient } from '@prisma/client';
+import { DynamicModule } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
 import { readFileSync } from 'fs';
 import { PrismaPGlite } from 'pglite-prisma-adapter';
-import { AuthController } from 'src/auth/auth.controller';
-import { AuthService } from 'src/auth/auth.service';
+import { AuthModule } from 'src/auth/auth.module';
 import { CaptchaService } from 'src/auth/captcha.service';
-import { DiscordController } from 'src/auth/discord.controller';
-import { DiscordAuthService } from 'src/auth/discord.service';
-import { LocalSerializer } from 'src/auth/serializers/local.serializer';
 import { DiscordStrategy } from 'src/auth/strategies/discord.strategy';
-import { LocalStrategy } from 'src/auth/strategies/local.strategy';
 import { PrismaService } from 'src/database/prisma.service';
 import { configureHttp } from 'src/http';
 import { LimitsService } from 'src/limits/limits.service';
-import { MemeController } from 'src/meme/meme.controller';
-import { MemeService } from 'src/meme/meme.service';
+import { MemeModule } from 'src/meme/meme.module';
 import { configureSessions } from 'src/sessions';
-import { UserController } from 'src/user/user.controller';
-import { UserService } from 'src/user/user.service';
+import { UserModule } from 'src/user/user.module';
 import request from 'supertest';
 import { inject } from 'vitest';
 
@@ -44,28 +37,31 @@ export const createApp = async ({
   await database.exec(readFileSync(triggers, 'utf8'));
   const prisma = new PrismaClient({ adapter: new PrismaPGlite(database) });
 
-  const module = await Test.createTestingModule({
-    imports: [
-      PassportModule.register({ session: true }),
-      ThrottlerModule.forRoot([{ ttl: 1000, limit: limit ?? 10000 }]),
-    ],
-    controllers: [AuthController, DiscordController, MemeController, UserController],
+  /** Takes the place of the modules with everything that is outside of the server. */
+  const outside: DynamicModule = {
+    module: class OutsideModule {},
+    global: true,
     providers: [
-      AuthService,
-      DiscordAuthService,
-      LocalSerializer,
-      LocalStrategy,
-      ...(hasSessions ? [DiscordStrategy] : []),
-      MemeService,
-      UserService,
       { provide: PrismaService, useValue: prisma },
       { provide: LimitsService, useValue: new LimitsService() },
-      {
-        provide: CaptchaService,
-        useValue: { verify: async (token: unknown) => token === 'solved' },
-      },
     ],
-  }).compile();
+    exports: [PrismaService, LimitsService],
+  };
+
+  const builder = Test.createTestingModule({
+    imports: [
+      ThrottlerModule.forRoot([{ ttl: 1000, limit: limit ?? 10000 }]),
+      outside,
+      AuthModule,
+      MemeModule,
+      UserModule,
+    ],
+  })
+    .overrideProvider(CaptchaService)
+    .useValue({ verify: async (token: unknown) => token === 'solved' });
+  // Needs what Discord knows us by, and there is no session to log in to
+  if (!hasSessions) builder.overrideProvider(DiscordStrategy).useValue({});
+  const module = await builder.compile();
 
   const app = module.createNestApplication<NestExpressApplication>({ logger: false });
   configureHttp(app);

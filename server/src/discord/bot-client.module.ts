@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { seconds } from '@nestjs/throttler';
 import { NecordModule } from 'necord';
+import { messageOf } from 'src/errors';
 
 const MAX_DELAY = seconds(300);
 
@@ -10,7 +11,7 @@ const MAX_DELAY = seconds(300);
  */
 export class BotClientModule extends NecordModule {
   private readonly logger = new Logger(BotClientModule.name);
-  private timer: NodeJS.Timeout;
+  private timer?: NodeJS.Timeout;
   private isStopped = false;
 
   onApplicationBootstrap(): any {
@@ -29,7 +30,9 @@ export class BotClientModule extends NecordModule {
       await super.onApplicationBootstrap();
     } catch (error) {
       if (this.isStopped) return;
-      this.logger.error(`Unable to log in the bot, trying again in ${delay}ms: ${error.message}`);
+      this.logger.error(
+        `Unable to log in the bot, trying again in ${delay}ms: ${messageOf(error)}`
+      );
       this.timer = setTimeout(() => this.logIn(Math.min(delay * 2, MAX_DELAY)), delay);
     }
   }

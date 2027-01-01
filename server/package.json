@@ -31,7 +31,6 @@
     "@nestjs/throttler": "^6.8.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@quixo3/prisma-session-store": "^3.1.21",
     "@types/compression": "^1.8.1",
     "bcrypt": "^6.0.0",
     "compression": "^1.8.2",
@@ -64,7 +63,7 @@
     "@types/passport-local": "^1.0.38",
     "@types/supertest": "^7.2.1",
     "fast-check": "^5.0.1",
-    "passport": "^0.5.3",
+    "passport": "^0.7.0",
     "passport-discord-auth": "^1.2.0",
     "passport-local": "^1.0.0",
     "pglite-prisma-adapter": "^0.7.2",
@@ -73,9 +72,6 @@
     "ts-loader": "^9.6.2",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
-  },
-  "overrides": {
-    "passport": "^0.5.3"
   },
   "allowScripts": {
     "@firebase/util@1.15.4": true,

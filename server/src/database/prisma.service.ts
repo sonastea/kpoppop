@@ -1,6 +1,7 @@
-import { INestApplication, Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import { env } from '../env';
 
 /** The adapter ignores the `schema` and `connection_limit` in the URL, so pass them on. */
 const createAdapter = (connectionString: string) => {
@@ -20,16 +21,17 @@ const createAdapter = (connectionString: string) => {
 };
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   constructor() {
-    super({ adapter: createAdapter(process.env.DATABASE_URL) });
+    super({ adapter: createAdapter(env('DATABASE_URL')) });
   }
 
   async onModuleInit(): Promise<void> {
     await this.$connect();
   }
 
-  async enableShutdownHooks(app: INestApplication): Promise<void> {
-    app.enableShutdownHooks();
+  /** Not when the modules are destroyed, requests can still be going on then. */
+  async onApplicationShutdown(): Promise<void> {
+    await this.$disconnect();
   }
 }

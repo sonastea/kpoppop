@@ -12,6 +12,8 @@ import {
   TextChannel,
 } from 'discord.js';
 import { setTimeout } from 'timers/promises';
+import { env } from 'src/env';
+import { messageOf } from 'src/errors';
 import { LimitsService } from 'src/limits/limits.service';
 import { MemeService } from 'src/meme/meme.service';
 import { MAX_ID } from 'src/validation';
@@ -82,7 +84,7 @@ export class BotGateway {
           { name: 'memeId: ', value: `${id}`, inline: true }
         );
       await this.retry(async () => {
-        const channel = await this.client.channels.fetch(process.env.DISCORD_CHANNEL_ID);
+        const channel = await this.client.channels.fetch(env('DISCORD_CHANNEL_ID'));
         const message = await (channel as TextChannel).send({
           embeds: [embed],
           components: [buttons()],
@@ -94,7 +96,7 @@ export class BotGateway {
         if (!message?.id) throw new Error('There is no message');
       });
     } catch (error) {
-      this.logger.error(`Unable to ask for approval of meme ${meme?.id}: ${error.message}`);
+      this.logger.error(`Unable to ask for approval of meme ${meme?.id}: ${messageOf(error)}`);
     }
   }
 
@@ -103,7 +105,7 @@ export class BotGateway {
       try {
         return await send();
       } catch (error) {
-        this.logger.warn(`Trying again in ${delay}ms: ${error.message}`);
+        this.logger.warn(`Trying again in ${delay}ms: ${messageOf(error)}`);
         await setTimeout(delay);
       }
     }
@@ -124,7 +126,7 @@ export class BotGateway {
       if (!(await this.limits.claim(`interaction:${interaction.id}`, minutes(5)))) return;
       await this.moderate(interaction as unknown as ButtonInteraction);
     } catch (error) {
-      this.logger.error(`Unable to handle ${interaction.customId}: ${error.message}`);
+      this.logger.error(`Unable to handle ${interaction.customId}: ${messageOf(error)}`);
     }
   }
 
@@ -156,7 +158,7 @@ export class BotGateway {
       await this.memeService.setVisible(memeId, isApproved);
     } catch (error) {
       const isKnown = error instanceof HttpException;
-      if (!isKnown) this.logger.error(`Unable to ${customId} meme ${memeId}: ${error.message}`);
+      if (!isKnown) this.logger.error(`Unable to ${customId} meme ${memeId}: ${messageOf(error)}`);
       const content = isKnown
         ? error.message
         : `Unable to change meme ${memeId}. Please try again later.`;
@@ -169,7 +171,7 @@ export class BotGateway {
       await interaction.editReply({ content, components: [buttons(customId)] });
     } catch (error) {
       // The message still looks like nobody decided
-      this.logger.error(`Unable to show that ${content}: ${error.message}`);
+      this.logger.error(`Unable to show that ${content}: ${messageOf(error)}`);
       await interaction.followUp({ content, flags });
     }
   }

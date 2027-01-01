@@ -68,7 +68,8 @@ model Meme {
   comments  Comment[]      @relation("CommentsForMeme")
   reports   ReportMeme[]   @relation("MemeForReport")
 
-  @@index([authorId])
+  /// The newest posts of a user, and how many that are. Reads nothing but the index for the last one.
+  @@index([authorId, active, flagged, id])
 }
 
 model Comment {
@@ -84,7 +85,7 @@ model Comment {
   updatedAt     DateTime?       @updatedAt @db.Timestamptz()
   ReportComment ReportComment[]
 
-  @@index([memeId, id])
+  @@index([memeId, active, id])
 }
 
 model SocialMedia {
@@ -103,6 +104,8 @@ model Session {
   sid       String   @unique
   data      String
   expiresAt DateTime @db.Timestamptz()
+
+  @@index([expiresAt])
 }
 
 model EmailToken {
@@ -117,6 +120,8 @@ model ReportComment {
   description String
   reporter    User    @relation(fields: [reporterId], references: [id])
   reporterId  Int
+
+  @@index([commentId])
 }
 
 model ReportMeme {

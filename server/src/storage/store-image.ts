@@ -1,6 +1,7 @@
 import { Logger, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { getStorage } from 'firebase-admin/storage';
+import { messageOf } from 'src/errors';
 
 const logger = new Logger('Storage');
 
@@ -37,7 +38,7 @@ export const storeImage = async ({ mimetype, buffer }: Express.Multer.File): Pro
     });
     await Promise.race([saved, late]);
   } catch (error) {
-    logger.error(`Unable to store an image: ${error.message}`);
+    logger.error(`Unable to store an image: ${messageOf(error)}`);
     throw new ServiceUnavailableException('Unable to store the image. Please try again later.');
   }
   return fileName;

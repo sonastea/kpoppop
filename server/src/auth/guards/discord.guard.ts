@@ -4,17 +4,10 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import { LogInGuard } from './log-in.guard';
 
 @Injectable()
-export class DiscordGuard extends AuthGuard('discord') {
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const activate = (await super.canActivate(context)) as boolean;
-    const request = context.switchToHttp().getRequest();
-    await super.logIn(request);
-    return activate;
-  }
-
+export class DiscordGuard extends LogInGuard('discord') {
   handleRequest(error: any, user: any, info: any, context: ExecutionContext, status?: any) {
     if (['server_error', 'temporarily_unavailable'].includes(error?.code))
       throw new ServiceUnavailableException();

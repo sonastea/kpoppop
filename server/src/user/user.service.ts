@@ -1,42 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { SessionUser, whereSessionUser } from '../auth/session-user';
 import { PrismaService } from '../database/prisma.service';
-import { visibleMemes } from '../meme/visible-memes';
-import { withCounts } from '../meme/with-counts';
-
-export const UserProfileData: Prisma.UserSelect = {
-  id: true,
-  username: true,
-  createdAt: true,
-  displayname: true,
-  role: true,
-  banner: true,
-  photo: true,
-  status: true,
-};
-
-const SocialMediaLinkData: Prisma.SocialMediaSelect = {
-  uuid: true,
-  title: true,
-  url: true,
-};
-
-/** What is needed to message someone. */
-const UserCardData = {
-  id: true,
-  username: true,
-  displayname: true,
-  photo: true,
-  status: true,
-} satisfies Prisma.UserSelect;
-
-/** How many posts of a profile to send at a time. It fills rows of 2, 3 and 4. */
-const PROFILE_MEMES = 24;
+import { isPrismaError } from '../errors';
+import { MemeService } from '../meme/meme.service';
+import { SocialMediaLinkData, UserCardData, UserProfileData } from './user-select';
 
 /** How many older messages to send at a time. Fewer tell the client that there are no more. */
 const OLDER_MESSAGES = 50;
+
+const NOT_FOUND = { errors: { User: 'This user doesn’t exist' } };
 
 type ChatMessage = {
   id: number;
@@ -64,7 +37,10 @@ const toSend = (message: ChatMessage, users: { showSeen: boolean }[]): ChatMessa
 
 @Injectable()
 export class UserService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly memeService: MemeService
+  ) {}
 
   async createUser(data: { username: string; password: string; email: string }) {
     const password = await bcrypt.hash(data.password, 10);
@@ -82,20 +58,19 @@ export class UserService {
         },
       });
     } catch (err) {
-      if (err.code !== 'P2002') throw err;
+      if (!isPrismaError(err, 'P2002')) throw err;
       return { errors: { User: 'The username or email is already taken.' } };
     }
   }
 
-  // Used for local serializer login
-  async findOne(where: Prisma.UserWhereUniqueInput): Promise<Prisma.UserScalarWhereInput> {
+  findOne(where: Prisma.UserWhereUniqueInput) {
     return this.prisma.user.findUnique({ where, select: UserProfileData });
   }
 
-  // Used for logging in to check password hash
-  async findOneWithCredentials(data: Prisma.UserWhereUniqueInput): Promise<Prisma.UserWhereInput> {
-    const user = await this.prisma.user.findUnique({
-      where: data,
+  /** With the hash of their password, to log in. */
+  findOneWithCredentials(where: Prisma.UserWhereUniqueInput) {
+    return this.prisma.user.findUnique({
+      where,
       select: {
         id: true,
         username: true,
@@ -105,70 +80,37 @@ export class UserService {
         status: true,
       },
     });
-    return user;
   }
 
-  // Find any live sessions with given sid - Sesssions cleanup every 2 hours
-  async findOneSid(where: Prisma.SessionWhereUniqueInput): Promise<boolean> {
-    const session = await this.prisma.session.findUnique({
-      where,
-    });
-    if (session) return true;
-    else return false;
-  }
-
-  // Required information for profile display
-  async getUser(data: Prisma.UserWhereUniqueInput): Promise<any> {
+  /** What their profile shows, with their newest posts. */
+  async getUser(username: string) {
     const user = await this.prisma.user.findUnique({
-      where: data,
+      where: { username },
       select: { ...UserProfileData, socialMedias: { select: SocialMediaLinkData } },
     });
-
-    if (user === null) {
-      return {
-        errors: {
-          User: 'This user doesn’t exist',
-        },
-      };
-    }
+    if (!user) return NOT_FOUND;
 
     // Selecting `_count` instead would count the posts and likes of every user first
     const [memes, total, likedMemes] = await Promise.all([
-      this.getMemes(user.id),
-      this.prisma.meme.count({ where: { ...visibleMemes, authorId: user.id } }),
+      this.memeService.byAuthor(user.id),
+      this.memeService.countByAuthor(user.id),
       this.prisma.userMemeLike.count({ where: { userId: user.id } }),
     ]);
     return { ...user, memes, _count: { memes: total, likedMemes } };
   }
 
-  /** The newest posts of a user, or the ones before another post. */
-  async getMemes(authorId: number, before?: number) {
-    const memes = await this.prisma.meme.findMany({
-      where: { ...visibleMemes, authorId, id: { lt: before } },
-      orderBy: { id: 'desc' },
-      take: PROFILE_MEMES,
-      select: { id: true, title: true, url: true },
-    });
-    return withCounts(this.prisma, memes);
-  }
-
-  async getUserCard(where: Prisma.UserWhereUniqueInput): Promise<any> {
+  async getUserCard(where: Prisma.UserWhereUniqueInput) {
     const user = await this.prisma.user.findUnique({
       where,
       select: UserCardData,
     });
-    return user ?? { errors: { User: 'This user doesn’t exist' } };
+    return user ?? NOT_FOUND;
   }
 
   /** The same ones that the chat server counts for each conversation. */
-  async countUnreadMessages(user: SessionUser): Promise<number> {
+  countUnreadMessages(recipientId: number): Promise<number> {
     return this.prisma.message.count({
-      where: {
-        recipient: whereSessionUser(user),
-        read: false,
-        fromSelf: false,
-        convId: { not: null },
-      },
+      where: { recipientId, read: false, fromSelf: false, convId: { not: null } },
     });
   }
 
@@ -176,15 +118,9 @@ export class UserService {
    * Like the conversations of the chat server, but only with the latest message of each. The site
    * asks for the ones before it with `getMessagesBefore` when somebody opens one.
    */
-  async getRecentConversations(sessionUser: SessionUser): Promise<any[]> {
-    const user = await this.prisma.user.findFirst({
-      where: whereSessionUser(sessionUser),
-      select: { id: true },
-    });
-    if (!user) return [];
-
+  async getRecentConversations(userId: number) {
     const conversations = await this.prisma.conversation.findMany({
-      where: { users: { some: { id: user.id } } },
+      where: { users: { some: { id: userId } } },
       select: { convid: true, users: { select: { ...UserCardData, showSeen: true } } },
     });
     const ids = conversations.map(({ convid }) => convid);
@@ -199,7 +135,7 @@ export class UserService {
         ) m`,
       this.prisma.message.groupBy({
         by: ['convId'],
-        where: { recipientId: user.id, read: false, fromSelf: false, convId: { in: ids } },
+        where: { recipientId: userId, read: false, fromSelf: false, convId: { in: ids } },
         _count: true,
       }),
     ]);
@@ -207,18 +143,14 @@ export class UserService {
     const latestOf = new Map(messages.map((message) => [message.convid, message]));
     const unreadOf = new Map(unread.map(({ convId, _count }) => [convId, _count]));
 
-    return conversations
-      .filter(({ convid }) => latestOf.has(convid))
-      .map(({ convid, users }) => {
-        // Only you are in the one with notes to yourself
-        const { showSeen, ...card } = users.find(({ id }) => id !== user.id) ?? users[0];
-        return {
-          ...card,
-          convid,
-          messages: [toSend(latestOf.get(convid), users)],
-          unread: unreadOf.get(convid) ?? 0,
-        };
-      });
+    return conversations.flatMap(({ convid, users }) => {
+      const latest = latestOf.get(convid);
+      if (!latest) return [];
+      // Only you are in the one with notes to yourself
+      const { showSeen: _, ...card } = users.find(({ id }) => id !== userId) ?? users[0];
+      const messages = [toSend(latest, users)];
+      return [{ ...card, convid, messages, unread: unreadOf.get(convid) ?? 0 }];
+    });
   }
 
   /**
@@ -226,7 +158,7 @@ export class UserService {
    * exist, or when it isn't in this conversation or the user isn't.
    */
   async getMessagesBefore(
-    sessionUser: SessionUser,
+    userId: number,
     convid: string,
     before: number
   ): Promise<ChatMessage[] | undefined> {
@@ -234,11 +166,12 @@ export class UserService {
       where: {
         id: before,
         convId: convid,
-        convid: { users: { some: whereSessionUser(sessionUser) } },
+        convid: { users: { some: { id: userId } } },
       },
       select: { id: true, convid: { select: { users: { select: { showSeen: true } } } } },
     });
-    if (!found) return;
+    if (!found?.convid) return;
+    const { users } = found.convid;
 
     // Many can have the same time, so that isn't enough to continue from
     const messages = await this.prisma.$queryRaw<ChatMessage[]>`
@@ -248,59 +181,51 @@ export class UserService {
         WHERE id = ${found.id} AND "convId" = ${convid}::uuid
       )
       ORDER BY m."createdAt" DESC, m.id DESC LIMIT ${OLDER_MESSAGES}`;
-    return messages.reverse().map((message) => toSend(message, found.convid.users));
+    return messages.reverse().map((message) => toSend(message, users));
   }
 
-  async getUserProfile(id: number): Promise<any> {
+  getUserProfile(id: number) {
     return this.prisma.user.findUnique({
       where: { id },
       select: { ...UserProfileData, showSeen: true, socialMedias: { select: SocialMediaLinkData } },
     });
   }
 
-  async setShowSeen(sessionUser: SessionUser, showSeen: boolean): Promise<boolean> {
-    const { count } = await this.prisma.user.updateMany({
-      where: whereSessionUser(sessionUser),
-      data: { showSeen },
-    });
+  async setShowSeen(id: number, showSeen: boolean): Promise<boolean> {
+    const { count } = await this.prisma.user.updateMany({ where: { id }, data: { showSeen } });
     return count > 0;
   }
 
-  async updateProfile(id: number, data: Prisma.UserUpdateInput): Promise<any> {
+  updateProfile(id: number, data: Prisma.UserUpdateInput) {
     return this.updateUser({ id }, data, {
       ...UserProfileData,
       socialMedias: { select: SocialMediaLinkData },
     });
   }
 
-  async addSocialMediaLink(data: Prisma.SocialMediaUncheckedCreateInput): Promise<any> {
+  addSocialMediaLink(data: Prisma.SocialMediaUncheckedCreateInput) {
     return this.prisma.socialMedia.create({ data, select: SocialMediaLinkData });
   }
 
-  async deleteSocialMediaLink(where: Prisma.SocialMediaWhereUniqueInput): Promise<boolean> {
-    try {
-      await this.prisma.socialMedia.delete({ where });
-      return true;
-    } catch (err) {
-      // Doesn't exist or belongs to someone else
-      if (err.code === 'P2025') return false;
-      throw err;
-    }
+  /** False when it doesn't exist, or belongs to someone else. */
+  async deleteSocialMediaLink(uuid: string, userId: number): Promise<boolean> {
+    const { count } = await this.prisma.socialMedia.deleteMany({ where: { uuid, userId } });
+    return count > 0;
   }
 
   async reportComment(data: Prisma.ReportCommentUncheckedCreateInput): Promise<void> {
-    await this.prisma.reportComment.create({ data });
+    await this.prisma.reportComment.create({ data, select: { id: true } });
   }
 
   async reportUser(data: Prisma.ReportUserUncheckedCreateInput): Promise<void> {
-    await this.prisma.reportUser.create({ data });
+    await this.prisma.reportUser.create({ data, select: { id: true } });
   }
 
-  async updateUser(
+  updateUser<T extends Prisma.UserSelect>(
     where: Prisma.UserWhereUniqueInput,
     data: Prisma.UserUpdateInput,
-    select: Prisma.UserSelect
-  ): Promise<any> {
+    select: T
+  ) {
     return this.prisma.user.update({ where, data, select });
   }
 }

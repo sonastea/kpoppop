@@ -26,7 +26,7 @@ export class FileNsfwDetector implements PipeTransform {
 
     const probability = await identifyImageNsfw(file);
 
-    if (probability > 0.5) {
+    if (probability !== undefined && probability > 0.5) {
       throw new UnprocessableEntityException(
         'This content has been flagged as potentially explicit.'
       );

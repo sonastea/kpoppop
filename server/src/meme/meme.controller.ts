@@ -9,32 +9,28 @@ import {
   Post,
   Put,
   Query,
-  Session,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { MemeService } from './meme.service';
-import { Meme, MemeResource, Prisma } from '@prisma/client';
-import Joi from 'joi';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { SessionGuard } from 'src/auth/guards/session.guard';
-import { sessionUserId, whereSessionUser } from 'src/auth/session-user';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { PrismaService } from 'src/database/prisma.service';
-import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { MemeResource } from '@prisma/client';
+import Joi from 'joi';
+import { UserId, UserIdOrNobody, Visitor } from 'src/auth/decorators/current-user.decorator';
 import { Roles } from 'src/auth/decorators/roles.decorator';
-import { UserProfileData } from 'src/user/user.service';
-import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
-import { FileSizeExtValidator } from './pipes/file-size-ext';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { SessionGuard } from 'src/auth/guards/session.guard';
+import { SessionUser } from 'src/auth/session-user';
 import { ParseIdPipe } from 'src/pipes/parse-id.pipe';
 import { measureImage } from 'src/storage/measure-image';
 import { storeImage } from 'src/storage/store-image';
 import { uploadOptions } from 'src/storage/upload-options';
 import { body, id, MAX_ID, shortText, text } from 'src/validation';
 import { linkPreview } from './link-preview';
-import { visibleMemes } from './visible-memes';
-import { withCounts } from './with-counts';
+import { MemeService } from './meme.service';
+import { FileNsfwDetector, MulterFileExt } from './pipes/file-nsfw-detector';
+import { FileSizeExtValidator } from './pipes/file-size-ext';
 
 const photoBaseUrl = 'https://ik.imagekit.io/qxhlbjhesx/';
 
@@ -50,91 +46,43 @@ const ReportBody = body({ id: id.required(), description: text.allow('').require
 @Controller('meme')
 @UseGuards(ThrottlerGuard)
 export class MemeController {
-  constructor(
-    private readonly memeService: MemeService,
-    private readonly prisma: PrismaService
-  ) {}
+  constructor(private readonly memeService: MemeService) {}
 
   @UseGuards(SessionGuard)
-  // @Throttle(300, 10)
   @SkipThrottle()
   @UseInterceptors(FileInterceptor('file', uploadOptions))
   @Post('submit')
   async createMeme(
     @UploadedFile(new FileSizeExtValidator(), new FileNsfwDetector()) file: MulterFileExt,
     @Body({ schema: MemeBody }) { title, flagged }: { title: string; flagged: boolean },
-    @Session() session: Record<string, any>
-  ): Promise<any> {
-    const authorId = await sessionUserId(this.prisma, session.passport.user);
-    return this.memeService.createMeme(
-      {
-        title,
-        url: photoBaseUrl + (await storeImage(file)),
-        ...measureImage(file.buffer),
-        resource: MemeResource.URL,
-        authorId,
-        flagged: flagged || file.flagged,
-        active: flagged ? false : file.active,
-      },
-      {
-        author: {
-          select: { username: true },
-        },
-        flagged: true,
-        authorId: true,
-        id: true,
-        title: true,
-        url: true,
-      }
-    );
+    @UserId() authorId: number
+  ) {
+    return this.memeService.createMeme({
+      title,
+      url: photoBaseUrl + (await storeImage(file)),
+      ...measureImage(file.buffer),
+      resource: MemeResource.URL,
+      authorId,
+      flagged: flagged || file.flagged,
+      active: flagged ? false : file.active,
+    });
   }
 
   @UseGuards(SessionGuard)
   @Throttle({ default: { limit: 15, ttl: seconds(60) } })
   @Put('remove/:id')
-  async removeMeme(
-    @Param('id', ParseIdPipe) memeId: number,
-    @Session() session: Record<string, any>
-  ) {
-    const author = whereSessionUser(session.passport.user);
-    return await this.memeService.removeMeme(memeId, author);
+  removeMeme(@Param('id', ParseIdPipe) memeId: number, @UserIdOrNobody() authorId: number) {
+    return this.memeService.removeMeme(memeId, authorId);
   }
 
+  /** The newest posts when `cursor` is 0, and otherwise the ones before that post. */
   @Post('posts')
   @SkipThrottle()
-  async getMemes(
+  getMemes(
     @Body({ schema: PageBody }) { cursor }: { cursor: number },
-    @Session() session?: Record<string, any>
-  ): Promise<any> {
-    const queryOptions: Prisma.MemeFindManyArgs = {
-      orderBy: {
-        id: 'desc',
-      },
-      select: {
-        author: {
-          select: { username: true, photo: true },
-        },
-        active: true,
-        authorId: true,
-        id: true,
-        title: true,
-        url: true,
-        width: true,
-        height: true,
-        createdAt: true,
-        likes: {
-          where: { user: whereSessionUser(session.passport?.user) },
-          select: { userId: true },
-        },
-      },
-      where: { ...visibleMemes },
-    };
-
-    // Not with `cursor`, which skips a post when the last one was hidden in the meantime
-    if (cursor !== 0) queryOptions.where.id = { lt: cursor };
-    const take = cursor === 0 ? 15 : 7;
-    const memes = await this.memeService.posts({ take, ...queryOptions });
-    return await withCounts(this.prisma, memes);
+    @Visitor() visitor?: SessionUser
+  ) {
+    return this.memeService.newest(cursor || undefined, visitor);
   }
 
   // Has to come before `:id`
@@ -142,7 +90,7 @@ export class MemeController {
   @SkipThrottle()
   // Revalidate before reusing thumbnails: a post may have just been hidden.
   @Header('Cache-Control', 'no-cache')
-  getPopularMemes(): Promise<any> {
+  getPopularMemes() {
     return this.memeService.popular(6);
   }
 
@@ -151,73 +99,35 @@ export class MemeController {
   @SkipThrottle()
   @Header('Content-Type', 'text/html; charset=utf-8')
   async getLinkPreview(@Param('id', ParseIdPipe) id: number): Promise<string> {
-    const meme = await this.memeService.post({
-      where: { id, ...visibleMemes },
-      select: { id: true, title: true, url: true, author: { select: { username: true } } },
-    });
+    const meme = await this.memeService.findPreview(id);
     if (!meme) throw new NotFoundException('Post not found.');
-    return linkPreview(meme as any);
+    return linkPreview(meme);
   }
 
   /** With the newest comments, `getMemeComments` has the ones before them. */
   @Get(':id')
   @SkipThrottle()
-  async getMeme(
-    @Param('id', ParseIdPipe) id: number,
-    @Session() session?: Record<string, any>
-  ): Promise<Meme | object> {
-    const [meme, comments] = await Promise.all([
-      this.memeService.post({
-        where: { id, ...visibleMemes },
-        select: {
-          author: {
-            select: { id: true, username: true, photo: true },
-          },
-          id: true,
-          title: true,
-          url: true,
-          width: true,
-          height: true,
-          createdAt: true,
-          likes: {
-            where: { user: whereSessionUser(session.passport?.user) },
-            select: { id: true },
-          },
-          _count: {
-            select: {
-              comments: { where: { active: true } },
-              likes: true,
-            },
-          },
-        },
-      }),
-      this.memeService.comments(id),
-    ]);
-    if (meme === null) return {};
-    return { ...meme, comments };
+  async getMeme(@Param('id', ParseIdPipe) id: number, @Visitor() visitor?: SessionUser) {
+    return (await this.memeService.findOne(id, visitor)) ?? {};
   }
 
   @Get('likes/:id')
   @SkipThrottle()
-  getTotalLikes(@Param('id', ParseIdPipe) id: number): Promise<any> {
-    return this.memeService.totalLikes({ where: { id } });
+  getTotalLikes(@Param('id', ParseIdPipe) id: number) {
+    return this.memeService.totalLikes(id);
   }
 
   @Get('liked/:id')
   @SkipThrottle()
-  async getUserLike(@Param('id', ParseIdPipe) id: number, @Session() session: Record<string, any>) {
-    return this.memeService.likedMeme(id, session.passport?.user);
+  getUserLike(@Param('id', ParseIdPipe) id: number, @Visitor() visitor?: SessionUser) {
+    return this.memeService.likedMeme(id, visitor);
   }
 
   @UseGuards(SessionGuard)
   @Throttle({ default: { limit: 15, ttl: seconds(60) } })
   @SkipThrottle()
   @Put('like/:id')
-  async likeMeme(
-    @Param('id', ParseIdPipe) id: number,
-    @Session() session: Record<string, any>
-  ): Promise<any> {
-    const userId = await sessionUserId(this.prisma, session.passport.user);
+  likeMeme(@Param('id', ParseIdPipe) id: number, @UserId() userId: number) {
     return this.memeService.likeMeme(id, userId);
   }
 
@@ -225,11 +135,7 @@ export class MemeController {
   @Throttle({ default: { limit: 15, ttl: seconds(60) } })
   @SkipThrottle()
   @Delete('like/:id')
-  async unlikeMeme(
-    @Param('id', ParseIdPipe) id: number,
-    @Session() session: Record<string, any>
-  ): Promise<any> {
-    const userId = await sessionUserId(this.prisma, session.passport.user);
+  unlikeMeme(@Param('id', ParseIdPipe) id: number, @UserId() userId: number) {
     return this.memeService.unlikeMeme(id, userId);
   }
 
@@ -238,88 +144,64 @@ export class MemeController {
   async getMemeComments(
     @Param('id', ParseIdPipe) memeId: number,
     @Query('before', new ParseIdPipe({ optional: true })) before?: number
-  ): Promise<any> {
-    const meme = await this.memeService.post({
-      where: { id: memeId, ...visibleMemes },
-      select: { id: true },
-    });
-    if (!meme) throw new NotFoundException('Post not found.');
-    return { comments: await this.memeService.comments(memeId, before) };
+  ) {
+    return { comments: await this.memeService.commentsBefore(memeId, before) };
   }
 
   @Get('comments/:id')
   @SkipThrottle()
-  getTotalComments(@Param('id', ParseIdPipe) id: number): Promise<any> {
+  getTotalComments(@Param('id', ParseIdPipe) id: number) {
     return this.memeService.totalComments(id);
   }
 
   @UseGuards(SessionGuard)
   @SkipThrottle()
   @Post('comment/:id')
-  async commentMeme(
+  commentMeme(
     @Param('id', ParseIdPipe) memeId: number,
     @Body({ schema: CommentBody }) { comment }: { comment: string },
-    @Session() session: Record<string, any>
-  ): Promise<any> {
-    const userId = await sessionUserId(this.prisma, session.passport.user);
-    return this.memeService.commentMeme({
-      data: { text: comment, memeId, userId },
-      select: {
-        id: true,
-        text: true,
-        createdAt: true,
-        updatedAt: true,
-        user: {
-          select: {
-            ...UserProfileData,
-          },
-        },
-      },
-    });
+    @UserId() userId: number
+  ) {
+    return this.memeService.commentMeme({ text: comment, memeId, userId });
   }
 
   @UseGuards(SessionGuard, RolesGuard)
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles(['ADMIN', 'MODERATOR'])
   @SkipThrottle()
   @Put('delete/:id')
-  async toggleComment(@Param('id', ParseIdPipe) memeId: number): Promise<any> {
-    return await this.memeService.toggleComment(memeId);
+  toggleComment(@Param('id', ParseIdPipe) commentId: number) {
+    return this.memeService.toggleComment(commentId);
   }
 
   @UseGuards(SessionGuard)
   @Delete('delete/:id')
-  async deleteComment(
-    @Param('id', ParseIdPipe) commentId: number,
-    @Session() session: Record<string, any>
-  ): Promise<any> {
-    const userId = await sessionUserId(this.prisma, session.passport.user);
+  deleteComment(@Param('id', ParseIdPipe) commentId: number, @UserId() userId: number) {
     return this.memeService.deleteComment(commentId, userId);
   }
 
   @UseGuards(SessionGuard)
   @Put('edit/:id')
-  async editComment(
+  editComment(
     @Body({ schema: CommentBody }) { comment }: { comment: string },
     @Param('id', ParseIdPipe) commentId: number,
-    @Session() session: Record<string, any>
-  ): Promise<any> {
-    const userId = await sessionUserId(this.prisma, session.passport.user);
+    @UserId() userId: number
+  ) {
     return this.memeService.editComment(commentId, userId, comment);
   }
 
   @UseGuards(SessionGuard, RolesGuard)
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles(['ADMIN', 'MODERATOR'])
   @SkipThrottle()
   @Put('hide_meme')
-  async hideMeme(@Body('memeId', ParseIdPipe) memeId: number): Promise<any> {
+  hideMeme(@Body('memeId', ParseIdPipe) memeId: number) {
     return this.memeService.setVisible(memeId, false);
   }
 
   @UseGuards(SessionGuard, RolesGuard)
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles(['ADMIN', 'MODERATOR'])
   @SkipThrottle()
   @Put('show_meme')
-  async showMeme(@Body('memeId', ParseIdPipe) memeId: number): Promise<any> {
+  showMeme(@Body('memeId', ParseIdPipe) memeId: number) {
     return this.memeService.setVisible(memeId, true);
   }
 
@@ -327,18 +209,17 @@ export class MemeController {
   @Post('report')
   async reportMeme(
     @Body({ schema: ReportBody }) { id: memeId, description }: { id: number; description: string },
-    @Session() session: Record<string, any>
+    @UserId() reporterId: number
   ): Promise<{ message: string }> {
-    const reporterId = await sessionUserId(this.prisma, session.passport.user);
-    await this.memeService.reportMeme({ data: { description, memeId, reporterId } });
+    await this.memeService.reportMeme({ description, memeId, reporterId });
     return { message: 'You successfully reported the meme.' };
   }
 
   @UseGuards(SessionGuard, RolesGuard)
-  @Roles('ADMIN', 'MODERATOR')
+  @Roles(['ADMIN', 'MODERATOR'])
   @SkipThrottle()
   @Put('toggle/:id')
-  async toggleMeme(@Param('id', ParseIdPipe) memeId: number): Promise<any> {
-    return await this.memeService.toggleMeme(memeId);
+  toggleMeme(@Param('id', ParseIdPipe) memeId: number) {
+    return this.memeService.toggleMeme(memeId);
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Profile, Strategy } from 'passport-discord-auth';
+import { env } from 'src/env';
 import { DiscordAuthService, isDiscordId } from '../discord.service';
 
 type Callback = (error: unknown, data?: string) => void;
@@ -51,16 +52,16 @@ const sendRequest = async (
 export class DiscordStrategy extends PassportStrategy(Strategy, 'discord') {
   constructor(private readonly discordService: DiscordAuthService) {
     super({
-      clientId: process.env.DISCORD_CLIENT_ID,
-      clientSecret: process.env.DISCORD_CLIENT_SECRET,
-      callbackUrl: process.env.DISCORD_CALLBACK_URL,
+      clientId: env('DISCORD_CLIENT_ID'),
+      clientSecret: env('DISCORD_CLIENT_SECRET'),
+      callbackUrl: env('DISCORD_CALLBACK_URL'),
       scope: ['email', 'identify', 'guilds'],
       // Only for who started here, or a link of somebody else could log them in to that account
       state: true,
       // Nothing uses their servers, so not getting those shouldn't stop anybody
       fetchScope: false,
     });
-    Object.assign(this['_oauth2'], { _executeRequest: sendRequest });
+    Object.assign((this as any)._oauth2, { _executeRequest: sendRequest });
   }
 
   async validate(accessToken: unknown, refreshToken: unknown, { id }: Profile) {

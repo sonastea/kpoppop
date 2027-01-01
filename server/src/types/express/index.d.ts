@@ -1,16 +1,17 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import * as express from 'express';
+import { Account, SessionUser } from 'src/auth/session-user';
 
 declare global {
   namespace Express {
     interface Request {
-      user?: Record<string, any>;
+      /** Set by `SessionGuard`. Not there while somebody is still registering with Discord. */
+      account?: Account;
     }
-    interface User {
-      discordId?: string;
-      accessToken?: string;
-      refreshToken?: string;
-      userId?: Int;
-    }
+  }
+}
+
+declare module 'express-session' {
+  interface SessionData {
+    /** Not there when logged out. */
+    passport?: { user?: SessionUser };
   }
 }

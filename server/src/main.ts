@@ -7,6 +7,7 @@ import * as firebase from 'firebase-admin';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppModule } from './app.module';
+import { env } from './env';
 import { configureHttp } from './http';
 import { MyLogger } from './logger/my-logger.service';
 import { configureSessions } from './sessions';
@@ -15,35 +16,10 @@ import { configureSessions } from './sessions';
   return Number(this);
 };
 
-async function whatMode(logger: MyLogger) {
-  logger.log(`Running in ${process.env.NODE_ENV} mode on port ${process.env.PORT}`);
-}
-
 const httpsOptions = {
   key: fs.readFileSync(path.resolve('./secrets/key.pem')),
   cert: fs.readFileSync(path.resolve('./secrets/cert.pem')),
 };
-
-async function configureApp(options: {
-  cors: { origin: boolean | (string | RegExp)[]; credentials: boolean };
-}) {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    cors: options.cors,
-    httpsOptions: httpsOptions,
-    bufferLogs: true,
-  });
-
-  const logger = app.get(MyLogger);
-
-  app.setGlobalPrefix('api', { exclude: ['/'] });
-  app.useLogger(logger);
-  configureHttp(app);
-  app.use(compression());
-  configureSessions(app);
-  app.enableShutdownHooks();
-
-  return app;
-}
 
 async function bootstrap() {
   // Firebase Initialization
@@ -54,24 +30,20 @@ async function bootstrap() {
     storageBucket: `gs://${process.env.STORAGE_BUCKET}/`,
   });
 
-  if (process.env.NODE_ENV === 'production') {
-    const app = await configureApp({
-      cors: {
-        origin: ['https://kpoppop.com', /\.kpoppop\.com$/],
-        credentials: true,
-      },
-    });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    httpsOptions,
+    bufferLogs: true,
+  });
+  const logger = app.get(MyLogger);
+  app.useLogger(logger);
+  app.setGlobalPrefix('api', { exclude: ['/'] });
+  configureHttp(app);
+  app.use(compression());
+  configureSessions(app);
+  app.enableShutdownHooks();
 
-    await app.listen(process.env.PORT, () => whatMode(app.get(MyLogger)));
-  } else {
-    const app = await configureApp({
-      cors: {
-        origin: true,
-        credentials: true,
-      },
-    });
-
-    await app.listen(process.env.PORT, () => whatMode(app.get(MyLogger)));
-  }
+  const port = env('PORT');
+  await app.listen(port);
+  logger.log(`Running in ${process.env.NODE_ENV} mode on port ${port}`);
 }
 bootstrap();

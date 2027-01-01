@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { messageOf } from 'src/errors';
 
 const logger = new Logger('PrivateDetector');
 
@@ -20,7 +21,7 @@ const identifyImageNsfw = async (file: Express.Multer.File): Promise<number | un
       throw new Error('There is no prediction');
     return probability;
   } catch (error) {
-    logger.error(`Unable to check an image: ${error.message}`);
+    logger.error(`Unable to check an image: ${messageOf(error)}`);
   }
 };
 

@@ -1,6 +1,7 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { NextFunction, Request, Response } from 'express';
+import { isProduction } from './env';
 import { AbortedUploadFilter } from './filters/aborted-upload.filter';
 import { PrismaExceptionFilter } from './filters/prisma-exception.filter';
 
@@ -11,6 +12,11 @@ export const configureHttp = (app: NestExpressApplication) => {
   // Without this, everybody has the address of cloudflared and shares the same rate limits.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  // Before anything that can fail, or the site can't read what went wrong
+  app.enableCors({
+    origin: isProduction() ? ['https://kpoppop.com', /\.kpoppop\.com$/] : true,
+    credentials: true,
+  });
   // For parameters with a `schema`
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   // The last one that fits handles it

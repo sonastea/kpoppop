@@ -1,37 +1,28 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { PassportModule } from '@nestjs/passport';
 import { seconds, ThrottlerModule } from '@nestjs/throttler';
 import * as Joi from 'joi';
-import { AuthController } from './auth/auth.controller';
+import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
-import { CaptchaService } from './auth/captcha.service';
-import { DiscordController } from './auth/discord.controller';
-import { DiscordAuthModule } from './auth/discord.module';
-import { LocalSerializer } from './auth/serializers/local.serializer';
-import { LocalStrategy } from './auth/strategies/local.strategy';
 import { DatabaseModule } from './database/database.module';
 import { BotModule } from './discord/bot.module';
-// import { MailController } from './mail/mail.controller';
 // import { MailModule } from './mail/mail.module';
 import { LimitsModule } from './limits/limits.module';
 import { LimitsService } from './limits/limits.service';
 import { LoggerModule } from './logger/my-logger.module';
-import { MemeController } from './meme/meme.controller';
-import { MemeService } from './meme/meme.service';
-import { UserController } from './user/user.controller';
-import { UserService } from './user/user.service';
-import { AppController } from './app.controller';
+import { MemeModule } from './meme/meme.module';
+import { UserModule } from './user/user.module';
 
 @Module({
   imports: [
     AuthModule,
     BotModule,
     DatabaseModule,
-    DiscordAuthModule,
     LimitsModule,
     LoggerModule,
     // MailModule,
+    MemeModule,
+    UserModule,
     ConfigModule.forRoot({
       envFilePath: ['.env.development.local', '.env.development'],
       isGlobal: true,
@@ -59,7 +50,6 @@ import { AppController } from './app.controller';
         REDIS_URL: Joi.string().required(),
       }),
     }),
-    PassportModule.register({ session: true }),
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService, LimitsService],
@@ -68,21 +58,13 @@ import { AppController } from './app.controller';
         throttlers: [
           {
             // In seconds, but the throttler wants milliseconds
-            ttl: seconds(config.get<number>('THROTTLE_TTL')),
-            limit: config.get<number>('THROTTLE_LIMIT'),
+            ttl: seconds(config.getOrThrow<number>('THROTTLE_TTL')),
+            limit: config.getOrThrow<number>('THROTTLE_LIMIT'),
           },
         ],
       }),
     }),
   ],
-  controllers: [
-    AppController,
-    AuthController,
-    DiscordController,
-    //MailController,
-    MemeController,
-    UserController,
-  ],
-  providers: [CaptchaService, MemeService, UserService, LocalStrategy, LocalSerializer],
+  controllers: [AppController],
 })
 export class AppModule {}

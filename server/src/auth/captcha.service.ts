@@ -1,4 +1,5 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { messageOf } from 'src/errors';
 
 @Injectable()
 export class CaptchaService {
@@ -13,7 +14,11 @@ export class CaptchaService {
       const response = await fetch('https://www.google.com/recaptcha/api/siteverify', {
         method: 'POST',
         // Not in the URL, where the token could add parameters of its own
-        body: new URLSearchParams({ secret: process.env.RECAPTCHA_SECRET, response: token }),
+        // Without a secret Google says so, which is logged below
+        body: new URLSearchParams({
+          secret: process.env.RECAPTCHA_SECRET ?? '',
+          response: token,
+        }),
         redirect: 'error',
         signal: AbortSignal.timeout(5000),
       });
@@ -21,7 +26,7 @@ export class CaptchaService {
       data = await response.json();
       if (typeof data?.success !== 'boolean') throw new Error('There is no verdict');
     } catch (error) {
-      this.logger.error(`Unable to verify a captcha: ${error.message}`);
+      this.logger.error(`Unable to verify a captcha: ${messageOf(error)}`);
       throw new ServiceUnavailableException();
     }
 

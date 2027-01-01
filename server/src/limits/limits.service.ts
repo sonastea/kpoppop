@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { Redis } from 'ioredis';
+import { messageOf } from 'src/errors';
 
 type Hits = Awaited<ReturnType<ThrottlerStorage['increment']>>;
 
@@ -103,8 +104,8 @@ export class LimitsService implements ThrottlerStorage, OnModuleDestroy {
     }
   }
 
-  private onFailure(error: Error) {
-    if (!this.isFailing) this.logger.error(`Counting in memory without Redis: ${error.message}`);
+  private onFailure(error: unknown) {
+    if (!this.isFailing) this.logger.error(`Counting in memory without Redis: ${messageOf(error)}`);
     this.isFailing = true;
     this.retryAt = Date.now() + RETRY_AFTER;
   }

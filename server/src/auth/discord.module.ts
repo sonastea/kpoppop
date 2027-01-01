@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
-import { UserModule } from 'src/user/user.module';
-import { UserService } from 'src/user/user.service';
+import { DiscordController } from './discord.controller';
 import { DiscordAuthService } from './discord.service';
+import { PassportModule } from './passport.module';
 import { DiscordStrategy } from './strategies/discord.strategy';
 
 @Module({
-  imports: [UserModule],
-  providers: [DiscordAuthService, DiscordStrategy, UserService],
+  imports: [PassportModule],
+  controllers: [DiscordController],
+  providers: [DiscordAuthService, DiscordStrategy],
   exports: [DiscordAuthService],
 })
 export class DiscordAuthModule {}

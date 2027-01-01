@@ -1,45 +1,67 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { SessionUser, whereSessionUser } from '../auth/session-user';
 import { PrismaService } from '../database/prisma.service';
-import { Meme, Prisma } from '@prisma/client';
-import { whereSessionUser } from '../auth/session-user';
-import { UserProfileData } from '../user/user.service';
-import { visibleMemes } from './visible-memes';
+import { isPrismaError } from '../errors';
+import { UserProfileData } from '../user/user-select';
+
+/** How many posts to send at first, and how many whenever somebody scrolls down. */
+const FIRST_MEMES = 15;
+const MORE_MEMES = 7;
+
+/** How many posts of a profile to send at a time. It fills rows of 2, 3 and 4. */
+const PROFILE_MEMES = 24;
 
 /** How many comments to send at a time. */
 const COMMENTS = 30;
 
+/** The posts that everybody can see. */
+const visibleMemes = { active: true, flagged: false } satisfies Prisma.MemeWhereInput;
+
 @Injectable()
 export class MemeService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async post(params: {
-    where: Prisma.MemeWhereInput;
-    select: Prisma.MemeSelect;
-  }): Promise<any | null> {
-    const { where, select } = params;
-    return this.prisma.meme.findFirst({
-      where,
-      select,
+  /** The newest posts, or the ones before another post. */
+  async newest(before?: number, visitor?: SessionUser) {
+    const memes = await this.prisma.meme.findMany({
+      // Not with `cursor`, which skips a post when the last one was hidden in the meantime
+      where: { ...visibleMemes, id: { lt: before } },
+      orderBy: { id: 'desc' },
+      take: before === undefined ? FIRST_MEMES : MORE_MEMES,
+      select: {
+        author: { select: { username: true, photo: true } },
+        active: true,
+        authorId: true,
+        id: true,
+        title: true,
+        url: true,
+        width: true,
+        height: true,
+        createdAt: true,
+        // Nobody has liked anything while logged out
+        likes: visitor && {
+          where: { user: whereSessionUser(visitor) },
+          select: { userId: true },
+        },
+      },
     });
+    return this.withCounts(memes.map((meme) => ({ ...meme, likes: meme.likes ?? [] })));
   }
 
-  async posts(params: {
-    skip?: number;
-    take?: number;
-    cursor?: Prisma.MemeWhereUniqueInput;
-    where?: Prisma.MemeWhereInput;
-    orderBy?: Prisma.MemeOrderByWithRelationInput | Prisma.MemeOrderByWithRelationInput[];
-    select?: Prisma.MemeSelect;
-  }): Promise<Meme[]> {
-    const { skip, take, cursor, where, orderBy, select } = params;
-    return this.prisma.meme.findMany({
-      skip,
-      take,
-      cursor,
-      where,
-      orderBy,
-      select,
+  /** The newest posts of a user, or the ones before another post. */
+  async byAuthor(authorId: number, before?: number) {
+    const memes = await this.prisma.meme.findMany({
+      where: { ...visibleMemes, authorId, id: { lt: before } },
+      orderBy: { id: 'desc' },
+      take: PROFILE_MEMES,
+      select: { id: true, title: true, url: true },
     });
+    return this.withCounts(memes);
+  }
+
+  countByAuthor(authorId: number): Promise<number> {
+    return this.prisma.meme.count({ where: { ...visibleMemes, authorId } });
   }
 
   /** The most liked posts, and the newest ones first when they have as many likes. */
@@ -53,20 +75,54 @@ export class MemeService {
     return totals.map(({ meme, likes }) => ({ ...meme, likes }));
   }
 
-  async totalLikes(params: { where: Prisma.MemeWhereUniqueInput }) {
-    const { id } = params.where;
-    const likes = await this.prisma.userMemeLike.count({
-      where: {
-        memeId: id,
-      },
-    });
+  /** A post with its newest comments, `commentsBefore` has the others. Null when it's hidden. */
+  async findOne(id: number, visitor?: SessionUser) {
+    const [meme, comments] = await Promise.all([
+      this.prisma.meme.findFirst({
+        where: { id, ...visibleMemes },
+        select: {
+          author: { select: { id: true, username: true, photo: true } },
+          id: true,
+          title: true,
+          url: true,
+          width: true,
+          height: true,
+          createdAt: true,
+          likes: visitor && { where: { user: whereSessionUser(visitor) }, select: { id: true } },
+          // Kept up to date by the database, so there is no need to count them
+          likeTotal: { select: { likes: true } },
+          // Only for this post, as it's the only one with that id
+          _count: { select: { comments: { where: { active: true } } } },
+        },
+      }),
+      this.comments(id),
+    ]);
+    if (!meme) return null;
 
-    return likes;
+    const { likeTotal, _count, likes = [], ...post } = meme;
+    return { ...post, likes, _count: { ..._count, likes: likeTotal?.likes ?? 0 }, comments };
   }
 
-  async likedMeme(memeId: number, user?: Parameters<typeof whereSessionUser>[0]): Promise<boolean> {
+  /** What other sites show of a post. */
+  findPreview(id: number) {
+    return this.prisma.meme.findFirst({
+      where: { id, ...visibleMemes },
+      select: { id: true, title: true, url: true, author: { select: { username: true } } },
+    });
+  }
+
+  async totalLikes(memeId: number): Promise<number> {
+    const total = await this.prisma.memeLikeTotal.findUnique({
+      where: { memeId },
+      select: { likes: true },
+    });
+    return total?.likes ?? 0;
+  }
+
+  async likedMeme(memeId: number, visitor?: SessionUser): Promise<boolean> {
+    if (!visitor) return false;
     const like = await this.prisma.userMemeLike.findFirst({
-      where: { memeId, user: whereSessionUser(user) },
+      where: { memeId, user: whereSessionUser(visitor) },
       select: { id: true },
     });
     return like !== null;
@@ -84,22 +140,29 @@ export class MemeService {
     return { UnlikeMeme: { error: 'There was an error unliking this.' } };
   }
 
-  async createMeme(data: Prisma.MemeUncheckedCreateInput, select?: Prisma.MemeSelect) {
+  createMeme(data: Prisma.MemeUncheckedCreateInput) {
     return this.prisma.meme.create({
       data,
-      select,
+      select: {
+        author: { select: { username: true } },
+        flagged: true,
+        authorId: true,
+        id: true,
+        title: true,
+        url: true,
+      },
     });
   }
 
-  /** What a moderator decided. Showing doesn't work when its author removed it, that is up to them. */
-  async setVisible(id: number, isVisible: boolean): Promise<Meme> {
+  /** What a moderator decided. Showing doesn't work when its author removed it, as it's theirs. */
+  async setVisible(id: number, isVisible: boolean) {
     try {
       return await this.prisma.meme.update({
         where: { id, ...(isVisible && { removedAt: null }) },
         data: { active: isVisible, flagged: !isVisible },
       });
     } catch (error) {
-      if (error.code !== 'P2025') throw error;
+      if (!isPrismaError(error, 'P2025')) throw error;
       const isRemoved = isVisible && (await this.prisma.meme.count({ where: { id } })) > 0;
       throw isRemoved
         ? new ConflictException(`Meme ${id} was removed by its author.`)
@@ -107,46 +170,58 @@ export class MemeService {
     }
   }
 
-  async totalComments(memeId: number): Promise<number> {
+  async toggleMeme(id: number) {
+    const [meme] = await this.prisma.$queryRaw<{ id: number; active: boolean }[]>`
+      UPDATE "Meme" SET "active" = NOT "active"
+      WHERE "id" = ${id} AND ("active" OR "removedAt" IS NULL)
+      RETURNING "id", "active"`;
+    if (!meme) throw new NotFoundException('Post not found.');
+    return meme;
+  }
+
+  async removeMeme(memeId: number, authorId: number) {
+    await this.prisma.meme.update({
+      where: { id: memeId, authorId },
+      data: { active: false, removedAt: new Date() },
+      select: { id: true },
+    });
+    return { memeId, success: true };
+  }
+
+  async reportMeme(data: Prisma.ReportMemeUncheckedCreateInput): Promise<void> {
+    await this.prisma.reportMeme.create({ data, select: { id: true } });
+  }
+
+  totalComments(memeId: number): Promise<number> {
     return this.prisma.comment.count({ where: { memeId, active: true } });
   }
 
-  /**
-   * The newest comments, or the ones before another comment. It doesn't have to be there anymore.
-   * Selecting them with the post would load all of them first, `take` only applies after that.
-   */
-  async comments(memeId: number, before?: number) {
-    return this.prisma.comment.findMany({
-      where: { memeId, active: true, id: { lt: before } },
-      orderBy: { id: 'desc' },
-      take: COMMENTS,
+  /** The comments before another one, which doesn't have to be there anymore. */
+  async commentsBefore(memeId: number, before?: number) {
+    const [meme, comments] = await Promise.all([
+      this.prisma.meme.findFirst({ where: { id: memeId, ...visibleMemes }, select: { id: true } }),
+      this.comments(memeId, before),
+    ]);
+    if (!meme) throw new NotFoundException('Post not found.');
+    return comments;
+  }
+
+  commentMeme(data: Prisma.CommentUncheckedCreateInput) {
+    return this.prisma.comment.create({
+      data,
       select: {
         id: true,
         text: true,
         createdAt: true,
         updatedAt: true,
-        edited: true,
         user: { select: UserProfileData },
       },
     });
   }
 
-  async commentMeme(params: {
-    data: Prisma.CommentUncheckedCreateInput;
-    select: Prisma.CommentSelect;
-  }): Promise<any> {
-    const { data, select } = params;
-    const comment = await this.prisma.comment.create({
-      data,
-      select,
-    });
-    return comment;
-  }
-
-  async toggleComment(id: number): Promise<any> {
-    const [comment] = await this.prisma.$queryRaw<
-      any[]
-    >`update "Comment" SET "active" = not "active" WHERE "id" = ${id} returning "id", "active"`; // eslint-disable-line max-len
+  async toggleComment(id: number) {
+    const [comment] = await this.prisma.$queryRaw<{ id: number; active: boolean }[]>`
+      UPDATE "Comment" SET "active" = NOT "active" WHERE "id" = ${id} RETURNING "id", "active"`;
     if (!comment) throw new NotFoundException('Comment not found.');
     return comment;
   }
@@ -164,7 +239,7 @@ export class MemeService {
     });
   }
 
-  async editComment(id: number, userId: number, text: string): Promise<any> {
+  editComment(id: number, userId: number, text: string) {
     return this.prisma.comment.update({
       where: { id, userId },
       data: { text, edited: true },
@@ -172,26 +247,43 @@ export class MemeService {
     });
   }
 
-  async removeMeme(memeId: number, author: Prisma.UserWhereInput): Promise<any> {
-    await this.prisma.meme.update({
-      where: { id: memeId, author },
-      data: { active: false, removedAt: new Date() },
-      select: { id: true },
+  /** Selecting them with the post would load all of them first, `take` only applies after that. */
+  private comments(memeId: number, before?: number) {
+    return this.prisma.comment.findMany({
+      where: { memeId, active: true, id: { lt: before } },
+      orderBy: { id: 'desc' },
+      take: COMMENTS,
+      select: {
+        id: true,
+        text: true,
+        createdAt: true,
+        updatedAt: true,
+        edited: true,
+        user: { select: UserProfileData },
+      },
     });
-    return { memeId, success: true };
   }
 
-  async reportMeme(params: { data: Prisma.ReportMemeUncheckedCreateInput }): Promise<any> {
-    const { data } = params;
-    const reported = await this.prisma.reportMeme.create({ data });
-    return reported;
-  }
+  /**
+   * Adds how many comments and likes each of these posts has. Selecting `_count` for more than one
+   * post would count every comment on the site first.
+   */
+  private async withCounts<T extends { id: number }>(memes: T[]) {
+    const memeId = { in: memes.map(({ id }) => id) };
+    const [comments, likes] = await Promise.all([
+      this.prisma.comment.groupBy({
+        by: ['memeId'],
+        where: { memeId, active: true },
+        _count: true,
+      }),
+      this.prisma.memeLikeTotal.findMany({ where: { memeId } }),
+    ]);
+    const commentsOf = new Map(comments.map(({ memeId, _count }) => [memeId, _count]));
+    const likesOf = new Map(likes.map(({ memeId, likes }) => [memeId, likes]));
 
-  async toggleMeme(memeId: number): Promise<any> {
-    const [meme] = await this.prisma.$queryRaw<any[]>`
-      update "Meme" SET "active" = not "active"
-      WHERE "id" = ${memeId} AND ("active" OR "removedAt" IS NULL) returning "id", "active"`;
-    if (!meme) throw new NotFoundException('Post not found.');
-    return meme;
+    return memes.map((meme) => ({
+      ...meme,
+      _count: { comments: commentsOf.get(meme.id) ?? 0, likes: likesOf.get(meme.id) ?? 0 },
+    }));
   }
 }

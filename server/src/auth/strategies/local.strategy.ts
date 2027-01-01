@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { minutes } from '@nestjs/throttler';
-import { Prisma } from '@prisma/client';
 import { createHash } from 'crypto';
 import { Request } from 'express';
 import { Strategy } from 'passport-local';
@@ -29,11 +28,7 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
     super({ passReqToCallback: true });
   }
 
-  async validate(
-    req: Request,
-    username: unknown,
-    password: unknown
-  ): Promise<Prisma.UserWhereInput> {
+  async validate(req: Request, username: unknown, password: unknown) {
     // Postgres can't look for a null character, and nobody has it in their name
     if (typeof username !== 'string' || typeof password !== 'string' || username.includes('\0')) {
       throw new UnauthorizedException();

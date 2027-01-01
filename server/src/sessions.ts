@@ -1,16 +1,18 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { days } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
-import expressSession, { CookieOptions } from 'express-session';
+import { CookieOptions } from 'express';
+import expressSession from 'express-session';
 import passport from 'passport';
-import { PrismaService } from './database/prisma.service';
-import { createSessionStore } from './store/prisma-session-store';
+import { env, isProduction } from './env';
+import { PrismaSessionStore } from './store/prisma-session-store';
 
-const cookie = (): CookieOptions => ({
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+/** Has to be the same for removing the cookie. */
+export const sessionCookie = (): CookieOptions => ({
   httpOnly: true,
   secure: true,
-  domain: process.env.NODE_ENV === 'production' ? '.kpoppop.com' : null,
-  sameSite: process.env.NODE_ENV === 'production' ? 'lax' : 'none',
+  domain: isProduction() ? '.kpoppop.com' : undefined,
+  sameSite: isProduction() ? 'lax' : 'none',
 });
 
 export const configureSessions = (app: NestExpressApplication) => {
@@ -18,11 +20,11 @@ export const configureSessions = (app: NestExpressApplication) => {
   app.use(passport.initialize());
   app.use(
     expressSession({
-      cookie: cookie(),
+      cookie: { ...sessionCookie(), maxAge: days(7) },
       resave: false,
       saveUninitialized: false,
-      secret: process.env.SESSION_SECRET_KEY,
-      store: createSessionStore(app.get(PrismaService)),
+      secret: env('SESSION_SECRET_KEY'),
+      store: app.get(PrismaSessionStore),
     })
   );
 };
