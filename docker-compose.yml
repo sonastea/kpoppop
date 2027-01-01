@@ -37,7 +37,8 @@ services:
 
   private-detector:
     container_name: kpoppop_private_detector
-    image: vazhega/private-detector:0.2.0
+    build:
+      context: ./private-detector
     environment:
       - MODEL_NAME=private_detector
     ports:
