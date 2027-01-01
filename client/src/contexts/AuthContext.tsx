@@ -66,7 +66,8 @@ export const AuthProvider = ({ children, initialUser }: AuthProviderProps) => {
 
   const logout = useCallback(async () => {
     try {
-      await send('POST', '/user/logout');
+      const { ok } = await send('POST', '/user/logout');
+      if (!ok) throw new Error('Still logged in');
       forgetUser();
       window.location.reload();
     } catch {
