@@ -49,6 +49,15 @@ const forgetUser = () => {
   forgetConversations();
 };
 
+/**
+ * Starts over as whoever is logged in now, which can be somebody else since another tab. Doesn't
+ * remember who it was, so it asks to log in when the API can't say who that is.
+ */
+export const reloadAsCurrentUser = () => {
+  sessionStorage.removeItem('current-user');
+  window.location.reload();
+};
+
 export const AuthContext = createContext<IAuthContext>({
   session: 'checking',
   login: () => Promise.resolve(),

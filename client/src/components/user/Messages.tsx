@@ -22,6 +22,7 @@ import {
   savePlace,
 } from 'components/messages/savedConversations';
 import SeenMenu from 'components/messages/SeenMenu';
+import { toSendable } from 'components/messages/sendable';
 import MessagesSocket, {
   ATTEMPTS_UNTIL_NOTICE,
   sendEvent,
@@ -37,7 +38,7 @@ import {
   primaryClassName,
   secondaryClassName,
 } from 'components/styles';
-import { useAuth } from 'contexts/AuthContext';
+import { reloadAsCurrentUser, useAuth } from 'contexts/AuthContext';
 import useReorderMotion from 'hooks/useReorderMotion';
 import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
@@ -49,6 +50,8 @@ import { hasMouse } from 'utils/pointer';
 export type MessageProps = Message;
 
 type MessagesState = {
+  /** Your own id. */
+  userId?: number;
   recipient: UserCardProps | null;
   conversations: UserCardProps[];
   /**
@@ -101,6 +104,7 @@ const getInitialState = (userId?: number): MessagesState => {
   const saved = getSavedConversations(userId);
   // Without any, somebody can have written to you since
   return {
+    userId,
     recipient: null,
     conversations: saved ?? [],
     loaded: saved?.length ? 'saved' : 'nothing',
@@ -116,11 +120,24 @@ const canLoadOlder = (loaded: MessagesState['loaded']) => loaded === 'latest' ||
 const openIn = ({ state }: { state: unknown }) =>
   (state as { conversation?: number } | null)?.conversation;
 
+// Not by name, anybody can call themselves like somebody else
 const findConversation = ({ conversations, recipient }: MessagesState) =>
   recipient
     ? (conversations.find(({ convid }) => convid === recipient.convid) ??
-      conversations.find(({ username }) => username === recipient.username))
+      conversations.find(({ id }) => id === recipient.id))
     : undefined;
+
+/** Who a message was written to, or who wrote it to you. */
+const otherOf = ({ from, to }: MessageProps, userId?: number) => (from === userId ? to : from);
+
+/** Who the session of the connection belongs to. */
+const connectedAs = (content: string): number | undefined => {
+  try {
+    return JSON.parse(content).id;
+  } catch {
+    return undefined;
+  }
+};
 
 const Messages = () => {
   const { user, session } = useAuth();
@@ -226,6 +243,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   latestPending.current = pendingMessages;
 
   const conversation = useMemo(() => findConversation(state), [state]);
+  /** The inbox can know more about them than what was there when it was opened. */
+  const person = conversation ?? recipient;
   const messages = conversation?.messages ?? NO_MESSAGES;
   const convid = conversation?.convid ?? '';
   const hasOlder = canLoadOlder(loaded) && !state.complete[convid] && !!messages[0]?.id;
@@ -342,10 +361,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const markAsRead = useCallback(
     ({ convid, id }: { convid: string; id: number }) => {
       if (ws?.readyState !== 1) return;
-      const to = parseInt(localStorage.getItem('userID')!);
-      sendEvent(ws, EventType.MARK_AS_READ, { convid, to, from: id });
+      if (!userId) return;
+      sendEvent(ws, EventType.MARK_AS_READ, { convid, to: userId, from: id });
     },
-    [ws]
+    [ws, userId]
   );
 
   /** What was unread when it opened, and what came in while nobody was looking or offline. */
@@ -381,17 +400,20 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       // the same, which would be lost.
       if (message.id && conversation?.messages.some(({ id }) => id === message.id)) return;
 
-      const isMine = message.from === parseInt(localStorage.getItem('userID')!);
+      const isMine = message.from === userId;
       const isRead = !isMine && message.from === recipient?.id && isReading();
       if (isMine) latestPending.current.confirm(message);
       else setTypingUser(message.from, false);
       if (message.fromSelf) dispatch({ type: 'FROM_SELF', message });
       else dispatch({ type: 'FROM_USER', message, isRead });
-      if (message.to === parseInt(localStorage.getItem('userID')!)) {
+      if (!isMine) {
         const name = conversation?.displayname || conversation?.username || message.fromUser;
         setAnnouncement(`${name}: ${message.content}`);
       }
       if (isRead) markAsRead({ convid: message.convid, id: message.from });
+      // A message only has the name of who wrote it, and not their username
+      if (!conversation && otherOf(message, userId) !== recipient?.id)
+        sendEvent(ws, EventType.CONVERSATIONS);
     };
 
     ws.onopen = () => {
@@ -408,6 +430,14 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       if (!event?.event || event.event === EventType.UNRECOGNIZED) {
         const message = tryDecode(Message, bytes);
         if (message) handleMessage(message);
+      } else if (event.event === EventType.CONNECT && event.respConnect) {
+        // Another tab can have logged in as somebody else since. What was written here isn't from
+        // them, and neither is what is on the screen.
+        const id = connectedAs(event.respConnect.content);
+        if (id && userId && id !== userId) {
+          disconnect();
+          reloadAsCurrentUser();
+        }
       } else if (event.event === EventType.CONVERSATIONS && event.respConvos) {
         const conversations = event.respConvos.conversations as UserCardProps[];
         conversations.sort(byLatest);
@@ -432,11 +462,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     };
 
     ws.onclose = (event) => {
+      // Whatever the reason is. When it's us who close it, this isn't called.
       console.error('WebSocket onclose: ', event);
-      if (event.code !== 1000) {
-        setLive(false);
-        reconnect();
-      }
+      setLive(false);
+      reconnect();
     };
 
     ws.onerror = (event) => {
@@ -446,7 +475,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     };
   }, [
     ws,
+    userId,
     dispatch,
+    disconnect,
     reconnect,
     resetAttempts,
     isReading,
@@ -483,12 +514,14 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     else typingSignal.stop();
   };
 
-  const send = (content: string) => {
+  const send = (text: string) => {
     if (!recipient) return;
+    const content = toSendable(text);
     // The one in `conversations` knows the id of a conversation that was just started
     const convid =
       conversations.find(({ id }) => id === recipient.id)?.convid ?? recipient.convid ?? '';
     setText('');
+    if (!content.trim()) return;
     typingSignal.reset();
     pendingMessages.send({ to: recipient.id, convid, content }, isLive);
   };
@@ -545,7 +578,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   }
   if (loaded === 'nothing') return <MessagesSkeleton />;
 
-  const profile = `/user/${recipient?.username}`;
+  const profile = `/user/${person?.username}`;
 
   // Always here, because screen readers only read what changes in it
   const announcer = (
@@ -633,7 +666,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
             ))}
           </ul>
         </div>
-        {recipient ? (
+        {recipient && person ? (
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-md:animate-forward">
             <div className="flex h-16 shrink-0 items-center gap-1 border-b px-4 max-md:pl-2">
               <button
@@ -648,8 +681,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
               </button>
               <a className="group flex min-w-0 items-center gap-3" href={profile}>
                 <Avatar
-                  photo={recipient.photo}
-                  username={recipient.username}
+                  photo={person.photo}
+                  username={person.username}
                   alt=""
                   className="h-10 w-10 rounded-full bg-tint object-cover"
                 />
@@ -657,36 +690,37 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
                 <div className="min-w-0 leading-tight">
                   <h2
                     className={`text-lg leading-tight font-bold group-hover:underline ${
-                      recipient.displayname ? 'truncate' : 'line-clamp-2 wrap-anywhere'
+                      person.displayname ? 'truncate' : 'line-clamp-2 wrap-anywhere'
                     }`}
                   >
-                    {recipient.displayname || recipient.username}
+                    {person.displayname || person.username}
                   </h2>
-                  {recipient.displayname && (
-                    <p className="truncate text-sm text-muted">@{recipient.username}</p>
+                  {person.displayname && (
+                    <p className="truncate text-sm text-muted">@{person.username}</p>
                   )}
                 </div>
               </a>
             </div>
             <MessagesList
               key={recipient.id}
+              userId={userId}
               messages={messages}
               pending={pendingHere}
               isPartial={loaded !== 'all'}
               hasOlder={hasOlder}
               olderStatus={hasOlder ? state.older[convid] : undefined}
               onLoadOlder={loadOlder}
-              name={recipient.displayname || recipient.username}
-              username={recipient.username}
-              photo={recipient.photo}
+              name={person.displayname || person.username}
+              username={person.username}
+              photo={person.photo}
               isTyping={!!typingUsers[recipient.id]}
               onRetry={retry}
               onFollow={setFollowing}
             />
             <MessageInputBox
               key={`input-${recipient.id}`}
-              username={recipient.username}
-              displayname={recipient.displayname}
+              username={person.username}
+              displayname={person.displayname}
               message={drafts[recipient.id] ?? ''}
               setMessage={write}
               onSend={send}
@@ -707,8 +741,25 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
 
 export default Messages;
 
+/**
+ * A conversation that wasn't in the inbox, or nothing when it isn't known who it's with. The chat
+ * server is asked for the inbox as well then, which has everything about them.
+ */
+const startConversation = (
+  { userId, recipient }: MessagesState,
+  message: MessageProps
+): UserCardProps | undefined => {
+  const id = otherOf(message, userId);
+  const started = { id, convid: message.convid, messages: [message], unread: 0 };
+  if (recipient?.id === id) return { ...recipient, ...started };
+  // It says who wrote it, and that's you
+  if (message.from === userId) return undefined;
+  const { fromUser: name = '', fromPhoto: photo } = message;
+  return { ...started, username: name, displayname: name, photo, status: 'ACTIVE' };
+};
+
 function messagesReducer(state: MessagesState, action: MessagesAction): MessagesState {
-  const { recipient, conversations, loaded } = state;
+  const { conversations, loaded } = state;
 
   switch (action.type) {
     case 'SET_RECENT_CONVERSATIONS':
@@ -738,7 +789,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
       const older = Object.fromEntries(
         Object.entries(state.older).filter(([, status]) => status === 'loading')
       );
-      return { recipient, conversations: merged, loaded: 'all', complete, older };
+      return { ...state, conversations: merged, loaded: 'all', complete, older };
     }
 
     case 'SET_RECIPIENT':
@@ -747,19 +798,15 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
     case 'FROM_SELF': {
       const { message } = action;
       const existing = conversations.find(({ id }) => id === message.to);
-      const conversation: UserCardProps = existing
-        ? { ...existing, messages: [...existing.messages, message], unread: 0 }
-        : {
-            ...recipient,
-            username: recipient?.username ?? '',
-            displayname: recipient?.displayname ?? '',
+      const conversation: UserCardProps | undefined = existing
+        ? {
+            ...existing,
             convid: message.convid,
-            id: message.to,
-            messages: [message],
-            status: 'ACTIVE',
+            messages: [...existing.messages, message],
             unread: 0,
-          };
-      conversation.convid = message.convid;
+          }
+        : startConversation(state, message);
+      if (!conversation) return state;
 
       return {
         ...state,
@@ -770,42 +817,16 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
     case 'FROM_USER': {
       const { message, isRead } = action;
       const existing = conversations.find(({ convid }) => convid === message.convid);
+      const conversation = existing
+        ? { ...existing, messages: [...existing.messages, message] }
+        : startConversation(state, message);
+      if (!conversation) return state;
+      // Your own message comes back like this too, maybe after closing the conversation
+      if (!isRead && message.from === conversation.id) conversation.unread++;
 
-      if (existing) {
-        // Your own message comes back like this too, maybe after closing the conversation
-        const isUnread = !isRead && message.from === existing.id;
-        const conversation = {
-          ...existing,
-          messages: [...existing.messages, message],
-          unread: isUnread ? existing.unread + 1 : existing.unread,
-        };
-        return {
-          ...state,
-          conversations: [conversation, ...conversations.filter((conv) => conv !== existing)],
-        };
-      }
-
-      const isAuthor = message.from === parseInt(localStorage.getItem('userID')!);
-      const id = isAuthor ? message.to : message.from;
-      const isOpen = id === recipient?.id;
-      const conversation: UserCardProps = {
-        displayname: message.fromUser ?? '',
-        convid: message.convid,
-        id,
-        messages: [message],
-        photo: message.fromPhoto,
-        status: 'ACTIVE',
-        username: message.fromUser || recipient?.username || '',
-        unread: isRead || isAuthor ? 0 : 1,
-      };
       return {
         ...state,
-        // The first message is what gives a new conversation its id
-        recipient:
-          recipient && isOpen && !recipient.convid
-            ? { ...recipient, convid: message.convid }
-            : recipient,
-        conversations: [conversation, ...conversations],
+        conversations: [conversation, ...conversations.filter((conv) => conv !== existing)],
       };
     }
 

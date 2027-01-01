@@ -13,6 +13,8 @@ import TypingIndicator from './TypingIndicator';
 import type { Pending } from './usePendingMessages';
 
 type MessagesListProps = {
+  /** Your own id. */
+  userId?: number;
   messages: MessageProps[];
   /** Yours that the server doesn't have yet. */
   pending: Pending[];
@@ -49,13 +51,13 @@ const isSameDay = (a: Written, b: Written) =>
 const isPauseBetween = (message: Written, next: Written) =>
   !isSameDay(message, next) || Date.parse(next.createdAt) - Date.parse(message.createdAt) > HOUR;
 /** Notes to yourself are on the other side, like those of somebody else. */
-const isBy = (user: number, { from, fromSelf }: Written) => from === user && !fromSelf;
+const isBy = (user: number | undefined, { from, fromSelf }: Written) => from === user && !fromSelf;
 const beforeLatest = (messages: MessageProps[]) => Math.max(0, messages.length - PAGE);
 /**
  * Your latest message that they've seen, so they've seen the ones before it too. There is none once
  * they said something after it, which already tells you.
  */
-const findSeen = (user: number, messages: MessageProps[]) => {
+const findSeen = (user: number | undefined, messages: MessageProps[]) => {
   let index = messages.length - 1;
   while (index >= 0 && isBy(user, messages[index])) {
     if (messages[index].read) return index;
@@ -69,7 +71,7 @@ const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =
 
 // Memoized so that typing a message doesn't render the whole conversation on every key
 const MessagesList = memo((props: MessagesListProps) => {
-  const { messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder } = props;
+  const { userId, messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder } = props;
   const { name, username, photo, isTyping, onRetry, onFollow } = props;
   const listRef = useRef<HTMLUListElement>(null);
   /** How many older messages aren't shown. Stays the same when a new one comes in. */
@@ -232,9 +234,12 @@ const MessagesList = memo((props: MessagesListProps) => {
     return !confirmed.length && newFrom > 0 && index >= newFrom ? 0 : undefined;
   };
 
-  const userId = Number(localStorage.getItem('userID'));
   /** What you're sending, as if it was already sent. Nothing moves then once it is. */
-  const sending: Written = { from: userId, fromSelf: false, createdAt: new Date().toISOString() };
+  const sending: Written = {
+    from: userId ?? 0,
+    fromSelf: false,
+    createdAt: new Date().toISOString(),
+  };
   const continues = (before: Written | undefined, message: Written) =>
     !!before && isBy(userId, before) === isBy(userId, message) && !isPauseBetween(before, message);
   const latest = messages[messages.length - 1];
