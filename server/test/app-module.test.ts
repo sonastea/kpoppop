@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { DiscordStrategy } from 'src/auth/strategies/discord.strategy';
 import { PrismaService } from 'src/database/prisma.service';
+import { InboxesService } from 'src/inboxes/inboxes.service';
 import { LimitsService } from 'src/limits/limits.service';
 import { PrismaSessionStore } from 'src/store/prisma-session-store';
 import { expect, test, vi } from 'vitest';
@@ -25,6 +26,8 @@ test('Every module gets what it needs', async () => {
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(LimitsService)
     .useValue(new LimitsService())
+    .overrideProvider(InboxesService)
+    .useValue(new InboxesService())
     .compile();
   for (const provider of [DiscordStrategy, PrismaService, PrismaSessionStore])
     expect(!!module.get(provider, { strict: false }), provider.name).toBe(true);

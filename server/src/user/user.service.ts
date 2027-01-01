@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../database/prisma.service';
-import { isPrismaError } from '../errors';
+import { isPrismaError, messageOf } from '../errors';
+import { InboxesService } from '../inboxes/inboxes.service';
 import { MemeService } from '../meme/meme.service';
 import { SocialMediaLinkData, UserCardData, UserProfileData } from './user-select';
 
@@ -37,9 +38,12 @@ const toSend = (message: ChatMessage, users: { showSeen: boolean }[]): ChatMessa
 
 @Injectable()
 export class UserService {
+  private readonly logger = new Logger(UserService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly memeService: MemeService
+    private readonly memeService: MemeService,
+    private readonly inboxes: InboxesService
   ) {}
 
   async createUser(data: { username: string; password: string; email: string }) {
@@ -193,14 +197,34 @@ export class UserService {
 
   async setShowSeen(id: number, showSeen: boolean): Promise<boolean> {
     const { count } = await this.prisma.user.updateMany({ where: { id }, data: { showSeen } });
+    await this.forgetInboxesWith(id);
     return count > 0;
   }
 
-  updateProfile(id: number, data: Prisma.UserUpdateInput) {
-    return this.updateUser({ id }, data, {
+  async updateProfile(id: number, data: Prisma.UserUpdateInput) {
+    const user = await this.updateUser({ id }, data, {
       ...UserProfileData,
       socialMedias: { select: SocialMediaLinkData },
     });
+    await this.forgetInboxesWith(id);
+    return user;
+  }
+
+  /**
+   * Their own inbox, and of everyone they have a conversation with. Those have their name, their
+   * photo and what was seen.
+   */
+  private async forgetInboxesWith(userId: number) {
+    try {
+      const users = await this.prisma.user.findMany({
+        where: { Conversation: { some: { users: { some: { id: userId } } } } },
+        select: { id: true },
+      });
+      await this.inboxes.forget(users.map(({ id }) => id));
+    } catch (error) {
+      // What they changed is saved
+      this.logger.error(`Unable to find who has an inbox with a user: ${messageOf(error)}`);
+    }
   }
 
   addSocialMediaLink(data: Prisma.SocialMediaUncheckedCreateInput) {

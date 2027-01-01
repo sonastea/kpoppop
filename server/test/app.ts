@@ -6,12 +6,14 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { DynamicModule } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
 import { readFileSync } from 'fs';
+import type { Redis } from 'ioredis';
 import { PrismaPGlite } from 'pglite-prisma-adapter';
 import { AuthModule } from 'src/auth/auth.module';
 import { CaptchaService } from 'src/auth/captcha.service';
 import { DiscordStrategy } from 'src/auth/strategies/discord.strategy';
 import { PrismaService } from 'src/database/prisma.service';
 import { configureHttp } from 'src/http';
+import { InboxesService } from 'src/inboxes/inboxes.service';
 import { LimitsService } from 'src/limits/limits.service';
 import { MemeModule } from 'src/meme/meme.module';
 import { configureSessions } from 'src/sessions';
@@ -25,10 +27,13 @@ type SessionUser = { id?: number; discordId?: string };
 export const createApp = async ({
   limit,
   hasSessions,
+  redis,
 }: {
   limit?: number;
   /** The real ones, with a cookie. The `session` header doesn't work then. */
   hasSessions?: boolean;
+  /** What the chat server keeps its inboxes in. */
+  redis?: Pick<Redis, 'on' | 'del' | 'disconnect'>;
 } = {}) => {
   const database = new PGlite();
   await database.exec(inject('schema'));
@@ -58,7 +63,9 @@ export const createApp = async ({
     ],
   })
     .overrideProvider(CaptchaService)
-    .useValue({ verify: async (token: unknown) => token === 'solved' });
+    .useValue({ verify: async (token: unknown) => token === 'solved' })
+    .overrideProvider(InboxesService)
+    .useValue(new InboxesService(redis as Redis));
   // Needs what Discord knows us by, and there is no session to log in to
   if (!hasSessions) builder.overrideProvider(DiscordStrategy).useValue({});
   const module = await builder.compile();

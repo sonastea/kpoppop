@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AddressInfo, createServer, Socket } from 'net';
 import * as fc from 'fast-check';
+import { InboxesService } from 'src/inboxes/inboxes.service';
 import { LimitsService } from 'src/limits/limits.service';
 import { expect, test, vi } from 'vitest';
 
@@ -69,6 +70,26 @@ test.each(Object.entries(PROBLEMS))('Keeps counting when Redis %s', async (_, mi
   expect(report.mock.calls.length).toBeGreaterThan(0);
   expect(report.mock.calls.length).toBeLessThanOrEqual(2);
 });
+
+test.each(Object.entries(PROBLEMS))(
+  'Does not wait for inboxes when Redis %s',
+  async (_, misbehave) => {
+    const report = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    const redis = await createRedis(misbehave);
+    const inboxes = InboxesService.connect(redis.url);
+    await wait(200);
+
+    const start = Date.now();
+    await inboxes.forget([1, 2]);
+    const elapsed = Date.now() - start;
+    inboxes.onModuleDestroy();
+    redis.close();
+
+    expect(redis.misbehaved).toHaveBeenCalled();
+    expect(elapsed).toBeLessThan(1000);
+    expect(report).toHaveBeenCalledOnce();
+  }
+);
 
 test('Asks Redis once whether it works again, but always resets', async () => {
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
