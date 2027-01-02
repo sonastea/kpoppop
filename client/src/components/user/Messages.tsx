@@ -253,10 +253,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     [pending, recipient?.id]
   );
 
-  /** The last one that failed, by the id of who it's for. */
-  const unsent = new Map(
-    pending.filter(({ status }) => status === 'failed').map(({ to, content }) => [to, content])
-  );
+  /** Who didn't get something that you wrote, by their id. */
+  const unsent = new Set(pending.filter(({ status }) => status === 'failed').map(({ to }) => to));
 
   /** Whether the latest messages of the open conversation are there, not older ones. */
   const isFollowing = useRef(true);
@@ -540,7 +538,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
 
   const discard = useCallback((id: number) => {
     document.getElementById('message-input')?.focus();
-    setAnnouncement('Message discarded');
+    setAnnouncement('Message deleted');
     latestPending.current.discard(id);
   }, []);
 
@@ -671,7 +669,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
                 user={user}
                 isOpen={user.id === recipient?.id}
                 isTyping={!!typingUsers[user.id]}
-                unsent={unsent.get(user.id)}
+                hasUnsent={unsent.has(user.id)}
                 setRecipient={setRecipient}
                 key={user.convid}
               />

@@ -175,6 +175,11 @@ const receiveConversations = (conversations: UserCardProps[]) =>
   );
 const box = () => screen.getByRole('textbox', { name: /^Message / });
 const write = (text: string) => fireEvent.change(box(), { target: { value: text } });
+const unsent = () => screen.queryAllByRole('button', { name: 'Unable to send' });
+const pick = (name: string) => {
+  fireEvent.click(unsent()[0]);
+  fireEvent.click(screen.getByRole('button', { name }));
+};
 const pressEnter = () => fireEvent.keyDown(box(), { code: 'Enter' });
 
 test('What is being written stays with who it is for', () => {
@@ -386,9 +391,9 @@ describe('A message that the server did not confirm', () => {
   test('is only sent again when it was not saved', () => {
     act(() => vi.advanceTimersByTime(10000));
     const before = FakeSocket.latest.raw.length;
-    fireEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]);
+    pick('Send again');
     expect(box()).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    pick('Send again');
     expect(chats(before)).toHaveLength(0);
 
     receiveConversations([{ ...conversation(2), messages: [...history, saved] }]);
@@ -445,9 +450,9 @@ describe('A message that was not confirmed before loading the page again', () =>
     expect(screen.getByText('Sending…')).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(10000));
     expect(sent()).toBe(0);
-    expect(card(2)).toHaveTextContent('Not sent: hi');
+    expect(card(2)).toHaveTextContent('Unable to send');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    pick('Send again');
     expect(sent()).toBe(0);
     inboxWith();
     expect(sent()).toBe(1);
@@ -457,7 +462,7 @@ describe('A message that was not confirmed before loading the page again', () =>
     inboxWith(mine(2));
     expect(card(2)).toHaveTextContent('You: hi');
     act(() => vi.advanceTimersByTime(10000));
-    expect(card(2)).not.toHaveTextContent('Not sent');
+    expect(card(2)).not.toHaveTextContent('Unable to send');
   });
 
   test('still says that it failed right after that, and is not sent after being offline', () => {
@@ -467,11 +472,11 @@ describe('A message that was not confirmed before loading the page again', () =>
     act(() => FakeSocket.latest.onclose?.({ code: 1006 }));
     say();
     reload();
-    expect(card(2)).toHaveTextContent('Not sent: hi');
+    expect(card(2)).toHaveTextContent('Unable to send');
     inboxWith();
     fireEvent.click(card(2));
     expect(screen.getAllByText('Sending…')).toHaveLength(1);
-    expect(screen.getAllByText(/Not sent\./)).toHaveLength(1);
+    expect(unsent()).toHaveLength(1);
     expect(sent()).toBe(0);
   });
 
@@ -510,16 +515,16 @@ describe('A message that was not confirmed before loading the page again', () =>
     expect(screen.getByText('Sending…')).toBeInTheDocument();
   });
 
-  test('can be discarded, and does not come back', () => {
+  test('can be deleted, and does not come back', () => {
     say();
     act(() => vi.advanceTimersByTime(10000));
-    fireEvent.click(screen.getByRole('button', { name: 'discard' }));
+    pick('Delete');
     expect(box()).toHaveFocus();
-    expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+    expect(screen.queryByText('hi')).not.toBeInTheDocument();
     reload();
     inboxWith();
     act(() => vi.advanceTimersByTime(10000));
-    expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unable to send/)).not.toBeInTheDocument();
   });
 });
 
@@ -1050,12 +1055,12 @@ describe('Older messages', () => {
       say();
       expect(sent()).toBe(1);
       act(() => vi.advanceTimersByTime(10000));
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      pick('Send again');
       // Counting them would find one before and after
       inbox([...range(2, 50), mine(51)]);
       expect(sent()).toBe(1);
       expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
-      expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Unable to send/)).not.toBeInTheDocument();
     });
 
     test('is sent exactly once when it was not saved', () => {
@@ -1095,9 +1100,9 @@ describe('Older messages', () => {
       reconnect();
       inbox(range(101, 150));
       expect(sent()).toBe(0);
-      expect(screen.getByText(/Not sent\./)).toBeInTheDocument();
+      expect(unsent()).toHaveLength(1);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      pick('Send again');
       inbox(range(101, 150));
       expect(sent()).toBe(1);
     });

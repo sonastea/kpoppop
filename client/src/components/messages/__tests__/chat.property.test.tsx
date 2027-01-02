@@ -260,9 +260,12 @@ afterEach(() => {
 const sendAll = () => {
   for (let attempt = 0; attempt < 5; attempt++) {
     act(() => vi.advanceTimersByTime(10_000));
-    const buttons = screen.queryAllByRole('button', { name: 'Try again' });
+    const buttons = screen.queryAllByRole('button', { name: 'Unable to send' });
     if (!buttons.length) return;
-    buttons.forEach((button) => fireEvent.click(button));
+    for (const button of buttons) {
+      fireEvent.click(button);
+      fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    }
     settle();
   }
 };
@@ -409,7 +412,7 @@ test('Everything that can be written is sent once, without what the chat server 
       const sent = server.between(ME, 2)!.messages.slice(1);
       expect(sent.map(({ content }) => content)).toEqual(expected.trim() ? [expected] : []);
       expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
-      expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Unable to send/)).not.toBeInTheDocument();
     }),
     { examples: [[['a', '\0']], [['\b']], [['half an emoji \uD83D']]] }
   );

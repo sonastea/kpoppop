@@ -1,4 +1,5 @@
 // One by one, because everything that Tabler has would take long to load while developing and testing
+export { default as IconAlertTriangle } from '@tabler/icons-react/icons/IconAlertTriangle';
 export { default as IconArrowDown } from '@tabler/icons-react/icons/IconArrowDown';
 export { default as IconArrowLeft } from '@tabler/icons-react/icons/IconArrowLeft';
 export { default as IconArrowRight } from '@tabler/icons-react/icons/IconArrowRight';

@@ -1,3 +1,6 @@
+import Icon from 'components/Icon';
+import { IconAlertTriangle, IconChevronDown, IconSend2, IconTrash } from 'components/icons';
+import PopoverMenu, { MenuItem } from 'components/PopoverMenu';
 import { bubbleClassName, spacingClassName } from './bubble';
 import DayDivider from './DayDivider';
 import type { Pending } from './usePendingMessages';
@@ -33,24 +36,41 @@ const PendingMessage = (props: PendingMessageProps) => {
           {content}
         </p>
         {hasFailed ? (
-          <p role="alert" className="mx-1 mt-1 text-xs text-error">
-            Not sent.{' '}
-            <button
-              type="button"
-              className="min-h-6 font-bold underline"
-              onClick={() => onRetry(message.id)}
+          <div className={`mx-1 mt-1 ${isLast ? '' : 'mb-1'}`}>
+            {/* Not the button, screen readers would also read what opens from it */}
+            <p role="alert" className="sr-only">
+              Unable to send your message
+            </p>
+            <PopoverMenu
+              // Above it, nobody could see what they're about to delete
+              placement="left-end"
+              // Easier to hit than it looks
+              buttonClassName="group relative flex items-center gap-1 rounded-full text-xs
+                font-semibold text-error after:absolute after:-inset-x-2 after:-inset-y-1.5"
+              button={
+                <>
+                  <Icon className="text-sm" icon={IconAlertTriangle} />
+                  Unable to send
+                  <Icon
+                    className="transition-[rotate] duration-200 ease-out
+                      group-aria-expanded:rotate-180 motion-reduce:transition-none"
+                    icon={IconChevronDown}
+                  />
+                </>
+              }
             >
-              Try again
-            </button>{' '}
-            or{' '}
-            <button
-              type="button"
-              className="min-h-6 font-bold underline"
-              onClick={() => onDiscard(message.id)}
-            >
-              discard
-            </button>
-          </p>
+              <MenuItem icon={<Icon icon={IconSend2} />} onClick={() => onRetry(message.id)}>
+                Send again
+              </MenuItem>
+              <MenuItem
+                className="text-error"
+                icon={<Icon icon={IconTrash} />}
+                onClick={() => onDiscard(message.id)}
+              >
+                Delete
+              </MenuItem>
+            </PopoverMenu>
+          </div>
         ) : (
           isLast && (
             // Most are sent before anybody could read this
