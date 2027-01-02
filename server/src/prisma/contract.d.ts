@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2d80778ef8a2a2bde4a100d06d05c6a2499012cc2a7fda12ce0493bb9938d881'>;
+  StorageHashBase<'a3fe3cf4ac7306f71113e90ced4cd6e70ae6476169316f3cc5446d9319ac5a6e'>;
 export type ExecutionHash =
   ExecutionHashBase<'564d61a6e84b7c3c9e4e3b5b5f514a712fcb3bddf45725b5fb826546116cffc5'>;
 export type ProfileHash =
@@ -430,6 +430,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'meme';
   };
   export type kpoppop_Message = {
+    clientId: FieldOutputTypes['kpoppop']['Message']['clientId'];
     content: FieldOutputTypes['kpoppop']['Message']['content'];
     convId: FieldOutputTypes['kpoppop']['Message']['convId'];
     createdAt: FieldOutputTypes['kpoppop']['Message']['createdAt'];
@@ -993,6 +994,12 @@ type ContractBase = Omit<
             };
             readonly Message: {
               columns: {
+                readonly clientId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly content: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1067,6 +1074,11 @@ type ContractBase = Omit<
                   readonly name: 'Message_recipientId_read_idx';
                   readonly columns: readonly ['recipientId', 'read'];
                   readonly unique: false;
+                },
+                {
+                  readonly name: 'Message_userId_clientId_key';
+                  readonly columns: readonly ['userId', 'clientId'];
+                  readonly unique: true;
                 },
               ];
               foreignKeys: readonly [
@@ -2219,6 +2231,10 @@ type ContractBase = Omit<
           };
           readonly Message: {
             readonly fields: {
+              readonly clientId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
               readonly content: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -2297,6 +2313,7 @@ type ContractBase = Omit<
               readonly table: 'Message';
               readonly namespaceId: 'kpoppop';
               readonly fields: {
+                readonly clientId: { readonly column: 'clientId' };
                 readonly content: { readonly column: 'content' };
                 readonly convId: { readonly column: 'convId' };
                 readonly createdAt: { readonly column: 'createdAt' };

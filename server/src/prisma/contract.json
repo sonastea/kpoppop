@@ -754,6 +754,13 @@
           },
           "Message": {
             "fields": {
+              "clientId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "content": {
                 "nullable": false,
                 "type": {
@@ -863,6 +870,9 @@
             },
             "storage": {
               "fields": {
+                "clientId": {
+                  "column": "clientId"
+                },
                 "content": {
                   "column": "content"
                 },
@@ -2253,6 +2263,11 @@
             },
             "Message": {
               "columns": {
+                "clientId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
                 "content": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -2354,6 +2369,9 @@
                   }
                 },
                 {
+                  "index": {
+                    "name": "Message_userId_clientId_key"
+                  },
                   "onDelete": "restrict",
                   "onUpdate": "cascade",
                   "source": {
@@ -2388,6 +2406,14 @@
                   ],
                   "name": "Message_recipientId_read_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "clientId"
+                  ],
+                  "name": "Message_userId_clientId_key",
+                  "unique": true
                 }
               ],
               "primaryKey": {
@@ -3117,7 +3143,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2d80778ef8a2a2bde4a100d06d05c6a2499012cc2a7fda12ce0493bb9938d881"
+    "storageHash": "a3fe3cf4ac7306f71113e90ced4cd6e70ae6476169316f3cc5446d9319ac5a6e"
   },
   "execution": {
     "executionHash": "564d61a6e84b7c3c9e4e3b5b5f514a712fcb3bddf45725b5fb826546116cffc5",

@@ -1,0 +1,111 @@
+[
+  {
+    "id": "column.kpoppop.Message.clientId",
+    "label": "Add column \"clientId\" to \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "column",
+        "name": "clientId",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"clientId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "kpoppop",
+          "Message",
+          "clientId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"clientId\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"clientId\"",
+        "sql": "ALTER TABLE \"kpoppop\".\"Message\" ADD COLUMN \"clientId\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"clientId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "kpoppop",
+          "Message",
+          "clientId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"clientId\" on \"Message\""
+        }
+      },
+      {
+        "description": "verify column \"clientId\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "kpoppop",
+          "Message",
+          "clientId",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Message.Message_userId_clientId_key",
+    "label": "Create index \"Message_userId_clientId_key\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "kpoppop",
+        "objectType": "index",
+        "name": "Message_userId_clientId_key",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Message_userId_clientId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message_userId_clientId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Message_userId_clientId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Message_userId_clientId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"Message_userId_clientId_key\" ON \"kpoppop\".\"Message\" (\"userId\", \"clientId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Message_userId_clientId_key\" exists on \"Message\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"kpoppop\".\"Message_userId_clientId_key\"",
+          "i",
+          "I",
+          "\"kpoppop\".\"Message\"",
+          "btree",
+          "[\"userId\",\"clientId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  }
+]

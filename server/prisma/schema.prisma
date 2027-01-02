@@ -179,7 +179,10 @@ model Message {
   recipient   User?         @relation("MessagesForUser", fields: [recipientId], references: [id])
   recipientId Int
   read        Boolean       @default(false)
+  /// Chosen by whoever sends it, so that trying again doesn't save it twice. Older ones have none.
+  clientId    String?       @db.Uuid
 
+  @@unique([userId, clientId])
   @@index([recipientId, read])
   @@index([convId, createdAt])
   @@schema("kpoppop")
