@@ -5,10 +5,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { DiscordUser as User } from 'passport-discord-auth';
-import { Prisma } from '@prisma/client';
+import { and } from '@prisma/orm-postgres/orm-client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/database/prisma.service';
-import { isPrismaError, messageOf } from 'src/errors';
+import { isTaken, messageOf, orNotFound } from 'src/errors';
 
 const LOG_IN_AGAIN = 'Log in with Discord again.';
 
@@ -27,30 +27,20 @@ export class DiscordAuthService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async findOne(where: Prisma.DiscordUserWhereUniqueInput) {
-    const found = await this.prisma.discordUser.findUnique({
-      where,
-      select: {
-        discordId: true,
-        user: {
-          select: {
-            id: true,
-            username: true,
-            displayname: true,
-            role: true,
-            photo: true,
-          },
-        },
-      },
-    });
+  async findOne(discordId?: string) {
+    if (!discordId) return null;
+    const found = await this.prisma.models.DiscordUser.where({ discordId })
+      .select('discordId')
+      .include('user', (user) => user.select('id', 'username', 'displayname', 'role', 'photo'))
+      .first();
     return found && { discordId: found.discordId, ...found.user };
   }
 
   async findOneWithCredentials(discordId: string) {
-    const account = await this.prisma.discordUser.findUnique({
-      where: { discordId },
-      select: { accessToken: true, user: { select: { id: true } } },
-    });
+    const account = await this.prisma.models.DiscordUser.where({ discordId })
+      .select('accessToken')
+      .include('user', (user) => user.select('id'))
+      .first();
     if (!account) throw new ForbiddenException(LOG_IN_AGAIN);
     return account;
   }
@@ -64,20 +54,27 @@ export class DiscordAuthService {
     accessToken: string;
     refreshToken: string | null;
   }) {
-    const { discordId } = data;
-    return this.prisma.discordUser.upsert({ where: { discordId }, create: data, update: data });
+    return this.prisma.models.DiscordUser.upsert({
+      create: data,
+      update: data,
+      conflictOn: ['discordId'],
+    });
   }
 
   async createLocalUserAndConnect(data: { username: string; email: string }, discordId: string) {
     try {
-      return await this.prisma.discordUser.update({
+      return await this.prisma.transaction(async ({ DiscordUser, User }) => {
         // Not when it has a user already, who would be left without it
-        where: { discordId, user: null },
-        data: { user: { create: data } },
-        select: { discordId: true, userId: true },
+        const { id } = orNotFound(
+          await DiscordUser.where({ discordId, userId: null }).select('id').forUpdate().first()
+        );
+        const { id: userId } = await User.select('id').create(data);
+        return orNotFound(
+          await DiscordUser.where({ id }).select('discordId', 'userId').updateFirst({ userId })
+        );
       });
     } catch (err) {
-      if (!isPrismaError(err, 'P2002')) throw err;
+      if (!isTaken(err)) throw err;
       return { errors: { User: 'The username and/or email is already taken.' } };
     }
   }
@@ -92,36 +89,32 @@ export class DiscordAuthService {
     discordId: string,
     { password, reset }: { password?: string; reset?: boolean }
   ): Promise<{ linked: boolean; needsPassword?: true }> {
-    const user = await this.prisma.user.findUnique({
-      where: { ...where, discord: null, status: { not: 'BANNED' } },
-      select: { id: true, password: true },
-    });
+    const user = await this.prisma.models.User.where(where)
+      .where(({ discord, status }) => and(discord.none(), status.neq('BANNED')))
+      .select('id', 'password')
+      .first();
     if (!user) return { linked: false };
     if (user.password && !reset && !(await bcrypt.compare(password ?? '', user.password)))
       return { linked: false, needsPassword: true };
 
     try {
-      await this.prisma.$transaction([
+      return await this.prisma.transaction(async ({ DiscordUser, Session, User }) => {
         // Not when it has a user already, who would be left without it
-        this.prisma.discordUser.update({
-          where: { discordId, user: null },
-          data: { userId: user.id },
-        }),
-        ...(reset
-          ? [
-              this.prisma.user.update({ where: { id: user.id }, data: { password: null } }),
-              // After that, because `PrismaSessionStore` waits for it before it saves another one
-              this.prisma.session.deleteMany({
-                where: { data: { contains: `"passport":{"user":{"id":${user.id}}}` } },
-              }),
-            ]
-          : []),
-      ]);
+        const unlinked = DiscordUser.where({ discordId, userId: null });
+        if (!(await unlinked.updateAndCount({ userId: user.id }))) return { linked: false };
+        if (reset) {
+          await User.where({ id: user.id }).updateAndCount({ password: null });
+          // After that, because `PrismaSessionStore` waits for it before it saves another one
+          await Session.where(({ data }) =>
+            data.like(`%"passport":{"user":{"id":${user.id}}}%`)
+          ).deleteAndCount();
+        }
+        return { linked: true };
+      });
     } catch (err) {
-      if (!isPrismaError(err, 'P2025', 'P2002')) throw err;
+      if (!isTaken(err)) throw err;
       return { linked: false };
     }
-    return { linked: true };
   }
 
   /**
@@ -131,10 +124,10 @@ export class DiscordAuthService {
     email?: string
   ): Promise<{ existing: string; hasPassword: boolean } | { isEmailTaken: true } | null> {
     if (!email) return null;
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      select: { username: true, password: true, status: true, discord: { select: { id: true } } },
-    });
+    const user = await this.prisma.models.User.where({ email })
+      .select('username', 'password', 'status')
+      .include('discord', (discord) => discord.select('id'))
+      .first();
     if (!user) return null;
     if (user.discord || user.status === 'BANNED') return { isEmailTaken: true };
     return { existing: user.username, hasPassword: user.password !== null };

@@ -23,7 +23,7 @@ export class LocalSerializer extends PassportSerializer {
     try {
       const user = await (id
         ? this.userService.findOne({ id })
-        : this.discordService.findOne({ discordId }));
+        : this.discordService.findOne(discordId));
       done(null, user);
     } catch (error) {
       done(error);

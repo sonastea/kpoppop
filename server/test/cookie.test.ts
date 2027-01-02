@@ -22,7 +22,7 @@ test('The cookie is only for us, and only there when it is needed', async () => 
   for (const part of ['Domain=.kpoppop.com', 'HttpOnly', 'Secure', 'SameSite=Lax'])
     expect(cookie).toContain(part);
   expect((await get('/auth/session')).headers['set-cookie']).toBeUndefined();
-  expect(await production.prisma.session.count()).toBe(1);
+  expect(await production.count('Session')).toBe(1);
 
   // Signed with the secret, so nobody can make their own
   const { id } = await production.createUser('korra');
@@ -32,8 +32,8 @@ test('The cookie is only for us, and only there when it is needed', async () => 
     const sid = /s%3A([^.]+)\./.exec(signed)[1];
     const data = JSON.stringify({ cookie: {}, passport: { user: { id } } });
     const expiresAt = new Date(Date.now() + 60_000);
-    await production.prisma.session.deleteMany({ where: { sid } });
-    await production.prisma.session.create({ data: { id: sid, sid, data, expiresAt } });
+    await production.prisma.models.Session.where({ sid }).deleteAndCount();
+    await production.prisma.models.Session.create({ id: sid, sid, data, expiresAt });
     return signed;
   };
   const own = await cookieOf(production.server);

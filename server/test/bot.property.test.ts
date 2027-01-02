@@ -1,3 +1,4 @@
+import { Collection } from '@prisma/orm-postgres/orm-client';
 import { Logger } from '@nestjs/common';
 import { Client } from 'discord.js';
 import { EventEmitter } from 'events';
@@ -369,7 +370,7 @@ describe('Pressing a button', () => {
     return app.createMeme(id, before);
   };
   const stateOf = async (id: number) => {
-    const { active, flagged } = await app.prisma.meme.findUnique({ where: { id } });
+    const { active, flagged } = await app.prisma.models.Meme.first({ id });
     return { active, flagged };
   };
   const BEFORE = { active: true, flagged: true };
@@ -517,7 +518,7 @@ describe('Pressing a button', () => {
 
   test('Says which meme is gone', async () => {
     const { id } = await setUp();
-    await app.prisma.meme.delete({ where: { id } });
+    await app.prisma.models.Meme.where({ id }).deleteFirst();
     const requests = mockDiscord();
     await press(createProcesses(2), packet({ customId: 'DENY', roles: [ROLES.Moderator] }, id));
     const told = requests.map(({ body }) => body.content).filter(Boolean);
@@ -579,7 +580,7 @@ describe('Pressing a button', () => {
     const { id } = await setUp();
     const requests = mockDiscord();
     const isDown = vi
-      .spyOn(app.prisma.meme, 'update')
+      .spyOn(Collection.prototype, 'updateFirst')
       .mockRejectedValue(new Error('Can’t reach the database'));
     await press(createProcesses(1), packet({ customId: 'DENY', roles: [ROLES.Moderator] }, id));
     isDown.mockRestore();

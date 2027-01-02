@@ -1,3 +1,4 @@
+import { Collection } from '@prisma/orm-postgres/orm-client';
 import { Logger } from '@nestjs/common';
 import { CRC32C } from '@google-cloud/storage';
 import { generateKeyPairSync } from 'crypto';
@@ -166,14 +167,14 @@ describe('The detector', () => {
 
         if (expected === 'explicit') {
           expect(status).toBe(422);
-          expect(await app.prisma.meme.count()).toBe(0);
+          expect(await app.count('Meme')).toBe(0);
           expect(stored.size).toBe(0);
           return;
         }
         const isPublic = expected === 'fine' && !flagged;
         expect(status).toBe(201);
         expect(body.flagged).toBe(!isPublic);
-        if (flagged) expect((await app.prisma.meme.findFirst()).active).toBe(false);
+        if (flagged) expect((await app.prisma.models.Meme.first()).active).toBe(false);
         expect(await feed()).toHaveLength(isPublic ? 1 : 0);
         expect((await app.send('get', `/meme/${body.id}`)).body.id).toBe(
           isPublic ? body.id : undefined
@@ -220,7 +221,7 @@ describe('The storage', () => {
         expect(status).toBe(503);
         expect(Logger.prototype.error).toHaveBeenCalled();
         vi.mocked(Logger.prototype.error).mockClear();
-        expect(await app.prisma.meme.count()).toBe(0);
+        expect(await app.count('Meme')).toBe(0);
         expect(await feed()).toEqual([]);
       }),
       { numRuns: 60 }
@@ -245,7 +246,7 @@ describe('The storage', () => {
         .attach('photo', PICTURE, { filename: 'after.png', contentType: 'image/png' })
     );
     expect(status).toBe(503);
-    expect(await app.prisma.user.findUnique({ where: { id: korra.id } })).toEqual(korra);
+    expect(await app.prisma.models.User.first({ id: korra.id })).toEqual(korra);
   });
 
   const filename = fc.oneof(
@@ -270,7 +271,9 @@ describe('The storage', () => {
         async (filename, contentType, kind) => {
           const isMeme = kind === 'meme';
           await app.reset();
-          const korra = await app.createUser('korra', { discord: { create: { discordId: 'k' } } });
+          const korra = await app.createUser('korra', {
+            discord: (discord) => discord.create({ discordId: 'k' }),
+          });
           const stored = mockServers(FINE);
           const { status, body } = isMeme
             ? await upload(korra, { filename, contentType })
@@ -292,7 +295,7 @@ describe('The storage', () => {
           const [name] = stored.keys();
           expect(name).toMatch(new RegExp(`^[\\da-f-]{36}\\.${extension}$`));
           if (isMeme) {
-            const [meme] = await app.prisma.meme.findMany();
+            const [meme] = await app.prisma.models.Meme.all();
             expect(meme).toMatchObject({
               id: body.id,
               authorId: korra.id,
@@ -365,8 +368,8 @@ describe('Too big', () => {
         expect(status).toBe(413);
       }
       expect(stored.size).toBe(0);
-      expect(await app.prisma.meme.count()).toBe(0);
-      expect(await app.prisma.user.findUnique({ where: { id: korra.id } })).toEqual(korra);
+      expect(await app.count('Meme')).toBe(0);
+      expect(await app.prisma.models.User.first({ id: korra.id })).toEqual(korra);
       expect(Logger.prototype.error).not.toHaveBeenCalled();
     }
   );
@@ -421,11 +424,13 @@ test('Closing the page during an upload is not an error of the server', async ()
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(Logger.prototype.error).not.toHaveBeenCalled();
   // Only that, and not everything that goes wrong
-  vi.spyOn(app.prisma.user, 'update').mockRejectedValue(new Error('Can’t reach the database'));
+  const isDown = vi
+    .spyOn(Collection.prototype, 'updateFirst')
+    .mockRejectedValue(new Error('Can’t reach the database'));
   const { status } = await app
     .send('post', '/user/update_profile', { as: korra })
     .field('displayname', 'Korra');
-  vi.mocked(app.prisma.user.update).mockRestore();
+  isDown.mockRestore();
   expect(status).toBe(500);
   expect(Logger.prototype.error).toHaveBeenCalled();
 });

@@ -115,15 +115,19 @@ const setUp = async () => {
   await app.reset();
   const admin = await app.createUser('admin', { role: 'ADMIN' });
   const korra = await app.createUser('korra');
-  const asami = await app.createUser('asami', { discord: { create: { discordId: 'asami' } } });
-  await app.prisma.discordUser.create({ data: { discordId: 'new' } });
+  const asami = await app.createUser('asami', {
+    discord: (discord) => discord.create({ discordId: 'asami' }),
+  });
+  await app.prisma.models.DiscordUser.create({ discordId: 'new' });
   for (const { id: authorId } of [korra, asami]) {
     const { id: memeId } = await app.createMeme(authorId);
-    await app.prisma.comment.create({ data: { memeId, userId: korra.id, text: 'Nice' } });
-    await app.prisma.userMemeLike.create({ data: { memeId, userId: korra.id } });
+    await app.prisma.models.Comment.create({ memeId, userId: korra.id, text: 'Nice' });
+    await app.prisma.models.UserMemeLike.create({ memeId, userId: korra.id });
   }
-  await app.prisma.reportComment.create({
-    data: { commentId: 1, reporterId: asami.id, description: 'spam' },
+  await app.prisma.models.ReportComment.create({
+    commentId: 1,
+    reporterId: asami.id,
+    description: 'spam',
   });
   return {
     nobody: undefined,
@@ -236,7 +240,7 @@ describe('What is stored', () => {
         const change = { as: korra, body: { comment: edited } };
         const { status } = await app.send('put', `/meme/edit/${id}`, change);
         expect(status).toBe(fits(edited) ? 200 : 400);
-        const stored = await app.prisma.comment.findUnique({ where: { id } });
+        const stored = await app.prisma.models.Comment.first({ id });
         expect(stored).toMatchObject(
           fits(edited) ? { text: edited, edited: true } : { text: written, edited: false }
         );
@@ -258,7 +262,7 @@ test('Likes are counted once, no matter how often or how quickly somebody clicks
     fc.asyncProperty(fc.array(action, { maxLength: 8 }), async (actions) => {
       await app.reset();
       const people = [await app.createUser('a'), await app.createUser('b')];
-      await app.createUser('c', { discord: { create: { discordId: 'c' } } });
+      await app.createUser('c', { discord: (discord) => discord.create({ discordId: 'c' }) });
       const sessions = [...people, { discordId: 'c' }];
       const memes = [await app.createMeme(people[0].id), await app.createMeme(people[1].id)];
       const liked = memes.map(() => new Set<number>());
@@ -318,7 +322,7 @@ test('Authors can always delete a comment, and what was reported is kept', async
 
         const { body } = await app.send('get', `/meme/${memeId}`);
         expect(body.comments.map(({ id }) => id)).toEqual(left);
-        expect(await app.prisma.reportComment.count()).toBe(
+        expect(await app.count('ReportComment')).toBe(
           comments.filter(({ isReported }) => isReported).length
         );
       }

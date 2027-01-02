@@ -22,7 +22,6 @@ import {
 } from '@nestjs/common';
 import { FileFieldsInterceptor, NoFilesInterceptor } from '@nestjs/platform-express';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { UserId, UserIdOrNobody } from 'src/auth/decorators/current-user.decorator';
 import { Roles } from 'src/auth/decorators/roles.decorator';
@@ -38,7 +37,7 @@ import { sessionCookie } from 'src/sessions';
 import { storeImage } from 'src/storage/store-image';
 import { uploadOptions } from 'src/storage/upload-options';
 import { body, id, name, text } from 'src/validation';
-import { UserService } from './user.service';
+import { UserKey, UserService } from './user.service';
 
 const RegisterBody = body({
   username: name.required(),
@@ -59,7 +58,8 @@ const UserBody = body({ username: text, userId: id }).or('username', 'userId');
 
 type UserQuery = { username?: string; userId?: number };
 
-const ModeratedUser = { id: true, username: true, status: true } satisfies Prisma.UserSelect;
+/** One of them is always there, see `UserBody`. */
+const keyOf = ({ username, userId }: UserQuery) => ({ username, id: userId }) as UserKey;
 
 @Controller('user')
 @UseGuards(ThrottlerGuard)
@@ -260,42 +260,42 @@ export class UserController {
   @Roles(['ADMIN'])
   @SkipThrottle()
   @Put('mod_user')
-  modUser(@Body({ schema: UserBody }) { username, userId }: UserQuery) {
-    const where = { username, id: userId };
-    return this.userService.updateUser(where, { role: 'MODERATOR' }, ModeratedUser);
+  modUser(@Body({ schema: UserBody }) query: UserQuery) {
+    const where = keyOf(query);
+    return this.userService.updateUser(where, { role: 'MODERATOR' });
   }
 
   @UseGuards(SessionGuard, RolesGuard)
   @Roles(['ADMIN'])
   @SkipThrottle()
   @Put('unmod_user')
-  unmodUser(@Body({ schema: UserBody }) { username, userId }: UserQuery) {
-    const where = { username, id: userId };
-    return this.userService.updateUser(where, { role: 'USER' }, ModeratedUser);
+  unmodUser(@Body({ schema: UserBody }) query: UserQuery) {
+    const where = keyOf(query);
+    return this.userService.updateUser(where, { role: 'USER' });
   }
 
   @UseGuards(SessionGuard, RolesGuard)
   @Roles(['ADMIN', 'MODERATOR'])
   @SkipThrottle()
   @Put('ban_user')
-  async banUser(@Body({ schema: UserBody }) { username, userId }: UserQuery) {
-    const where = { username, id: userId };
+  async banUser(@Body({ schema: UserBody }) query: UserQuery) {
+    const where = keyOf(query);
     await this.checkCanBan(where);
-    return this.userService.updateUser(where, { status: 'BANNED' }, ModeratedUser);
+    return this.userService.updateUser(where, { status: 'BANNED' });
   }
 
   @UseGuards(SessionGuard, RolesGuard)
   @Roles(['ADMIN', 'MODERATOR'])
   @SkipThrottle()
   @Put('unban_user')
-  async unbanUser(@Body({ schema: UserBody }) { username, userId }: UserQuery) {
-    const where = { username, id: userId };
+  async unbanUser(@Body({ schema: UserBody }) query: UserQuery) {
+    const where = keyOf(query);
     await this.checkCanBan(where);
-    return this.userService.updateUser(where, { status: 'ACTIVE' }, ModeratedUser);
+    return this.userService.updateUser(where, { status: 'ACTIVE' });
   }
 
   /** Throws unless the user exists and isn't an admin. */
-  private async checkCanBan(where: Prisma.UserWhereUniqueInput): Promise<void> {
+  private async checkCanBan(where: UserKey): Promise<void> {
     const suspect = await this.userService.findOne(where);
     if (!suspect) throw new NotFoundException('User not found.');
 

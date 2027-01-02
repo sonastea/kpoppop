@@ -51,15 +51,14 @@ describe('Profiles', () => {
     const other = await app.createUser('other');
     const post = { title: 'Meme', url: 'a.png', resource: 'URL' as const, authorId: korra.id };
     const hidden = { ...post, active: false };
-    await app.prisma.meme.createMany({
-      data: Array.from({ length: 60 }, (_, i) =>
+    await app.prisma.models.Meme.createAndCount(
+      Array.from({ length: 60 }, (_, i) =>
         i % 10 === 0 ? hidden : i % 10 === 1 ? { ...post, authorId: other.id } : post
-      ),
-    });
-    const visible = await app.prisma.meme.findMany({
-      where: { authorId: korra.id, active: true },
-      orderBy: { id: 'desc' },
-    });
+      )
+    );
+    const visible = await app.prisma.models.Meme.where({ authorId: korra.id, active: true })
+      .orderBy(({ id }) => id.desc())
+      .all();
     await app.send('put', `/meme/like/${visible[47].id}`, { as: other });
 
     const { body } = await app.send('get', '/user/korra');
@@ -111,7 +110,7 @@ describe('Profiles', () => {
     const body = { displayname: 'K', role: 'ADMIN', password: 'x', email: 'x@example.com' };
     await app.send('post', '/user/update_profile', { as: korra, body });
 
-    const user = await app.prisma.user.findUnique({ where: { id: korra.id } });
+    const user = await app.prisma.models.User.first({ id: korra.id });
     expect(user).toMatchObject({ role: 'USER', password: 'hash', email: korra.email });
   });
 
@@ -132,7 +131,7 @@ describe('Social links', () => {
     const body = { uuid: added.uuid };
     const deleted = await app.send('delete', '/user/delete_social', { as: korra, body });
     expect(deleted.body).toEqual({ success: true });
-    expect(await app.prisma.socialMedia.count()).toBe(0);
+    expect(await app.count('SocialMedia')).toBe(0);
   });
 
   test.each(['javascript:alert(1)//https://x.com', 'x.com', undefined])(
@@ -142,18 +141,18 @@ describe('Social links', () => {
       const body = { title: 'X', url };
 
       expect((await app.send('put', '/user/add_social', { as: korra, body })).status).toBe(400);
-      expect(await app.prisma.socialMedia.count()).toBe(0);
+      expect(await app.count('SocialMedia')).toBe(0);
     }
   );
 
   test("Can't be deleted by someone else", async () => {
     const korra = await app.createUser('korra');
     const other = await app.createUser('other');
-    const { uuid } = await app.prisma.socialMedia.create({ data: { ...link, userId: korra.id } });
+    const { uuid } = await app.prisma.models.SocialMedia.create({ ...link, userId: korra.id });
     const { body } = await app.send('delete', '/user/delete_social', { as: other, body: { uuid } });
 
     expect(body).toEqual({ success: false });
-    expect(await app.prisma.socialMedia.count()).toBe(1);
+    expect(await app.count('SocialMedia')).toBe(1);
   });
 });
 
@@ -164,15 +163,14 @@ test('A user can be reported', async () => {
   const response = await app.send('post', '/user/report', { as: other, body });
 
   expect(response.body.message).toBe('You successfully reported korra.');
-  expect(await app.prisma.reportUser.findFirst()).toMatchObject({
+  expect(await app.prisma.models.ReportUser.first()).toMatchObject({
     userId: korra.id,
     reporterId: other.id,
   });
 });
 
 describe('Moderating users', () => {
-  const statusOf = async (id: number) =>
-    (await app.prisma.user.findUnique({ where: { id } })).status;
+  const statusOf = async (id: number) => (await app.prisma.models.User.first({ id })).status;
 
   test.each(['username', 'userId'])('Ban and unban by %s', async (by) => {
     const mod = await app.createUser('mod', { role: 'MODERATOR' });
@@ -209,7 +207,7 @@ describe('Moderating users', () => {
   test('Admins can make someone a moderator and undo it', async () => {
     const admin = await app.createUser('admin', { role: 'ADMIN' });
     const korra = await app.createUser('korra');
-    const role = async () => (await app.prisma.user.findUnique({ where: { id: korra.id } })).role;
+    const role = async () => (await app.prisma.models.User.first({ id: korra.id })).role;
 
     await app.send('put', '/user/mod_user', { as: admin, body: { username: 'korra' } });
     expect(await role()).toBe('MODERATOR');
@@ -241,13 +239,12 @@ describe('Messages', () => {
   const setUp = async () => {
     const [korra, asami, bolin] = [
       await app.createUser('korra'),
-      await app.createUser('asami', { discord: { create: { discordId: 'd1' } } }),
+      await app.createUser('asami', { discord: (discord) => discord.create({ discordId: 'd1' }) }),
       await app.createUser('bolin'),
     ];
-    const talk = (a: number, b: number) =>
-      app.prisma.conversation.create({ data: { users: { connect: [{ id: a }, { id: b }] } } });
+    const talk = app.createConversation;
     const say = (convId: string, userId: number, recipientId: number, data = {}) =>
-      app.prisma.message.create({ data: { convId, userId, recipientId, content: 'hi', ...data } });
+      app.prisma.models.Message.create({ convId, userId, recipientId, content: 'hi', ...data });
     return { korra, asami, bolin, talk, say };
   };
 
@@ -260,19 +257,18 @@ describe('Messages', () => {
     await say(second, bolin.id, korra.id);
     await say(second, korra.id, bolin.id);
     // A note to yourself
-    const { convid: own } = await app.prisma.conversation.create({
-      data: { users: { connect: { id: korra.id } } },
-    });
+    const { convid: own } = await app.createConversation(korra.id);
     await say(own, korra.id, korra.id, { fromSelf: true });
 
     expect(await count(korra)).toEqual({ count: 2 });
     expect(await count(bolin)).toEqual({ count: 1 });
 
     // What the chat server does when a conversation is opened
-    await app.prisma.message.updateMany({
-      where: { convId: first, recipientId: korra.id, userId: asami.id },
-      data: { read: true },
-    });
+    await app.prisma.models.Message.where({
+      convId: first,
+      recipientId: korra.id,
+      userId: asami.id,
+    }).updateAndCount({ read: true });
     expect(await count(korra)).toEqual({ count: 1 });
   });
 
@@ -326,11 +322,9 @@ describe('Messages', () => {
 
   test('List notes to yourself', async () => {
     const korra = await app.createUser('korra');
-    const { convid } = await app.prisma.conversation.create({
-      data: { users: { connect: { id: korra.id } } },
-    });
+    const { convid } = await app.createConversation(korra.id);
     const note = { convId: convid, userId: korra.id, recipientId: korra.id, fromSelf: true };
-    await app.prisma.message.create({ data: { ...note, content: 'note' } });
+    await app.prisma.models.Message.create({ ...note, content: 'note' });
 
     expect(await recent(korra)).toMatchObject([{ id: korra.id, convid, unread: 0 }]);
   });
@@ -354,11 +348,13 @@ describe('Messages', () => {
         );
         // Both of these have to agree
         for (const message of body) {
-          const others = { convId: convid, id: { gt: message.id } };
-          await app.prisma.message.updateMany({ where: others, data: { convId: null } });
+          await app.prisma.models.Message.where({ convId: convid })
+            .where(({ id }) => id.gt(BigInt(message.id)))
+            .updateAndCount({ convId: null });
           expect((await recent(as))[0].messages).toEqual([message]);
-          const all = { convId: null };
-          await app.prisma.message.updateMany({ where: all, data: { convId: convid } });
+          await app.prisma.models.Message.where({ convId: null }).updateAndCount({
+            convId: convid,
+          });
         }
         return body.map(({ read }) => read);
       };
@@ -394,7 +390,7 @@ describe('Messages', () => {
       expect((await show(undefined, korra)).status).toBe(400);
       expect((await show('maybe', korra)).status).toBe(400);
       await show(false, korra);
-      const users = await app.prisma.user.findMany({ orderBy: { id: 'asc' } });
+      const users = await app.prisma.models.User.orderBy(({ id }) => id.asc()).all();
       expect(users.map(({ id, showSeen }) => [id, showSeen])).toEqual([
         [korra.id, false],
         [asami.id, true],
@@ -420,19 +416,18 @@ describe('Messages', () => {
     const setUpHistory = async (length: number, sameTime = 1) => {
       const { korra, asami, bolin, talk } = await setUp();
       const { convid } = await talk(korra.id, asami.id);
-      await app.prisma.message.createMany({
-        data: Array.from({ length }, (_, i) => ({
+      await app.prisma.models.Message.createAndCount(
+        Array.from({ length }, (_, i) => ({
           convId: convid,
           userId: asami.id,
           recipientId: korra.id,
           content: `${i}`,
           createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, Math.floor(i / sameTime))),
-        })),
-      });
-      const messages = await app.prisma.message.findMany({
-        where: { convId: convid },
-        orderBy: { id: 'asc' },
-      });
+        }))
+      );
+      const messages = await app.prisma.models.Message.where({ convId: convid })
+        .orderBy(({ id }) => id.asc())
+        .all();
       return { korra, asami, bolin, talk, convid, ids: messages.map(({ id }) => Number(id)) };
     };
 
@@ -478,14 +473,12 @@ describe('Messages', () => {
 
     test('Order by time first, also when the ids are in another order', async () => {
       const { korra, asami, convid, ids } = await setUpHistory(3);
-      const { id } = await app.prisma.message.create({
-        data: {
-          convId: convid,
-          userId: asami.id,
-          recipientId: korra.id,
-          content: 'late',
-          createdAt: new Date(Date.UTC(2025, 0, 1)),
-        },
+      const { id } = await app.prisma.models.Message.create({
+        convId: convid,
+        userId: asami.id,
+        recipientId: korra.id,
+        content: 'late',
+        createdAt: new Date(Date.UTC(2025, 0, 1)),
       });
       const { body } = await older(convid, ids[1], korra);
       expect(body.map(({ id }) => id)).toEqual([Number(id), ids[0]]);
@@ -528,7 +521,7 @@ describe('Messages', () => {
     test("Can't be seen when logged out or banned", async () => {
       const { korra, convid, ids } = await setUpHistory(3);
       expect((await older(convid, ids[2])).status).toBe(403);
-      await app.prisma.user.update({ where: { id: korra.id }, data: { status: 'BANNED' } });
+      await app.prisma.models.User.where({ id: korra.id }).updateFirst({ status: 'BANNED' });
       expect((await older(convid, ids[2], korra)).status).toBe(403);
     });
   });

@@ -18,7 +18,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await app.reset();
-  await app.prisma.discordUser.deleteMany();
+  await app.empty('DiscordUser');
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
 });
 afterAll(async () => {
@@ -92,11 +92,13 @@ describe('Coming back from Discord', () => {
       mockDiscord({ token: json({ access_token: `token${i}`, refresh_token: `refresh${i}` }) });
       const { status, headers } = await logInWithDiscord(visit);
       expect([status, headers.location]).toEqual([302, HOME]);
-      const [session] = await app.prisma.session.findMany({ orderBy: { expiresAt: 'desc' } });
+      const [session] = await app.prisma.models.Session.orderBy(({ expiresAt }) =>
+        expiresAt.desc()
+      ).all();
       expect(+session.expiresAt - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);
       expect(await sessionOf(visit)).toEqual({ discordId: '80085' });
     }
-    expect(await app.prisma.discordUser.findMany()).toMatchObject([
+    expect(await app.prisma.models.DiscordUser.all()).toMatchObject([
       { discordId: '80085', accessToken: 'token1', refreshToken: 'refresh1' },
     ]);
   });
@@ -184,7 +186,7 @@ describe('Coming back from Discord', () => {
             302,
             isGood ? HOME : isDenied ? LOGIN : FAILED,
           ]);
-          const accounts = await app.prisma.discordUser.findMany();
+          const accounts = await app.prisma.models.DiscordUser.all();
           expect(accounts.map(({ discordId }) => discordId)).toEqual(isGood ? ['80085'] : []);
           expect(await sessionOf(visit)).toEqual(
             isGood ? { discordId: '80085' } : { message: 'Invalid session.' }
@@ -298,7 +300,7 @@ describe('Coming back from Discord', () => {
       expect((await visit('get', link)).headers.location).toBe(LOGIN);
       expect(await sessionOf(visit)).toEqual({ message: 'Invalid session.' });
     }
-    expect(await app.prisma.discordUser.count()).toBe(0);
+    expect(await app.count('DiscordUser')).toBe(0);
     expect(Logger.prototype.error).not.toHaveBeenCalled();
 
     // And only once
@@ -331,7 +333,7 @@ describe('Choosing an account', () => {
     return visit;
   };
   const isLinked = async () =>
-    (await app.prisma.discordUser.findMany()).some(({ userId }) => userId !== null);
+    (await app.prisma.models.DiscordUser.all()).some(({ userId }) => userId !== null);
 
   test('Never links when Discord does not say that the email is theirs', async () => {
     const weird = fc.constantFrom<unknown>(undefined, null, 'false', 'true', 1, {}, [true], false);
@@ -358,7 +360,7 @@ describe('Choosing an account', () => {
     const visit = await logIn();
     await fc.assert(
       fc.asyncProperty(profile, async (profile) => {
-        await app.prisma.discordUser.updateMany({ data: { userId: null } });
+        await app.exec('UPDATE "kpoppop"."DiscordUser" SET "userId" = NULL');
         mockDiscord({ profile });
         const linked = await visit('get', '/auth/discord/linked');
         const link = await visit('put', '/auth/discord/link', { username: 'korra' });
@@ -393,7 +395,7 @@ describe('Choosing an account', () => {
       await app.reset();
       mockDiscord({ token: json({ access_token: 'token', refresh_token }) });
       expect((await logInWithDiscord()).headers.location).toBe(HOME);
-      expect((await app.prisma.discordUser.findFirst()).refreshToken).toBeNull();
+      expect((await app.prisma.models.DiscordUser.first()).refreshToken).toBeNull();
     }
   });
 
@@ -463,14 +465,14 @@ describe('An account that somebody made with your email', () => {
     expect((await thief('post', '/user/login', body)).status).toBe(201);
     expect(await sessionOf(thief)).toMatchObject({ username: 'korra' });
     const others = browser();
-    await app.prisma.user.create({
+    await app.prisma.models.User.create({
       // The id starts the same as that of korra
-      data: { id: 10, username: 'asami', email: 'asami@example.com' },
+      id: 10,
+      username: 'asami',
+      email: 'asami@example.com',
     });
-    await app.prisma.user.update({
-      where: { username: 'asami' },
-      data: { password: (await app.prisma.user.findFirst({ where: { id: 1 } })).password },
-    });
+    const { password } = await app.prisma.models.User.first({ id: 1 });
+    await app.prisma.models.User.where({ username: 'asami' }).updateFirst({ password });
     await others('post', '/user/login', { username: 'asami', password: PASSWORD });
 
     mockDiscord({});
@@ -500,7 +502,7 @@ describe('An account that somebody made with your email', () => {
           ? [400, expect.anything()]
           : [200, { linked: false, needsPassword: true }]
       );
-      expect(await app.prisma.discordUser.findFirst()).toMatchObject({ userId: null });
+      expect(await app.prisma.models.DiscordUser.first()).toMatchObject({ userId: null });
       expect(await canLogIn()).toBe(true);
     }
   );
@@ -562,15 +564,15 @@ describe('An account that somebody made with your email', () => {
     await pending;
     expect(await sessionOf(thief)).toEqual({ message: 'Invalid session.' });
     // The chat server lets in every session that is there
-    const sessions = await app.prisma.session.findMany();
+    const sessions = await app.prisma.models.Session.all();
     expect(sessions.filter(({ data }) => data.includes('"user":{"id":1}'))).toEqual([]);
   });
 
   test('Is not kept by logging in at the same moment', async () => {
     for (let delay = 0; delay < 100; delay += 10) {
       await app.reset();
-      await app.prisma.discordUser.deleteMany();
-      await app.prisma.session.deleteMany();
+      await app.empty('DiscordUser');
+      await app.empty('Session');
       const { you } = await setUp();
       const thief = browser();
       const taking = you('put', '/auth/discord/link', { username: 'korra', reset: true });
@@ -581,7 +583,7 @@ describe('An account that somebody made with your email', () => {
       ]);
       expect((await taking).body).toEqual({ linked: true });
       expect(await sessionOf(thief)).toEqual({ message: 'Invalid session.' });
-      const sessions = await app.prisma.session.findMany();
+      const sessions = await app.prisma.models.Session.all();
       expect(sessions.filter(({ data }) => data.includes('"user":{"id":1}'))).toEqual([]);
     }
   }, 30_000);
@@ -590,7 +592,7 @@ describe('An account that somebody made with your email', () => {
     const { you, thief } = await setUp();
     // In another tab, just before this one
     const { id } = await app.createUser('mako');
-    await app.prisma.discordUser.updateMany({ data: { userId: id } });
+    await app.exec(`UPDATE "kpoppop"."DiscordUser" SET "userId" = ${id}`);
     const body = { username: 'korra', reset: true };
     expect((await you('put', '/auth/discord/link', body)).body).toEqual({ linked: false });
     expect(await canLogIn()).toBe(true);
@@ -599,7 +601,7 @@ describe('An account that somebody made with your email', () => {
 
   test('Is not offered when it is banned, which would ban you too', async () => {
     const { you } = await setUp();
-    await app.prisma.user.updateMany({ data: { status: 'BANNED' } });
+    await app.exec(`UPDATE "kpoppop"."User" SET "status" = 'BANNED'`);
     const { body: linked } = await you('get', '/auth/discord/linked');
     expect(linked).toMatchObject({ isEmailTaken: true });
     expect(linked).not.toHaveProperty('existing');
@@ -627,10 +629,10 @@ describe('An account that somebody made with your email', () => {
 
   test('Goes to who was first, also when that was just now', async () => {
     const { you } = await setUp();
-    const { $transaction } = app.prisma;
-    vi.spyOn(app.prisma, '$transaction').mockImplementationOnce(async (...args: any[]) => {
-      await app.prisma.discordUser.create({ data: { discordId: '80086', userId: 1 } });
-      return ($transaction as any).apply(app.prisma, args);
+    const { transaction } = app.prisma;
+    vi.spyOn(app.prisma, 'transaction').mockImplementationOnce(async (...args: any[]) => {
+      await app.prisma.models.DiscordUser.create({ discordId: '80086', userId: 1 });
+      return (transaction as any).apply(app.prisma, args);
     });
     const body = { username: 'korra', reset: true };
     const response = await you('put', '/auth/discord/link', body);

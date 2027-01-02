@@ -17,10 +17,9 @@ export class SessionGuard implements CanActivate {
 
     // Checked on every request, so a ban also ends existing sessions.
     // There is no user yet while registering with Discord.
-    const user = await this.prisma.user.findFirst({
-      where: whereSessionUser(sessionUser),
-      select: { id: true, role: true, status: true },
-    });
+    const user = await this.prisma.models.User.where(whereSessionUser(sessionUser))
+      .select('id', 'role', 'status')
+      .first();
     if (user?.status === 'BANNED') throw new ForbiddenException(BANNED_MESSAGE);
     // Their account was deleted, or taken over by the owner of its email
     if (sessionUser.id && !user) return false;

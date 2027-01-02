@@ -1,3 +1,4 @@
+import { Collection } from '@prisma/orm-postgres/orm-client';
 import { SessionData } from 'express-session';
 import { PrismaSessionStore } from 'src/store/prisma-session-store';
 import { promisify } from 'util';
@@ -16,14 +17,14 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await app.reset();
-  await app.prisma.session.deleteMany();
+  await app.empty('Session');
 });
 afterAll(() => app.close());
 
 const get = (sid: string) => promisify(store.get.bind(store))(sid) as Promise<SessionData | null>;
 const set = (sid: string, session: object) =>
   promisify(store.set.bind(store))(sid, session as SessionData);
-const saved = () => app.prisma.session.findFirst({ where: { sid: 'sid' } });
+const saved = () => app.prisma.models.Session.first({ sid: 'sid' });
 
 const cookie = { originalMaxAge: WEEK, maxAge: WEEK };
 const passport = { user: { discordId: '80085' } };
@@ -46,16 +47,15 @@ test('Keeps a session the way the chat server reads it', async () => {
   // Again, with something else in it
   await set('sid', { cookie, passport: {} });
   expect((await get('sid')).passport).toEqual({});
-  expect(await app.prisma.session.count()).toBe(1);
+  expect(await app.count('Session')).toBe(1);
 });
 
 test('Only saves that somebody was here when that makes a difference', async () => {
   await set('sid', { cookie, passport });
-  const updateMany = vi.spyOn(app.prisma.session, 'updateMany');
+  const updateMany = vi.spyOn(Collection.prototype, 'updateAndCount');
   const endsIn = async (time: number) =>
-    app.prisma.session.update({
-      where: { sid: 'sid' },
-      data: { expiresAt: new Date(Date.now() + time) },
+    app.prisma.models.Session.where({ sid: 'sid' }).updateFirst({
+      expiresAt: new Date(Date.now() + time),
     });
 
   await visit();
@@ -74,14 +74,16 @@ test('Only saves that somebody was here when that makes a difference', async () 
 
 test('Does not bring back a session that ended during a request', async () => {
   await set('sid', { cookie, passport });
-  await app.prisma.session.updateMany({ data: { expiresAt: new Date(Date.now() + MINUTE) } });
+  await app.prisma.models.Session.where({ sid: 'sid' }).updateAll({
+    expiresAt: new Date(Date.now() + MINUTE),
+  });
   const session = store.createSession({ sessionID: 'sid' } as any, await get('sid'));
   await promisify(store.destroy.bind(store))('sid');
-  const updateMany = vi.spyOn(app.prisma.session, 'updateMany');
+  const updateMany = vi.spyOn(Collection.prototype, 'updateAndCount');
   session.touch();
   await promisify(store.touch.bind(store))('sid', session);
   expect(updateMany).toHaveBeenCalledTimes(1);
-  expect(await app.prisma.session.count()).toBe(0);
+  expect(await app.count('Session')).toBe(0);
 });
 
 test('Does not save a session again that ended during a request', async () => {
@@ -89,28 +91,32 @@ test('Does not save a session again that ended during a request', async () => {
   const session = store.createSession({ sessionID: 'sid' } as any, await get('sid'));
   await promisify(store.destroy.bind(store))('sid');
   await set('sid', Object.assign(session, { state: 'changed' }));
-  expect(await app.prisma.session.count()).toBe(0);
+  expect(await app.count('Session')).toBe(0);
 
   // Also when it's as new as the request
   const created = { cookie, passport };
   await set('new', created);
   await promisify(store.destroy.bind(store))('new');
   await set('new', created);
-  expect(await app.prisma.session.count()).toBe(0);
+  expect(await app.count('Session')).toBe(0);
 });
 
 test('Does not extend a session that expired during a request', async () => {
   await set('sid', { cookie, passport });
-  await app.prisma.session.updateMany({ data: { expiresAt: new Date(Date.now() + MINUTE) } });
+  await app.prisma.models.Session.where({ sid: 'sid' }).updateAll({
+    expiresAt: new Date(Date.now() + MINUTE),
+  });
   const session = store.createSession({ sessionID: 'sid' } as any, await get('sid'));
-  await app.prisma.session.updateMany({ data: { expiresAt: new Date(Date.now() - 1) } });
+  await app.prisma.models.Session.where({ sid: 'sid' }).updateAll({
+    expiresAt: new Date(Date.now() - 1),
+  });
   session.touch();
   await promisify(store.touch.bind(store))('sid', session);
   expect(await get('sid')).toBeNull();
 
   // Or end it sooner than another request made it
   const later = new Date(Date.now() + 2 * WEEK);
-  await app.prisma.session.updateMany({ data: { expiresAt: later } });
+  await app.prisma.models.Session.where({ sid: 'sid' }).updateAll({ expiresAt: later });
   await promisify(store.touch.bind(store))('sid', session);
   expect((await saved()).expiresAt).toEqual(later);
 });
@@ -118,16 +124,19 @@ test('Does not extend a session that expired during a request', async () => {
 test('Only starts a session of a password when the account has one', async () => {
   const { id } = await app.createUser('korra');
   await set('sid', { cookie, passport: { user: { id } } });
-  expect(await app.prisma.session.count()).toBe(1);
-  await app.prisma.user.update({ where: { id }, data: { password: null } });
+  expect(await app.count('Session')).toBe(1);
+  await app.prisma.models.User.where({ id }).updateFirst({ password: null });
   for (const user of [{ id }, { id: 404 }])
     await expect(set('other', { cookie, passport: { user } })).rejects.toThrow();
-  expect(await app.prisma.session.count()).toBe(1);
+  expect(await app.count('Session')).toBe(1);
 });
 
 const stored = (data: string) =>
-  app.prisma.session.create({
-    data: { id: 'sid', sid: 'sid', data, expiresAt: new Date(Date.now() + WEEK) },
+  app.prisma.models.Session.create({
+    id: 'sid',
+    sid: 'sid',
+    data,
+    expiresAt: new Date(Date.now() + WEEK),
   });
 
 test('Loads what the library before this saved', async () => {
@@ -188,20 +197,19 @@ test('Does not log what is in a session', async () => {
 test('Has nothing for sessions that ended, and deletes only those', async () => {
   await set('sid', { cookie, passport });
   await set('other', { cookie, passport });
-  await app.prisma.session.update({
-    where: { sid: 'sid' },
-    data: { expiresAt: new Date(Date.now() - 1) },
+  await app.prisma.models.Session.where({ sid: 'sid' }).updateFirst({
+    expiresAt: new Date(Date.now() - 1),
   });
   expect(await get('sid')).toBeNull();
   await store.prune();
-  expect(await app.prisma.session.findMany({ select: { sid: true } })).toEqual([{ sid: 'other' }]);
+  expect(await app.prisma.models.Session.select('sid').all()).toEqual([{ sid: 'other' }]);
 });
 
 test('Says when the database is down', async () => {
   const error = new Error('Down');
-  vi.spyOn(app.prisma.session, 'findUnique').mockRejectedValue(error);
-  vi.spyOn(app.prisma.session, 'createMany').mockRejectedValue(error);
-  vi.spyOn(app.prisma.session, 'deleteMany').mockRejectedValue(error);
+  vi.spyOn(Collection.prototype, 'first').mockRejectedValue(error);
+  vi.spyOn(Collection.prototype, 'createAndCount').mockRejectedValue(error);
+  vi.spyOn(Collection.prototype, 'deleteAndCount').mockRejectedValue(error);
   const report = vi.spyOn((store as any).logger, 'error').mockImplementation(() => {});
 
   await expect(get('sid')).rejects.toMatchObject({ status: 503 });

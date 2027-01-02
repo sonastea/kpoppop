@@ -1,5 +1,4 @@
 import * as fc from 'fast-check';
-import { User } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createApp, type TestApp } from './app';
 
@@ -74,9 +73,11 @@ describe('Loading posts', () => {
     const [quiet, popular] = [await app.createMeme(korra.id), await app.createMeme(korra.id)];
     const { id: memeId } = popular;
     const comment = { text: 'Nice', memeId, userId: other.id };
-    await app.prisma.comment.createMany({
-      data: [comment, comment, { ...comment, active: false }],
-    });
+    await app.prisma.models.Comment.createAndCount([
+      comment,
+      comment,
+      { ...comment, active: false },
+    ]);
     await app.send('put', `/meme/like/${memeId}`, { as: other });
 
     const { body } = await app.send('post', '/meme/posts', { body: { cursor: 0 } });
@@ -103,8 +104,9 @@ test.each(['hidden', 'deleted'])(
     const ids: number[] = [];
     for (let i = 0; i < 4; i++) ids.push((await app.createMeme(korra.id)).id);
     const where = { id: ids[2] };
-    if (change === 'hidden') await app.prisma.meme.update({ where, data: { active: false } });
-    else await app.prisma.meme.delete({ where });
+    if (change === 'hidden')
+      await app.prisma.models.Meme.where(where).updateFirst({ active: false });
+    else await app.prisma.models.Meme.where(where).deleteFirst();
 
     const { body } = await app.send('post', '/meme/posts', { body: { cursor: ids[2] } });
     expect(body.map(({ id }) => id)).toEqual([ids[1], ids[0]]);
@@ -120,13 +122,11 @@ describe('Popular posts', () => {
     ];
     const hidden = await app.createMeme(korra.id, { active: false });
     const flagged = await app.createMeme(korra.id, { flagged: true });
-    const like = (memeId: number, user: User) => ({ memeId, userId: user.id });
-    await app.prisma.userMemeLike.createMany({
-      data: [
-        like(one.id, korra),
-        ...[two, hidden, flagged].flatMap(({ id }) => [like(id, korra), like(id, other)]),
-      ],
-    });
+    const like = (memeId: number, user: { id: number }) => ({ memeId, userId: user.id });
+    await app.prisma.models.UserMemeLike.createAndCount([
+      like(one.id, korra),
+      ...[two, hidden, flagged].flatMap(({ id }) => [like(id, korra), like(id, other)]),
+    ]);
 
     const { body } = await app.send('get', '/meme/popular');
     expect(body.map(({ id, likes }) => [id, likes])).toEqual([
@@ -168,8 +168,8 @@ test('The most liked posts are right after any mix of likes and moderation', asy
               await app.send('put', `/meme/toggle/${id}`, { as });
               if (!hidden.delete(id)) hidden.add(id);
             } else {
-              await app.prisma.userMemeLike.deleteMany({ where: { memeId: id } });
-              await app.prisma.meme.delete({ where: { id } });
+              await app.prisma.models.UserMemeLike.where({ memeId: id }).deleteAndCount();
+              await app.prisma.models.Meme.where({ id }).deleteFirst();
               liked.delete(id);
               return;
             }
@@ -208,7 +208,7 @@ describe('Likes', () => {
     // So that the ids of posts and likes aren't the same
     await app.createMeme(korra.id);
     const { id } = await app.createMeme(korra.id);
-    await app.prisma.discordUser.create({ data: { discordId: '80085', userId: other.id } });
+    await app.prisma.models.DiscordUser.create({ discordId: '80085', userId: other.id });
     const liked = async (as?: { id?: number; discordId?: string }) => {
       const { status, text } = await app.send('get', `/meme/liked/${id}`, { as });
       return [status, text];
@@ -230,7 +230,7 @@ describe('Likes', () => {
   test('Are only shown as yours when they are', async () => {
     const { id } = await app.createMeme(korra.id);
     // The one who likes it also uses Discord
-    await app.prisma.discordUser.create({ data: { discordId: '80085', userId: other.id } });
+    await app.prisma.models.DiscordUser.create({ discordId: '80085', userId: other.id });
     await app.send('put', `/meme/like/${id}`, { as: other });
 
     for (const [as, liked] of [
@@ -249,8 +249,7 @@ describe('Likes', () => {
 });
 
 describe('Removing a post', () => {
-  const isActive = async (id: number) =>
-    (await app.prisma.meme.findUnique({ where: { id } })).active;
+  const isActive = async (id: number) => (await app.prisma.models.Meme.first({ id })).active;
 
   test('Hides your own post', async () => {
     const { id } = await app.createMeme(korra.id);
@@ -261,8 +260,8 @@ describe('Removing a post', () => {
   });
 
   test("Doesn't work on someone else's post, however either of you logs in", async () => {
-    await app.prisma.discordUser.create({ data: { discordId: '1', userId: korra.id } });
-    await app.prisma.discordUser.create({ data: { discordId: '2', userId: other.id } });
+    await app.prisma.models.DiscordUser.create({ discordId: '1', userId: korra.id });
+    await app.prisma.models.DiscordUser.create({ discordId: '2', userId: other.id });
     const { id } = await app.createMeme(korra.id);
 
     for (const as of [other, { discordId: '2' }]) {
@@ -291,15 +290,15 @@ describe('Comments', () => {
     const { id: memeId } = await app.createMeme(korra.id);
     const { id: another } = await app.createMeme(korra.id);
     // All at the same time, and some of them hidden or below another post
-    await app.prisma.comment.createMany({
-      data: Array.from({ length: 80 }, (_, i) => ({
+    await app.prisma.models.Comment.createAndCount(
+      Array.from({ length: 80 }, (_, i) => ({
         text: `${i}`,
         userId: other.id,
         memeId: i % 8 === 0 ? another : memeId,
         active: i % 8 !== 1,
         createdAt: new Date(0),
-      })),
-    });
+      }))
+    );
     const expected = Array.from({ length: 80 }, (_, i) => i)
       .filter((i) => i % 8 > 1)
       .map(String)
@@ -317,7 +316,7 @@ describe('Comments', () => {
     expect(await before(next[29].id)).toEqual([]);
 
     // Somebody can delete the last one before the next ones are asked for
-    await app.prisma.comment.delete({ where: { id: last } });
+    await app.prisma.models.Comment.where({ id: last }).deleteFirst();
     expect(await before(last)).toEqual(next);
     expect((await app.send('get', url)).body.comments[0]).toEqual(body.comments[0]);
     for (const wrong of ['', '0', 'abc'])
@@ -327,7 +326,7 @@ describe('Comments', () => {
   test("Can't be seen when the post can't", async () => {
     const { id } = await app.createMeme(korra.id);
     await add(other, id);
-    await app.prisma.meme.update({ where: { id }, data: { active: false } });
+    await app.prisma.models.Meme.where({ id }).updateFirst({ active: false });
     expect((await app.send('get', `/meme/comment/${id}`)).status).toBe(404);
   });
 
@@ -338,12 +337,12 @@ describe('Comments', () => {
 
     await app.send('put', `/meme/edit/${id}`, { as: other, body: edit });
     await app.send('delete', `/meme/delete/${id}`, { as: other });
-    expect(await app.prisma.comment.findUnique({ where: { id } })).toMatchObject({ text: 'Nice' });
+    expect(await app.prisma.models.Comment.first({ id })).toMatchObject({ text: 'Nice' });
 
     const { body } = await app.send('put', `/meme/edit/${id}`, { as: korra, body: edit });
     expect(body).toMatchObject({ id, text: 'Edited', edited: true });
     expect((await app.send('delete', `/meme/delete/${id}`, { as: korra })).body.id).toBeTruthy();
-    expect(await app.prisma.comment.count()).toBe(0);
+    expect(await app.count('Comment')).toBe(0);
   });
 
   test("Aren't counted once a moderator removed them", async () => {
@@ -431,7 +430,7 @@ test('A meme that its author removed is never shown again, whatever moderators d
               ? { active: true, flagged: false }
               : { ...state, active: !state.active };
 
-        expect(await app.prisma.meme.findUnique({ where: { id } })).toMatchObject(state);
+        expect(await app.prisma.models.Meme.first({ id })).toMatchObject(state);
         const { body } = await app.send('get', `/meme/${id}`);
         expect(body.id).toBe(state.active && !state.flagged ? id : undefined);
         if (isRemoved) expect(body).toEqual({});

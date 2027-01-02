@@ -28,7 +28,7 @@ describe('Registering', () => {
     expect(status).toBe(201);
     expect(body).toMatchObject({ username: 'korra', role: 'USER' });
     expect(body).not.toHaveProperty('password');
-    const { password } = await app.prisma.user.findUnique({ where: { username: 'korra' } });
+    const { password } = await app.prisma.models.User.first({ username: 'korra' });
     expect(bcrypt.compareSync('password', password)).toBe(true);
   });
 
@@ -37,7 +37,7 @@ describe('Registering', () => {
       const body = { ...account, recaptcha };
       expect((await app.send('post', '/user/register', { body })).status).toBe(422);
     }
-    expect(await app.prisma.user.count()).toBe(0);
+    expect(await app.count('User')).toBe(0);
   });
 
   test('Says when the username is taken', async () => {
@@ -52,7 +52,7 @@ describe('Registering', () => {
     const body = { ...account, role: 'ADMIN' };
     await app.send('post', '/user/register', { body });
 
-    const user = await app.prisma.user.findUnique({ where: { username: 'korra' } });
+    const user = await app.prisma.models.User.first({ username: 'korra' });
     expect(user?.role ?? 'USER').toBe('USER');
   });
 });
@@ -182,7 +182,7 @@ describe('Being banned', () => {
       role: 'MODERATOR',
       status: 'BANNED',
     });
-    await app.prisma.discordUser.create({ data: { ...discord, userId } });
+    await app.prisma.models.DiscordUser.create({ ...discord, userId });
   });
 
   test('Stops you from logging in, but only tells who knows the password', async () => {
@@ -194,7 +194,7 @@ describe('Being banned', () => {
   });
 
   test('Ends your sessions until you are unbanned', async () => {
-    const korra = await app.prisma.user.findUnique({ where: { username: 'korra' } });
+    const korra = await app.prisma.models.User.first({ username: 'korra' });
 
     for (const as of [korra, discord]) {
       const post = () => app.send('get', '/user/profile/settings', { as });
@@ -204,9 +204,9 @@ describe('Being banned', () => {
       const moderate = { as, body: { username: 'korra' } };
       expect((await app.send('put', '/user/unban_user', moderate)).status).toBe(403);
 
-      await app.prisma.user.update({ where: { id: korra.id }, data: { status: 'ACTIVE' } });
+      await app.prisma.models.User.where({ id: korra.id }).updateFirst({ status: 'ACTIVE' });
       expect((await post()).status).toBe(200);
-      await app.prisma.user.update({ where: { id: korra.id }, data: { status: 'BANNED' } });
+      await app.prisma.models.User.where({ id: korra.id }).updateFirst({ status: 'BANNED' });
     }
   });
 
@@ -216,7 +216,7 @@ describe('Being banned', () => {
     expect((await app.send('post', '/auth/discord/register', { as: discord, body })).status).toBe(
       403
     );
-    expect(await app.prisma.user.count()).toBe(1);
+    expect(await app.count('User')).toBe(1);
   });
 });
 
@@ -230,17 +230,14 @@ describe('Discord', () => {
       .mockImplementation(async () => Response.json({ id: discord.discordId, ...user }));
 
   beforeEach(async () => {
-    await app.prisma.discordUser.create({ data: { ...discord, accessToken: 'token' } });
+    await app.prisma.models.DiscordUser.create({ ...discord, accessToken: 'token' });
   });
 
   test('Registering creates a linked account, without choosing your role', async () => {
     const body = { username: 'korra', email: 'korra@example.com', role: 'ADMIN' };
     await app.send('post', '/auth/discord/register', { as: discord, body });
 
-    const user = await app.prisma.user.findUnique({
-      where: { username: 'korra' },
-      include: { discord: true },
-    });
+    const user = await app.prisma.models.User.include('discord').first({ username: 'korra' });
     expect(user).toMatchObject({ role: 'USER', discord });
   });
 
@@ -263,30 +260,30 @@ describe('Discord', () => {
     const response = await app.send('put', '/auth/discord/link', { as: discord, body });
 
     expect(response.body).toEqual({ linked: false });
-    expect(await app.prisma.discordUser.findFirst({ where: { userId: korra.id } })).toBeNull();
+    expect(await app.prisma.models.DiscordUser.first({ userId: korra.id })).toBeNull();
   });
 
   test('Never takes Discord away from an account that has it', async () => {
     const korra = await app.createUser('korra');
     const asami = await app.createUser('asami');
-    await app.prisma.discordUser.update({ where: discord, data: { userId: asami.id } });
+    await app.prisma.models.DiscordUser.where(discord).updateFirst({ userId: asami.id });
     mockDiscordUser({ email: 'korra@example.com', verified: true });
     const body = { username: 'korra', reset: true };
     const link = () => app.send('put', '/auth/discord/link', { as: discord, body });
     expect((await link()).body).toEqual({ linked: false });
 
     // Or an account away from its Discord
-    await app.prisma.discordUser.update({ where: discord, data: { userId: null } });
-    await app.prisma.discordUser.create({ data: { discordId: 'other', userId: korra.id } });
+    await app.prisma.models.DiscordUser.where(discord).updateFirst({ userId: null });
+    await app.prisma.models.DiscordUser.create({ discordId: 'other', userId: korra.id });
     expect((await link()).body).toEqual({ linked: false });
     const { body: linked } = await app.send('get', '/auth/discord/linked', { as: discord });
     expect(linked).toMatchObject({ isEmailTaken: true });
     // They would think that they're logged in
     expect(linked).not.toHaveProperty('linked');
     expect(linked).not.toHaveProperty('existing');
-    expect(
-      await app.prisma.discordUser.findUnique({ where: { discordId: 'other' } })
-    ).toMatchObject({ userId: korra.id });
+    expect(await app.prisma.models.DiscordUser.first({ discordId: 'other' })).toMatchObject({
+      userId: korra.id,
+    });
   });
 
   test('Ends sessions of a password that the account does not have anymore', async () => {
@@ -295,7 +292,7 @@ describe('Discord', () => {
     const session = () => app.send('get', '/auth/session', { as: korra });
     expect([(await settings()).status, (await session()).body.username]).toEqual([200, 'korra']);
 
-    await app.prisma.user.update({ where: { id: korra.id }, data: { password: null } });
+    await app.prisma.models.User.where({ id: korra.id }).updateFirst({ password: null });
     expect((await settings()).status).toBe(403);
     expect((await session()).body).toEqual({ message: 'Invalid session.' });
   });
@@ -322,7 +319,7 @@ describe('Discord', () => {
     };
     expect((await register('korra')).status).toBe(201);
     expect((await register('asami')).status).toBe(404);
-    expect(await app.prisma.user.count()).toBe(1);
+    expect(await app.count('User')).toBe(1);
   });
 
   test('Is never mistaken for the user with the same id', async () => {

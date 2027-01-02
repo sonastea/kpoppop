@@ -35,8 +35,10 @@ jobs:
           # npm unpacks more than twice as fast when it doesn't write many files at once
           UV_THREADPOOL_SIZE: 1
 
-      - name: Generate the Prisma client
-        run: npx prisma generate
+      - name: Check that the contract is the one of the schema
+        run: |
+          npx prisma contract emit
+          git diff --exit-code src/prisma
 
       - name: Check types
         run: npx tsc --noEmit

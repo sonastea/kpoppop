@@ -18,8 +18,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await app.reset();
-  await app.prisma.session.deleteMany();
-  await app.prisma.discordUser.deleteMany();
+  await app.empty('Session');
+  await app.empty('DiscordUser');
   await app.createUser('korra', { password: bcrypt.hashSync('password', 4) });
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
 });
@@ -60,7 +60,7 @@ test('Logging in ends the session before it, which somebody else could know', as
   expect(await sessionOf(first)).toEqual(INVALID);
   expect(await sessionOf(second)).toMatchObject({ username: 'korra' });
   // The chat server doesn't check whose it is after connecting
-  expect(await app.prisma.session.count()).toBe(1);
+  expect(await app.count('Session')).toBe(1);
 });
 
 test('Logging in twice at once works', async () => {
@@ -80,24 +80,26 @@ test('Logging out is not undone by a request that ends after it', async () => {
   // It would replace the one of who logged in since then
   expect(cookieOf(response)).toBeUndefined();
   expect(await sessionOf(cookie)).toEqual(INVALID);
-  expect(await app.prisma.session.count()).toBe(0);
+  expect(await app.count('Session')).toBe(0);
 });
 
 test('A login that can not be saved fails, and stays that way', async () => {
-  const { $transaction } = app.prisma;
-  const fail = vi.spyOn(app.prisma, '$transaction').mockRejectedValueOnce(new Error('Down'));
+  const { transaction } = app.prisma;
+  const fail = vi.spyOn(app.prisma, 'transaction').mockRejectedValueOnce(new Error('Down'));
   const response = await login();
   expect(response.status).toBe(500);
   expect(cookieOf(response)).toBeUndefined();
-  expect(await app.prisma.session.count()).toBe(0);
+  expect(await app.count('Session')).toBe(0);
 
-  fail.mockImplementation($transaction.bind(app.prisma));
+  fail.mockImplementation(transaction.bind(app.prisma));
   expect((await login()).status).toBe(201);
 });
 
 test('Does not say that you are logged out when it could not look', async () => {
   const cookie = cookieOf(await login());
-  const down = vi.spyOn(app.prisma.session, 'findUnique').mockRejectedValue(new Error('Down'));
+  const down = vi.spyOn(app.prisma.models.Session, 'where').mockImplementation(() => {
+    throw new Error('Down');
+  });
   for (const [method, url] of [
     ['get', '/auth/session'],
     ['get', '/user/profile/settings'],
@@ -114,7 +116,9 @@ test('Does not say that you are logged out when it could not look', async () => 
 
 test('Lets the site read the response when it could not look', async () => {
   const cookie = cookieOf(await login());
-  vi.spyOn(app.prisma.session, 'findUnique').mockRejectedValue(new Error('Down'));
+  vi.spyOn(app.prisma.models.Session, 'where').mockImplementation(() => {
+    throw new Error('Down');
+  });
   const { status, headers } = await send('get', '/auth/session', cookie).set(
     'Origin',
     'https://kpoppop.com'
@@ -136,20 +140,20 @@ test('Logging out late keeps the cookie of who logged in since then', async () =
 
 test('Everybody can log out, also twice or when banned', async () => {
   const cookie = cookieOf(await login());
-  await app.prisma.user.updateMany({ data: { status: 'BANNED' } });
+  await app.exec(`UPDATE "kpoppop"."User" SET "status" = 'BANNED'`);
   const response = await send('post', '/user/logout', cookie).expect(205);
   expect(cookieOf(response)).toBe('connect.sid=');
-  expect(await app.prisma.session.count()).toBe(0);
+  expect(await app.count('Session')).toBe(0);
   await send('post', '/user/logout', cookie).expect(205);
 });
 
 test('Taking over an account ends its sessions, or does nothing', async () => {
   const cookie = cookieOf(await login());
-  await app.prisma.discordUser.create({ data: { discordId: '80085', accessToken: 'token' } });
-  await app.prisma.$executeRawUnsafe(`CREATE FUNCTION fail() RETURNS trigger LANGUAGE plpgsql
+  await app.prisma.models.DiscordUser.create({ discordId: '80085', accessToken: 'token' });
+  await app.exec(`CREATE FUNCTION "kpoppop".fail() RETURNS trigger LANGUAGE plpgsql
     AS $$ BEGIN RAISE 'Down'; END $$`);
-  await app.prisma.$executeRawUnsafe(
-    'CREATE TRIGGER fail BEFORE DELETE ON "Session" EXECUTE FUNCTION fail()'
+  await app.exec(
+    'CREATE TRIGGER fail BEFORE DELETE ON "kpoppop"."Session" EXECUTE FUNCTION "kpoppop".fail()'
   );
   const { DiscordAuthService } = await import('src/auth/discord.service');
   const service = new DiscordAuthService(app.prisma as any);
@@ -160,8 +164,8 @@ test('Taking over an account ends its sessions, or does nothing', async () => {
   await expect(take()).rejects.toThrow('Down');
   expect(await sessionOf(cookie)).toMatchObject({ username: 'korra' });
 
-  await app.prisma.$executeRawUnsafe('DROP FUNCTION fail CASCADE');
+  await app.exec('DROP FUNCTION "kpoppop".fail CASCADE');
   expect(await take()).toEqual({ linked: true });
   expect(await sessionOf(cookie)).toEqual(INVALID);
-  expect(await app.prisma.session.count()).toBe(0);
+  expect(await app.count('Session')).toBe(0);
 });

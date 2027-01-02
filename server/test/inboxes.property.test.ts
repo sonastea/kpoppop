@@ -43,13 +43,16 @@ const setUp = async () => {
   for (const name of ['korra', 'asami', 'bolin', 'mako']) ids.push((await app.createUser(name)).id);
   const [korra, asami, bolin, mako] = ids;
   for (const members of [[korra, asami], [asami, bolin], [bolin, korra], [bolin, mako], [korra]]) {
-    const { convid } = await app.prisma.conversation.create({
-      data: { users: { connect: members.map((id) => ({ id })) } },
-    });
+    const { convid } = await app.createConversation(...members);
     const [userId, recipientId = userId] = members;
     const fromSelf = userId === recipientId;
-    await app.prisma.message.create({
-      data: { convId: convid, userId, recipientId, fromSelf, content: 'hi', read: true },
+    await app.prisma.models.Message.create({
+      convId: convid,
+      userId,
+      recipientId,
+      fromSelf,
+      content: 'hi',
+      read: true,
     });
   }
   return ids;
@@ -134,7 +137,7 @@ test('Changes are saved when the inboxes can’t be cleared', async () => {
       del.mockRejectedValueOnce(new Error('Connection is closed.'));
       await apply(ids, action);
 
-      const saved = await app.prisma.user.findUnique({ where: { id: ids[action.user] } });
+      const saved = await app.prisma.models.User.first({ id: ids[action.user] });
       if (action.type === 'seen') expect(saved?.showSeen).toBe(action.showSeen);
       else expect(saved?.displayname).toBe(action.displayname || null);
       expect(report).toHaveBeenCalledOnce();

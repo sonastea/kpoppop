@@ -27,7 +27,7 @@ export class AuthController {
   async checkUser(@Visitor() { id, discordId }: SessionUser): Promise<object> {
     const user = await (id
       ? this.userService.findOne({ id })
-      : this.discordService.findOne({ discordId }));
+      : this.discordService.findOne(discordId));
     // Their account doesn't exist anymore
     if (!user) throw new UnauthorizedException();
     return user;

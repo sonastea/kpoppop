@@ -15,7 +15,6 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { seconds, SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { MemeResource } from '@prisma/client';
 import Joi from 'joi';
 import { UserId, UserIdOrNobody, Visitor } from 'src/auth/decorators/current-user.decorator';
 import { Roles } from 'src/auth/decorators/roles.decorator';
@@ -61,7 +60,7 @@ export class MemeController {
       title,
       url: photoBaseUrl + (await storeImage(file)),
       ...measureImage(file.buffer),
-      resource: MemeResource.URL,
+      resource: 'URL',
       authorId,
       flagged: flagged || file.flagged,
       active: flagged ? false : file.active,

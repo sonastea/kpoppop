@@ -1,27 +1,29 @@
 import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { Prisma, PrismaClient } from '@prisma/client';
+import type { CreateInput } from '@prisma/orm-postgres/orm-client';
 import { DynamicModule } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
-import { readFileSync } from 'fs';
+import { readFile } from 'fs/promises';
 import type { Redis } from 'ioredis';
-import { PrismaPGlite } from 'pglite-prisma-adapter';
 import { AuthModule } from 'src/auth/auth.module';
 import { CaptchaService } from 'src/auth/captcha.service';
 import { DiscordStrategy } from 'src/auth/strategies/discord.strategy';
-import { PrismaService } from 'src/database/prisma.service';
+import { type Collections, PrismaService } from 'src/database/prisma.service';
 import { configureHttp } from 'src/http';
 import { InboxesService } from 'src/inboxes/inboxes.service';
 import { LimitsService } from 'src/limits/limits.service';
 import { MemeModule } from 'src/meme/meme.module';
+import type { Contract } from 'src/prisma/contract.d';
 import { configureSessions } from 'src/sessions';
 import { UserModule } from 'src/user/user.module';
 import request from 'supertest';
-import { inject } from 'vitest';
+import { inject, vi } from 'vitest';
 
 type SessionUser = { id?: number; discordId?: string };
+type New<Model extends keyof Collections> = CreateInput<Contract, Model, 'kpoppop'>;
 
 /** The real controllers, guards and queries on an in-memory Postgres. */
 export const createApp = async ({
@@ -35,12 +37,11 @@ export const createApp = async ({
   /** What the chat server keeps its inboxes in. */
   redis?: Pick<Redis, 'on' | 'del' | 'disconnect'>;
 } = {}) => {
-  const database = new PGlite();
-  await database.exec(inject('schema'));
-  // Not in the schema, because Prisma doesn't know about triggers
-  const triggers = 'prisma/migrations/20261231030000_count_meme_likes/migration.sql';
-  await database.exec(readFileSync(triggers, 'utf8'));
-  const prisma = new PrismaClient({ adapter: new PrismaPGlite(database) });
+  const database = new PGlite({ loadDataDir: new Blob([await readFile(inject('database'))]) });
+  const connections = new PGLiteSocketServer({ db: database, port: 0, maxConnections: 100 });
+  await connections.start();
+  vi.stubEnv('DATABASE_URL', `postgresql://postgres@${connections.getServerConn()}/postgres`);
+  const prisma = new PrismaService();
 
   /** Takes the place of the modules with everything that is outside of the server. */
   const outside: DynamicModule = {
@@ -95,8 +96,22 @@ export const createApp = async ({
   return {
     prisma,
     server: app.getHttpServer(),
-    close: () => app.close(),
-    reset: () => prisma.$executeRaw`TRUNCATE "User" RESTART IDENTITY CASCADE`,
+    close: async () => {
+      await app.close();
+      await connections.stop();
+      await database.close();
+    },
+    /** Any SQL, which needs the schema in front of each table. */
+    exec: (sql: string) => database.exec(sql),
+    reset: () => database.exec('TRUNCATE "kpoppop"."User" RESTART IDENTITY CASCADE'),
+    /** Delete everything in a table that `reset` leaves alone. */
+    empty: (model: 'DiscordUser' | 'Session') => database.exec(`DELETE FROM "kpoppop"."${model}"`),
+    count: async (model: keyof Collections) => {
+      const { rows } = await database.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM "kpoppop"."${model}"`
+      );
+      return rows[0].total;
+    },
 
     /** Send a request, logged in as `user` when there is one. */
     send: (
@@ -113,20 +128,27 @@ export const createApp = async ({
       return body ? req.send(body) : req;
     },
 
-    createUser: (username: string, data: Partial<Prisma.UserCreateInput> = {}) =>
-      prisma.user.create({
-        data: { username, email: `${username}@example.com`, password: 'hash', ...data },
+    createUser: (username: string, data: Partial<New<'User'>> = {}) =>
+      prisma.models.User.create({
+        username,
+        email: `${username}@example.com`,
+        password: 'hash',
+        ...data,
       }),
 
-    createMeme: (authorId: number, data: Partial<Prisma.MemeUncheckedCreateInput> = {}) =>
-      prisma.meme.create({
-        data: {
-          title: 'Meme',
-          url: 'https://example.com/a.png',
-          resource: 'URL',
-          authorId,
-          ...data,
-        },
+    createMeme: (authorId: number, data: Partial<New<'Meme'>> = {}) =>
+      prisma.models.Meme.create({
+        title: 'Meme',
+        url: 'https://example.com/a.png',
+        resource: 'URL',
+        authorId,
+        ...data,
+      }),
+
+    /** What the chat server does when somebody writes to another person, or themselves. */
+    createConversation: (...ids: number[]) =>
+      prisma.models.Conversation.create({
+        users: (users) => users.connect(ids.map((id) => ({ id }))),
       }),
   };
 };

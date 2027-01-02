@@ -8,7 +8,7 @@ import {
 import { MAX_ID } from 'src/validation';
 
 /**
- * Like `ParseIntPipe`, but only for numbers that can be an ID. Prisma throws for others, which
+ * Like `ParseIntPipe`, but only for numbers that can be an ID. Postgres fails for others, which
  * would be logged as an error of the server, and respond with a 500.
  */
 @Injectable()
