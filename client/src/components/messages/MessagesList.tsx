@@ -3,14 +3,14 @@ import type { MessageProps, OlderStatus } from 'components/user/Messages';
 import useGlideToEnd from 'hooks/useGlideToEnd';
 import { memo, type UIEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dayName } from 'utils/format';
-import { rise } from 'utils/motion';
-import { BUBBLE_DURATION } from './bubble';
+import { moveFrom, rise } from 'utils/motion';
+import { BUBBLE_DURATION, isOnlyEmoji } from './bubble';
 import ChatIntro from './ChatIntro';
 import JumpToLatest from './JumpToLatest';
 import Message from './Message';
 import PendingMessage from './PendingMessage';
 import TypingIndicator from './TypingIndicator';
-import type { Pending } from './usePendingMessages';
+import { hasOwnStatus, type Pending } from './usePendingMessages';
 
 type MessagesListProps = {
   /** Your own id. */
@@ -18,6 +18,8 @@ type MessagesListProps = {
   messages: MessageProps[];
   /** Yours that the server doesn't have yet. */
   pending: Pending[];
+  /** The ids of the messages that the ones that were pending are now, or 0 when that isn't known. */
+  savedAs: Map<number, number>;
   /** The chat server hasn't sent the inbox yet. */
   isPartial: boolean;
   /** Whether there can be messages before these ones, which `onLoadOlder` adds. */
@@ -66,13 +68,19 @@ const findSeen = (user: number | undefined, messages: MessageProps[]) => {
   }
   return -1;
 };
+/** Where everything in the list is. */
+const topsOf = (list: HTMLElement) =>
+  new Map<Element, number>(
+    [...list.children].map((item) => [item, (item as HTMLElement).offsetTop])
+  );
 /** How many messages were added before the one that was first, or -1 when that one is gone. */
 const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =>
   first?.id ? messages.findIndex(({ id }) => id === first.id) : 0;
 
 // Memoized so that typing a message doesn't render the whole conversation on every key
 const MessagesList = memo((props: MessagesListProps) => {
-  const { userId, messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder } = props;
+  const { userId, messages, pending, savedAs, isPartial, hasOlder, olderStatus, onLoadOlder } =
+    props;
   const { name, username, photo, isTyping, onRetry, onDiscard, onFollow } = props;
   const listRef = useRef<HTMLUListElement>(null);
   /** How many older messages aren't shown. Stays the same when a new one comes in. */
@@ -121,6 +129,9 @@ const MessagesList = memo((props: MessagesListProps) => {
     height: number;
     /** How much space there is above the messages, when they don't fill the list. */
     space: number;
+    scrollTop: number;
+    /** Where everything is in the list, only while something can be deleted. */
+    tops?: Map<Element, number>;
     hidden: number;
     isPartial: boolean;
     isTyping: boolean;
@@ -138,6 +149,8 @@ const MessagesList = memo((props: MessagesListProps) => {
     previous.current = {
       height,
       space,
+      scrollTop: list.scrollTop,
+      tops: pending.length ? topsOf(list) : undefined,
       hidden,
       isPartial,
       isTyping,
@@ -159,10 +172,19 @@ const MessagesList = memo((props: MessagesListProps) => {
       const hasStopped = before.isTyping && !isTyping && before.height === height;
       // The list follows its end by itself while that gets closer
       if (!hasStopped) glide();
-      if (before.space > space) rise(list, before.space - space);
+      const isDeleted =
+        pending.length < before.pending.length && before.last === messages[messages.length - 1];
+      if (isDeleted)
+        // What was above it moves down, and what was below it can stay where it is
+        moveFrom(list, (item) => {
+          const top = before.tops?.get(item) ?? item.offsetTop;
+          return top - before.scrollTop - (item.offsetTop - list.scrollTop);
+        });
+      else if (before.space > space) rise(list, before.space - space);
     } else if (hasMoreAbove) {
       list.scrollTop += height - before.height;
     }
+    previous.current.scrollTop = list.scrollTop;
   }, [messages, pending, hidden, isPartial, isTyping]);
 
   // What somebody writes can get higher, and the keyboard of a phone takes space as well
@@ -170,6 +192,8 @@ const MessagesList = memo((props: MessagesListProps) => {
     const list = listRef.current!;
     const observer = new ResizeObserver(() => {
       if (isAtBottom.current && !isGliding()) list.scrollTop = list.scrollHeight;
+      const before = previous.current;
+      if (before?.tops) Object.assign(before, { tops: topsOf(list), scrollTop: list.scrollTop });
     });
     observer.observe(list);
     return () => observer.disconnect();
@@ -203,7 +227,10 @@ const MessagesList = memo((props: MessagesListProps) => {
     previousTop.current = scrollTop;
 
     // It can have changed since the last render, like when the window gets narrower
-    if (previous.current) previous.current.height = heightOf(list);
+    if (previous.current) {
+      previous.current.height = heightOf(list);
+      previous.current.scrollTop = scrollTop;
+    }
     showOlder(list);
   };
 
@@ -215,24 +242,39 @@ const MessagesList = memo((props: MessagesListProps) => {
     glide();
   };
 
-  /** Your messages that the server just confirmed, which are the last ones. */
-  const confirmed = (previous.current?.pending ?? []).filter(
-    (before) => !pending.some(({ id }) => id === before.id)
-  );
-  const confirmedFrom = messages.length - confirmed.length;
+  const lastId = previous.current?.last?.id;
+  const knownUntil = lastId ? messages.findIndex(({ id }) => id === lastId) : -1;
+
+  /** What you were sending that the server just confirmed, by where it is now. */
+  const confirmed = new Map<number, Pending>();
+  const unknown: Pending[] = [];
+  for (const before of previous.current?.pending ?? []) {
+    const savedId = savedAs.get(before.id);
+    // It's still there, or it was deleted
+    if (savedId === undefined || pending.some(({ id }) => id === before.id)) continue;
+    const index = savedId ? messages.findIndex(({ id }) => id === savedId) : -1;
+    if (index >= 0) confirmed.set(index, before);
+    else if (!savedId) unknown.unshift(before);
+  }
+  // Replies can come with them
+  for (let index = messages.length - 1; index > knownUntil && unknown.length; index--) {
+    const { from, content } = messages[index];
+    const match = unknown.findIndex((before) => from === userId && before.content === content);
+    if (match >= 0) confirmed.set(index, unknown.splice(match, 1)[0]);
+  }
 
   // Not what comes with the inbox, and not without ids because those can't be told apart
-  const lastId = previous.current?.isPartial ? 0 : previous.current?.last?.id;
-  const newFrom = lastId ? messages.findIndex(({ id }) => id === lastId) + 1 : 0;
+  const newFrom = previous.current?.isPartial ? 0 : knownUntil + 1;
 
   /** How long ago a message appeared, when that was just now. */
   const ageOf = (index: number, { fromSelf }: MessageProps) => {
+    const before = confirmed.get(index);
     // Yours were already here while they were sending. Notes to yourself slide over instead.
-    if (index >= confirmedFrom) {
-      const age = performance.now() - confirmed[index - confirmedFrom].sentAt;
+    if (before) {
+      const age = performance.now() - before.sentAt;
       return !fromSelf && age < BUBBLE_DURATION ? age : undefined;
     }
-    return !confirmed.length && newFrom > 0 && index >= newFrom ? 0 : undefined;
+    return !confirmed.size && newFrom > 0 && index >= newFrom ? 0 : undefined;
   };
 
   /** What you're sending, as if it was already sent. Nothing moves then once it is. */
@@ -245,6 +287,9 @@ const MessagesList = memo((props: MessagesListProps) => {
     !!before && isBy(userId, before) === isBy(userId, message) && !isPauseBetween(before, message);
   const latest = messages[messages.length - 1];
   const latestSeen = findSeen(userId, messages);
+  /** Whether the next bubble can join it: only emoji have none, and “Seen” would be in between. */
+  const isJoinable = ({ content = '' }: MessageProps, index: number) =>
+    index !== latestSeen && !isOnlyEmoji(content);
 
   const seen = lastSeen
     ? messages.findIndex(
@@ -312,7 +357,8 @@ const MessagesList = memo((props: MessagesListProps) => {
         )}
         {messages.slice(hidden).map((message, i) => {
           const index = hidden + i;
-          const before = messages[index - 1];
+          // Like when it isn't loaded, nobody can see what it would join
+          const before = i > 0 ? messages[index - 1] : undefined;
           const next = messages[index + 1] ?? (pending.length ? sending : undefined);
 
           return (
@@ -324,11 +370,12 @@ const MessagesList = memo((props: MessagesListProps) => {
               photo={photo}
               isMine={isBy(userId, message)}
               day={before && isSameDay(before, message) ? undefined : dayName(message.createdAt)}
-              isContinued={continues(before, message)}
+              isContinued={!!before && continues(before, message) && isJoinable(before, index - 1)}
               isLast={!next || !continues(message, next)}
               showTime={!next || isPauseBetween(message, next)}
               isSeen={index === latestSeen}
-              crossesOver={message.fromSelf && index >= confirmedFrom}
+              wasSending={confirmed.has(index)}
+              crossesOver={message.fromSelf && confirmed.has(index)}
               age={ageOf(index, message)}
             />
           );
@@ -338,7 +385,11 @@ const MessagesList = memo((props: MessagesListProps) => {
             key={`pending-${message.id}`}
             message={message}
             day={index === 0 && !(latest && isSameDay(latest, sending)) ? 'Today' : undefined}
-            isContinued={index > 0 || continues(latest, sending)}
+            isContinued={
+              index > 0
+                ? !hasOwnStatus(pending[index - 1]) && !isOnlyEmoji(pending[index - 1].content)
+                : continues(latest, sending) && isJoinable(latest, messages.length - 1)
+            }
             isLast={index === pending.length - 1}
             onRetry={onRetry}
             onDiscard={onDiscard}

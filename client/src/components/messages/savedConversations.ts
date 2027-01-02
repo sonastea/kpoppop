@@ -83,7 +83,10 @@ export const savePlace = (userId: number, place: Place) => {
 
 const UNSENT_KEY = 'messages-unsent';
 
-export type Unsent = Pick<Pending, 'to' | 'convid' | 'content' | 'status'>;
+export type Unsent = Pick<Pending, 'to' | 'convid' | 'content' | 'status'> & {
+  isSent?: boolean;
+  clientId?: string;
+};
 
 /** Your messages that the server hadn't confirmed yet when the page went away. */
 export const getUnsent = (userId?: number): Unsent[] => {
@@ -99,11 +102,13 @@ export const getUnsent = (userId?: number): Unsent[] => {
 export const saveUnsent = (userId: number, messages: Unsent[]) => {
   try {
     if (messages.length) {
-      const unsent = messages.map(({ to, convid, content, status }) => ({
+      const unsent = messages.map(({ to, convid, content, status, isSent, clientId }) => ({
         to,
         convid,
         content,
         status,
+        isSent,
+        clientId,
       }));
       sessionStorage.setItem(UNSENT_KEY, JSON.stringify({ userId, messages: unsent }));
     } else sessionStorage.removeItem(UNSENT_KEY);

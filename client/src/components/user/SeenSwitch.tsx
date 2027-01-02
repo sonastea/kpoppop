@@ -1,3 +1,5 @@
+import Ellipsis from 'components/Ellipsis';
+
 type SeenSwitchProps = { isOn: boolean; isSaving: boolean; onToggle: () => void };
 
 const SeenSwitch = ({ isOn, isSaving, onToggle }: SeenSwitchProps) => (
@@ -20,7 +22,9 @@ const SeenSwitch = ({ isOn, isSaving, onToggle }: SeenSwitchProps) => (
         </span>
         {isSaving && (
           // Most are saved before anybody could read this
-          <span className="animate-fade text-xs text-muted [animation-delay:300ms]">Saving…</span>
+          <span className="animate-fade text-xs text-muted [animation-delay:300ms]">
+            <Ellipsis>Saving</Ellipsis>
+          </span>
         )}
       </span>
       <span id="show-seen-hint" className="block text-sm font-normal text-pretty text-muted">

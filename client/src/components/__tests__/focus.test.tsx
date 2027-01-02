@@ -413,7 +413,10 @@ describe('Messages', () => {
       const respConvos = { conversations: ids.map(conversation) };
       const event = EventMessage.create({ event: EventType.CONVERSATIONS, respConvos });
       FakeSocket.latest!.onopen?.();
-      FakeSocket.latest!.onmessage!({ data: EventMessage.encode(event).finish() });
+      const respConnect = { content: `{"id": ${me.id}}` };
+      const identity = EventMessage.create({ event: EventType.CONNECT, respConnect });
+      for (const message of [identity, event])
+        FakeSocket.latest!.onmessage!({ data: EventMessage.encode(message).finish() });
     });
   const openInbox = async (ids = [2, 3]) => {
     api['GET /user/messages/recent'] = () => ids.map(conversation);
@@ -435,7 +438,7 @@ describe('Messages', () => {
         await vi.advanceTimersByTimeAsync(30000);
       });
     vi.useRealTimers();
-    expect(await screen.findByText('Your messages won’t load')).toBeInTheDocument();
+    expect(await screen.findByText('Reconnecting…')).toBeInTheDocument();
   };
 
   test('Opening them doesn’t skip the navigation when nothing had the focus', async () => {

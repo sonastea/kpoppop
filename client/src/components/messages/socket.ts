@@ -5,6 +5,7 @@ import { create } from 'zustand';
 type MessagesSocketType = {
   reconnectAttempts: number;
   reconnecting: boolean;
+  /** Once it works. */
   resetAttempts: () => void;
   ws: WebSocket | null;
   connect: () => void;
@@ -17,13 +18,17 @@ type MessagesSocketType = {
 const INITIAL_RECONNECT_INTERVAL = 1000; // 1 second in milliseconds
 const MAX_RECONNECT_INTERVAL = 30000; // 30 seconds in milliseconds
 const MAX_RECONNECT_ATTEMPTS = 10;
+/** How long it can take until there is an inbox. Some connections open and then never do anything. */
+const CONNECT_TIMEOUT = 20000;
 /** How many times it can fail before saying so. */
 export const ATTEMPTS_UNTIL_NOTICE = 3;
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+let deadline: ReturnType<typeof setTimeout> | undefined;
 
 const disconnect = (ws: WebSocket | null) => {
   clearTimeout(timer);
+  clearTimeout(deadline);
   if (!ws) return;
   // One that never connected fails when it's closed, which isn't a reason to connect again
   ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
@@ -39,6 +44,8 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
     const ws = new WebSocket(MESSAGES_WS_URL);
     ws.binaryType = 'arraybuffer';
     set({ ws });
+    clearTimeout(deadline);
+    deadline = setTimeout(() => get().reconnect(), CONNECT_TIMEOUT);
   },
 
   close: () => {
@@ -86,7 +93,10 @@ const MessagesSocket = create<MessagesSocketType>((set, get) => ({
     connect();
   },
 
-  resetAttempts: () => set({ reconnectAttempts: 0, reconnecting: false }),
+  resetAttempts: () => {
+    clearTimeout(deadline);
+    set({ reconnectAttempts: 0, reconnecting: false });
+  },
 }));
 
 const send = (ws: WebSocket, event: Partial<EventMessage>) => {

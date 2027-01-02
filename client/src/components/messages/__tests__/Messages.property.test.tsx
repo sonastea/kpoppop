@@ -1,5 +1,9 @@
 import Messages, { type MessageProps } from 'components/user/Messages';
-import { fetchOlderMessages, fetchRecentConversations } from 'components/messages/MessagesAPI';
+import {
+  fetchOlderMessages,
+  fetchRecentConversations,
+  findUserIfExists,
+} from 'components/messages/MessagesAPI';
 import {
   flushConversations,
   getSavedConversations,
@@ -11,7 +15,7 @@ import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { createMemoryRouter, MemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { shortDate } from 'utils/format';
-import { act, fireEvent, render, screen, within } from 'utils/test-utils';
+import { act, cleanup, fireEvent, render, screen, within } from 'utils/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { UserCardProps } from '../UserCard';
 
@@ -19,6 +23,10 @@ vi.mock('components/messages/MessagesAPI');
 vi.mock('components/user/UserAPI');
 
 const ME = 1;
+
+const IT_IS_ME = EventMessage.encode(
+  EventMessage.create({ event: EventType.CONNECT, respConnect: { content: `{"id": ${ME}}` } })
+).finish();
 
 class FakeSocket {
   static latest: FakeSocket;
@@ -29,17 +37,23 @@ class FakeSocket {
   onmessage?: (event: { data: Uint8Array }) => void;
   onclose?: (event: { code: number }) => void;
   onopen?: () => void;
+  /** How often it still has to say who the session belongs to, which it does before the rest. */
+  unanswered = 1;
 
   constructor() {
     FakeSocket.latest = this;
   }
   send(data: Uint8Array) {
     // Chat messages are sent as is, and start with another byte than events
-    if (data[0] === 8) this.sent.push(EventMessage.decode(data));
-    else this.raw.push(data);
+    if (data[0] === 8) {
+      const event = EventMessage.decode(data);
+      this.sent.push(event);
+      if (event.event === EventType.CONNECT) this.unanswered++;
+    } else this.raw.push(data);
   }
   close() {}
   receive(data: Uint8Array) {
+    for (; this.unanswered; this.unanswered--) act(() => this.onmessage?.({ data: IT_IS_ME }));
     act(() => this.onmessage?.({ data }));
   }
 }
@@ -53,7 +67,8 @@ const idOf = (key: string) => {
 
 const message = (user: number, fromSelf: boolean, content: string, day: number) =>
   ({
-    id: idOf([user, fromSelf, content, day].join()),
+    // Later ones are higher, like in the database
+    id: day * 1_000_000 + idOf([user, fromSelf, content, day].join()),
     convid: `c${user}`,
     from: fromSelf ? ME : user,
     to: fromSelf ? user : ME,
@@ -90,7 +105,7 @@ const markedAsRead = () =>
 
 /** The chat server has marked everything in it as read. */
 const confirmRead = (user: number) => {
-  const respRead = { convid: `c${user}`, to: ME, from: user, unread: 0, read: true };
+  const respRead = { convid: `c${user}`, to: ME, from: user, unread: 0, read: true, lastId: 0 };
   receiveEvent({ event: EventType.MARK_AS_READ, respRead });
 };
 const receiveEvent = (event: Partial<EventMessage>) =>
@@ -137,8 +152,11 @@ test('Cards show the latest message, and only the open chat is marked as read', 
           EventMessage.encode({ event: EventType.CONVERSATIONS, respConvos }).finish()
         );
         if (openUser) fireEvent.click(card(openUser));
-        const read = { convid: `c${openUser}`, to: ME, from: openUser };
-        const expectedRead = openUser ? [read] : [];
+        const readUpTo = (lastId: number) => ({
+          ...{ convid: `c${openUser}`, to: ME, from: openUser },
+          lastId,
+        });
+        const expectedRead = openUser ? [readUpTo(conversation(openUser).messages[0].id)] : [];
         expect(markedAsRead()).toEqual(expectedRead);
         if (openUser) confirmRead(openUser);
 
@@ -147,7 +165,7 @@ test('Cards show the latest message, and only the open chat is marked as read', 
           const latest = message(user, fromSelf, `message ${index}`, index + 2);
           FakeSocket.latest.receive(Message.encode(latest).finish());
 
-          if (!fromSelf && user === openUser) expectedRead.push(read);
+          if (!fromSelf && user === openUser) expectedRead.push(readUpTo(latest.id));
           expect(markedAsRead()).toEqual(expectedRead);
 
           if (fromSelf) unread.set(user, 0);
@@ -162,6 +180,14 @@ test('Cards show the latest message, and only the open chat is marked as read', 
     )
   );
 });
+
+const setReducedMotion = (isReduced: boolean) => {
+  const original = window.matchMedia;
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...original(query),
+    matches: /reduced-motion/.test(query) ? isReduced : original(query).matches,
+  }));
+};
 
 /** Opens the inbox with these conversations. */
 const openInbox = (users: number[]) => {
@@ -219,8 +245,7 @@ test('A message shows right away, is sent once, and keeps what is written after 
 });
 
 test.each([true, false])('Notes to yourself slide over once, reduced motion: %s', (matches) => {
-  const matchMedia = vi.spyOn(window, 'matchMedia');
-  matchMedia.mockReturnValue({ matches } as MediaQueryList);
+  setReducedMotion(matches);
   const animate = vi.spyOn(Element.prototype, 'animate');
   try {
     openInbox([ME, 2]);
@@ -354,6 +379,195 @@ test('Say so when the chat keeps failing, and let people try again', () => {
   }
 });
 
+describe('Without a connection', () => {
+  const fail = (times: number) => {
+    for (let i = 0; i < times; i++) {
+      const failed = FakeSocket.latest;
+      act(() => failed.onclose?.({ code: 1006 }));
+      // Only until the next attempt, as that one doesn't have forever either
+      for (let second = 0; second < 30 && FakeSocket.latest === failed; second++)
+        act(() => vi.advanceTimersByTime(1000));
+    }
+  };
+  // Not what only screen readers hear about it
+  const bar = (text: string) =>
+    screen.getByText(text, { ignore: '[role=status]' }).closest('.grid-rows-\\[1fr\\]');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    openInbox([2]);
+    fireEvent.click(card(2));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('What was not sent stays on the screen, until it works again', () => {
+    write('hi');
+    pressEnter();
+    fail(1);
+    expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+    fail(3);
+    expect(bar('Reconnecting…')).toBeInTheDocument();
+    expect(screen.getByText('hello from 2', { selector: 'p' })).toBeInTheDocument();
+    expect(unsent()).toHaveLength(1);
+
+    receiveConversations([conversation(2)]);
+    expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(bar('Connected again')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Connected again');
+    act(() => vi.advanceTimersByTime(2000));
+    expect(bar('Connected again')).not.toBeInTheDocument();
+  });
+
+  test('Says so when it stops trying, and tries again when you say so', () => {
+    fail(11);
+    expect(screen.queryByText('Reconnecting…')).not.toBeInTheDocument();
+    expect(bar('Not connected')).toBeInTheDocument();
+    const failed = FakeSocket.latest;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(FakeSocket.latest).not.toBe(failed);
+    expect(bar('Reconnecting…')).toBeInTheDocument();
+  });
+
+  test('What it says is never older than the connection', () => {
+    const says = () => screen.getByRole('status');
+    fail(4);
+    expect(says()).toHaveTextContent('Connection lost. Reconnecting…');
+    receiveConversations([conversation(2)]);
+    expect(bar('Connected again')).toBeInTheDocument();
+    act(() => FakeSocket.latest.onclose?.({ code: 1006 }));
+    expect(bar('Connected again')).not.toBeInTheDocument();
+    expect(says()).toBeEmptyDOMElement();
+    fail(11);
+    expect(says()).toHaveTextContent('Not connected');
+  });
+
+  test('The focus stays where it is, and is never lost with the button', async () => {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom('message', 'username', 'button'),
+        fc.boolean(),
+        (focused, clicks) => {
+          cleanup();
+          openInbox([2]);
+          fireEvent.click(card(2));
+          fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+          fail(4);
+          const button = screen.getByRole('button', { name: 'Try again' });
+          const element = {
+            message: box(),
+            username: screen.getByLabelText('Username'),
+            button,
+          }[focused];
+          act(() => element.focus());
+          if (clicks) fireEvent.click(button);
+          expect(element).toHaveFocus();
+          receiveConversations([conversation(2)]);
+          if (focused === 'button') expect(document.body).not.toHaveFocus();
+          else expect(element).toHaveFocus();
+        }
+      )
+    );
+  });
+
+  test('A username that is being written stays, also without any conversations', () => {
+    cleanup();
+    openInbox([]);
+    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    const username = screen.getByLabelText('Username');
+    fireEvent.change(username, { target: { value: 'nayeon' } });
+    fail(4);
+    expect(username).toBeInTheDocument();
+    receiveConversations([]);
+    expect(screen.getByLabelText('Username')).toBe(username);
+    expect(username).toHaveValue('nayeon');
+  });
+});
+
+test.each(['cancels', 'opens another one'])('Nobody is opened after somebody %s', async (then) => {
+  openInbox([2, 3]);
+  fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'user4' } });
+  let respond = (_: UserCardProps) => {};
+  vi.mocked(findUserIfExists).mockReturnValue(new Promise((resolve) => (respond = resolve)));
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  if (then === 'cancels')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel new conversation' }));
+  else fireEvent.click(card(3));
+  // While the field is still on its way out
+  await act(async () => respond(conversation(4)));
+  expect(screen.queryByRole('heading', { name: 'user4' })).not.toBeInTheDocument();
+  if (then !== 'cancels') expect(box()).toHaveAccessibleName('Message user3');
+  // It can be the same field, when it didn't have the time to go away
+  fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+  expect(screen.getByRole('button', { name: 'Start' })).toHaveAttribute('aria-busy', 'false');
+});
+
+test('Deleting one that was not sent only moves what was above it', async () => {
+  vi.useFakeTimers();
+  setReducedMotion(false);
+  const { ResizeObserver } = window;
+  let resize = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    }
+  );
+  /** How many there is space for, which is less once somebody writes more. */
+  let fits = 10;
+  // At the end of the list, as there are only a few
+  const offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!;
+  Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+    configurable: true,
+    get(this: HTMLElement) {
+      const rows = [...(this.parentElement?.children ?? [])];
+      return (fits - rows.length + rows.indexOf(this)) * HEIGHT;
+    },
+  });
+  try {
+    await fc.assert(
+      fc.property(fc.integer({ min: 1, max: 4 }), fc.nat(), fc.nat(2), (count, seed, lines) => {
+        cleanup();
+        fits = 10;
+        sessionStorage.clear();
+        openInbox([2]);
+        fireEvent.click(card(2));
+        for (let i = 0; i < count; i++) {
+          write(`unsent ${i}`);
+          pressEnter();
+        }
+        act(() => vi.advanceTimersByTime(10000));
+        fits -= lines;
+        resize();
+        const index = seed % count;
+        const row = screen.getByText(`unsent ${index}`).closest('li')!;
+        const rows = [...row.parentElement!.children];
+        const above = rows.slice(0, rows.indexOf(row));
+        const animate = vi.spyOn(Element.prototype, 'animate').mockClear();
+        fireEvent.click(unsent()[index]);
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        expect(animate.mock.contexts).toEqual(above);
+        for (const [keyframes] of animate.mock.calls)
+          expect(keyframes).toMatchObject([{ transform: `translateY(-${HEIGHT}px)` }, {}]);
+      })
+    );
+  } finally {
+    vi.stubGlobal('ResizeObserver', ResizeObserver);
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTop);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  }
+});
+
 describe('A message that the server did not confirm', () => {
   const now = () => new Date().toISOString();
   const history = conversation(2).messages;
@@ -386,6 +600,23 @@ describe('A message that the server did not confirm', () => {
     // Hearing about the same ones again doesn't mean that another one was saved
     receiveConversations([{ ...conversation(2), messages: [...history, saved] }]);
     expect(screen.getAllByText('Sending…')).toHaveLength(1);
+  });
+
+  test('shakes once it fails, and says right away that it is sent again', () => {
+    const shaking = () => document.querySelectorAll('.motion-safe\\:animate-shake');
+    expect(shaking()).toHaveLength(0);
+    act(() => vi.advanceTimersByTime(10000));
+    expect(shaking()).toHaveLength(2);
+    // Not the last one, which doesn't say so the first time
+    pick('Send again');
+    expect(shaking()).toHaveLength(1);
+    expect(screen.getByText('Sending…').closest('p')).not.toHaveClass('[animation-delay:700ms]');
+
+    // Opening the conversation isn't when it failed
+    fireEvent.click(screen.getByRole('button', { name: 'Back to conversations' }));
+    fireEvent.click(card(2));
+    expect(unsent()).toHaveLength(1);
+    expect(shaking()).toHaveLength(0);
   });
 
   test('is only sent again when it was not saved', () => {
@@ -619,7 +850,8 @@ test('Opening a card while connecting does not fail, and marks it as read afterw
 
   FakeSocket.latest.readyState = 1;
   receiveConversations([unread]);
-  expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2 }]);
+  const lastId = unread.messages[0].id;
+  expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2, lastId }]);
 });
 
 test.each(['leaving the page', 'hiding the tab', 'reloading'])('Saves the inbox when %s', (how) => {
@@ -1031,7 +1263,13 @@ describe('Older messages', () => {
           return false;
         }
       }).length;
-    /** Without a connection, so it's sent once there is an inbox to compare with. */
+    /** Sent without hearing about it, and then once more. The first one can have been saved. */
+    const sayAgain = (times = 1) => {
+      say(times);
+      act(() => vi.advanceTimersByTime(10000));
+      for (let i = 0; i < times; i++) pick('Send again');
+    };
+    /** Without a connection, so it's sent once there is one. */
     const sayOffline = (times?: number) => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       act(() => FakeSocket.latest.onclose?.({ code: 1006 }));
@@ -1077,10 +1315,10 @@ describe('Older messages', () => {
 
     test('is only confirmed by one that is new', () => {
       open(range(1, 50));
-      sayOffline(2);
-      reconnect();
+      sayAgain(2);
+      expect(sent()).toBe(2);
       inbox([...range(2, 50), mine(51)]);
-      expect(sent()).toBe(1);
+      expect(sent()).toBe(3);
       expect(screen.getAllByText('Sending…')).toHaveLength(1);
     });
 
@@ -1096,24 +1334,22 @@ describe('Older messages', () => {
 
     test('is up to you when more was said than fits in the inbox', () => {
       open(range(1, 50));
-      sayOffline();
-      reconnect();
+      sayAgain();
       inbox(range(101, 150));
-      expect(sent()).toBe(0);
+      expect(sent()).toBe(1);
       expect(unsent()).toHaveLength(1);
 
       pick('Send again');
       inbox(range(101, 150));
-      expect(sent()).toBe(1);
+      expect(sent()).toBe(2);
     });
 
     test('is still counted while ids are unknown', () => {
       const unknown = (messages: MessageProps[]) => messages.map((m) => ({ ...m, id: 0 }));
       open(unknown([mine(1), ...range(2, 60)]));
-      sayOffline(2);
-      reconnect();
+      sayAgain(2);
       inbox([mine(1), ...range(2, 60), mine(61)]);
-      expect(sent()).toBe(1);
+      expect(sent()).toBe(3);
       expect(screen.getAllByText('Sending…')).toHaveLength(1);
     });
 
@@ -1160,12 +1396,13 @@ describe('Messages only count as read', () => {
     openInbox([2]);
     fireEvent.click(card(2));
     setHidden(true);
-    receiveMessage(from(2, 'anybody there?', 2));
+    const latest = from(2, 'anybody there?', 2);
+    receiveMessage(latest);
     expect(markedAsRead()).toEqual([]);
     isUnread();
 
     setHidden(false);
-    expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2 }]);
+    expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2, lastId: latest.id }]);
     confirmRead(2);
     expect(card(2)).not.toHaveTextContent('unread');
     // There is nothing new
@@ -1178,13 +1415,49 @@ describe('Messages only count as read', () => {
     openInbox([2]);
     fireEvent.click(card(2));
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    receiveMessage(from(2, 'anybody there?', 2));
+    const latest = from(2, 'anybody there?', 2);
+    receiveMessage(latest);
     expect(markedAsRead()).toEqual([]);
     isUnread();
 
     hasFocus.mockReturnValue(true);
     fireEvent(window, new Event('focus'));
-    expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2 }]);
+    expect(markedAsRead()).toEqual([{ convid: 'c2', to: ME, from: 2, lastId: latest.id }]);
+  });
+
+  test('and the others are counted once, whether they come in before the server says so or after', async () => {
+    await fc.assert(
+      fc.property(fc.nat(3), fc.nat(3), fc.nat(3), (read, before, after) => {
+        cleanup();
+        openInbox([2, 3]);
+        const all = Array.from({ length: read + before + after }, (_, i) =>
+          message(2, false, `${i}`, i + 2)
+        );
+        for (const message of all.slice(0, read + before)) receiveMessage(message);
+        // The server already has all of them
+        const respRead = {
+          ...{ convid: 'c2', to: ME, from: 2, read: true, unread: before + after },
+          lastId: all[read - 1]?.id ?? conversation(2).messages[0].id,
+        };
+        receiveEvent({ event: EventType.MARK_AS_READ, respRead });
+        for (const message of all.slice(read + before)) receiveMessage(message);
+        const count = within(card(2)).queryByText('unread')?.previousSibling?.textContent ?? 0;
+        expect(Number(count)).toBe(before + after);
+      })
+    );
+  });
+
+  test('without showing them as unread while the server catches up', () => {
+    openInbox([2]);
+    fireEvent.click(card(2));
+    const messages = [2, 3].map((day) => message(2, false, 'hi', day));
+    messages.forEach(receiveMessage);
+    const respRead = { convid: 'c2', to: ME, from: 2, read: true, unread: 1 };
+    receiveEvent({
+      event: EventType.MARK_AS_READ,
+      respRead: { ...respRead, lastId: messages[0].id },
+    });
+    expect(card(2)).not.toHaveTextContent('unread');
   });
 
   test('once somebody is done reading older ones', () => {
@@ -1205,8 +1478,9 @@ describe('Messages only count as read', () => {
     confirmRead(2);
     scrollTo(listOf(2), 900);
     fireEvent.click(card(3));
-    receiveMessage(message(3, false, 'hey', 2));
-    expect(markedAsRead().slice(1)).toEqual([{ convid: 'c3', to: ME, from: 3 }]);
+    const latest = message(3, false, 'hey', 2);
+    receiveMessage(latest);
+    expect(markedAsRead().slice(1)).toEqual([{ convid: 'c3', to: ME, from: 3, lastId: latest.id }]);
   });
 });
 

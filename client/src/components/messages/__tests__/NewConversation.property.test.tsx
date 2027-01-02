@@ -22,7 +22,7 @@ test('Only the last name that was asked for opens a conversation, however long t
       async (searches, then) => {
         const setRecipient = vi.fn();
         const { unmount } = render(
-          <NewConversation setDrafting={vi.fn()} setRecipient={setRecipient} />
+          <NewConversation isOpen setDrafting={vi.fn()} setRecipient={setRecipient} />
         );
         const type = (value: string) =>
           fireEvent.change(screen.getByLabelText('Username'), { target: { value } });
@@ -41,6 +41,10 @@ test('Only the last name that was asked for opens a conversation, however long t
           type(`user${id}`);
           fireEvent.click(screen.getByRole('button', { name: 'Start' }));
           expect(findUserIfExists).toHaveBeenLastCalledWith(`user${id}`);
+          expect(screen.getByRole('button', { name: 'Start' })).toHaveAttribute(
+            'aria-busy',
+            'true'
+          );
           return { speed, respond };
         });
         if (then === 'types another name') type('somebody else');
@@ -54,6 +58,7 @@ test('Only the last name that was asked for opens a conversation, however long t
           outcome === 'found' ? [[{ id: id + 1, username: `user${id}` }]] : []
         );
         if (then === 'cancels') return;
+        expect(screen.getByRole('button', { name: 'Start' })).toHaveAttribute('aria-busy', 'false');
         const says = {
           found: '',
           missing: 'Nobody has that username.',
@@ -68,7 +73,7 @@ test('Only the last name that was asked for opens a conversation, however long t
 test('Enter only picks a suggestion while writing Korean, and doesn’t search yet', async () => {
   vi.mocked(findUserIfExists).mockReset().mockResolvedValue({ id: 1, username: '트와이스' });
   const setRecipient = vi.fn();
-  render(<NewConversation setDrafting={vi.fn()} setRecipient={setRecipient} />);
+  render(<NewConversation isOpen setDrafting={vi.fn()} setRecipient={setRecipient} />);
   const box = screen.getByLabelText('Username');
   fireEvent.change(box, { target: { value: '트와이스' } });
 

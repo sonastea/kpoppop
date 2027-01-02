@@ -32,13 +32,21 @@ export const fadeIn = (element: HTMLElement) =>
  * these add up, for when the next one comes in before that is done.
  */
 export const rise = (list: HTMLElement, distance: number) => {
+  moveFrom(list, () => distance);
+};
+
+/** Moves what is in a list from where it was, which is as far down from where it is now. */
+export const moveFrom = (list: HTMLElement, distanceOf: (item: HTMLElement) => number) => {
   if (reducesMotion()) return;
-  for (const item of list.children)
-    item.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], {
-      duration: 300,
-      easing: EASE_OUT,
-      composite: 'add',
-    });
+  // All of them first, it would lay out the list for each one otherwise
+  const items = [...list.children].map((item) => [item, distanceOf(item as HTMLElement)] as const);
+  for (const [item, distance] of items)
+    if (distance)
+      item.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], {
+        duration: 300,
+        easing: EASE_OUT,
+        composite: 'add',
+      });
 };
 
 /**

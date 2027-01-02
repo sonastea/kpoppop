@@ -5,6 +5,7 @@ import Avatar from 'components/Avatar';
 import IconSwap from 'components/IconSwap';
 import { mergeHistory, PAGE_SIZE } from 'components/messages/history';
 import { fetchOlderMessages, fetchRecentConversations } from 'components/messages/MessagesAPI';
+import ConnectionBar from 'components/messages/ConnectionBar';
 import MessageInputBox from 'components/messages/MessageInputBox';
 import MessagesList from 'components/messages/MessagesList';
 import MessagesSkeleton, {
@@ -44,7 +45,7 @@ import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { focusPage, isFocusLost } from 'utils/focus';
+import { focusMessageBox, isFocusLost } from 'utils/focus';
 import { hasMouse } from 'utils/pointer';
 
 export type MessageProps = Message;
@@ -77,7 +78,7 @@ type MessagesAction =
   | { type: 'FROM_USER'; message: MessageProps; isRead: boolean }
   | { type: 'SEEN'; convid: string; lastId: number }
   | { type: 'FORGET_SEEN' }
-  | { type: 'MARK_READ_MESSAGES'; convid: string; unread?: number }
+  | { type: 'MARK_READ_MESSAGES'; convid: string; unread: number; lastId: number }
   | { type: 'LOAD_OLDER'; convid: string }
   | { type: 'OLDER_FAILED'; convid: string; before: number }
   | { type: 'PREPEND_MESSAGES'; convid: string; before: number; messages: MessageProps[] };
@@ -99,6 +100,8 @@ const latestTime = ({ messages }: UserCardProps) => Date.parse(messages.slice(-1
 const byLatest = (a: UserCardProps, b: UserCardProps) => latestTime(b) - latestTime(a);
 
 const NO_MESSAGES: MessageProps[] = [];
+
+const CONNECTED_AGAIN = 'Connected again';
 
 const getInitialState = (userId?: number): MessagesState => {
   const saved = getSavedConversations(userId);
@@ -133,7 +136,7 @@ const otherOf = ({ from, to }: MessageProps, userId?: number) => (from === userI
 /** Who the session of the connection belongs to. */
 const connectedAs = (content: string): number | undefined => {
   try {
-    return JSON.parse(content).id;
+    return JSON.parse(content)?.id;
   } catch {
     return undefined;
   }
@@ -183,7 +186,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   /** Whether what is on the screen keeps up with the chat server. */
   const [isLive, setLive] = useState(false);
   const { ws, connect, close: disconnect, reconnect, ...socket } = MessagesSocket();
-  const { resetAttempts, reconnectAttempts, reconnectNow } = socket;
+  const { resetAttempts, reconnectAttempts, reconnecting, reconnectNow } = socket;
   const [state, setState] = useState(() => getInitialState(userId));
   const { recipient, conversations, loaded } = state;
   // Not only state, because messages can come in faster than it renders
@@ -214,17 +217,39 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   /** What screen readers say about a new message. */
   const [announcement, setAnnouncement] = useState('');
 
-  const transmit = ({ convid, to, content }: Pending) => {
-    if (ws?.readyState !== 1 || !user?.id) return;
+  /**
+   * How often the server was asked who the session belongs to, and how often it answered. It does
+   * everything in order, so what comes after an answer is from after it was asked.
+   */
+  const identity = useRef({ asked: 0, answered: 0 });
+  /** The connection that is known to be yours, as the cookie can be of somebody else by now. */
+  const verified = useRef<WebSocket>(undefined);
+
+  const transmit = ({ clientId, convid, to, content }: Pending) => {
+    if (ws?.readyState !== 1 || !user?.id) return false;
     const from = user.id;
     const fromSelf = to === from;
     const createdAt = new Date().toISOString();
     // The server is what gives it an id
-    const message = { id: 0, convid, to, from, content, fromSelf, createdAt, read: false };
+    const message = {
+      id: 0,
+      clientId,
+      convid,
+      to,
+      from,
+      content,
+      fromSelf,
+      createdAt,
+      read: false,
+    };
     ws.send(Message.encode(message).finish() as Uint8Array<ArrayBuffer>);
+    return true;
   };
   const refresh = () => {
-    if (ws?.readyState === 1) sendEvent(ws, EventType.CONVERSATIONS);
+    if (ws?.readyState !== 1) return undefined;
+    sendEvent(ws, EventType.CONNECT);
+    sendEvent(ws, EventType.CONVERSATIONS);
+    return ++identity.current.asked;
   };
   const updateSeen = (isShown: boolean) => {
     // Older messages stay after refreshing, and still have what was seen before
@@ -362,10 +387,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   );
 
   const markAsRead = useCallback(
-    ({ convid, id }: { convid: string; id: number }) => {
+    ({ convid, id }: { convid: string; id: number }, lastId: number) => {
       if (ws?.readyState !== 1) return;
       if (!userId) return;
-      sendEvent(ws, EventType.MARK_AS_READ, { convid, to: userId, from: id });
+      sendEvent(ws, EventType.MARK_AS_READ, { convid, to: userId, from: id, lastId });
     },
     [ws, userId]
   );
@@ -373,7 +398,8 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   /** What was unread when it opened, and what came in while nobody was looking or offline. */
   const readOpenConversation = useCallback(() => {
     const open = findConversation(latest.current);
-    if (open?.unread && isReading()) markAsRead(open);
+    // Not what is saved by now, that isn't on the screen yet
+    if (open?.unread && isReading()) markAsRead(open, open.messages.slice(-1)[0]?.id ?? 0);
   }, [isReading, markAsRead]);
 
   const setFollowing = useCallback(
@@ -399,27 +425,32 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     const handleMessage = (message: MessageProps) => {
       const { recipient, conversations } = latest.current;
       const conversation = conversations.find(({ convid }) => convid === message.convid);
-      // The inbox can already have it. Confirming it again would be about another message that says
-      // the same, which would be lost.
-      if (message.id && conversation?.messages.some(({ id }) => id === message.id)) return;
-
       const isMine = message.from === userId;
+      // The inbox can already have it. Without knowing which one it is, confirming it again would be
+      // about another message that says the same, which would be lost.
+      const isKnown = !!message.id && conversation?.messages.some(({ id }) => id === message.id);
+      if (isMine && (!isKnown || message.clientId)) latestPending.current.confirm(message);
+      if (isKnown) return;
+
       const isRead = !isMine && message.from === recipient?.id && isReading();
-      if (isMine) latestPending.current.confirm(message);
-      else setTypingUser(message.from, false);
+      if (!isMine) setTypingUser(message.from, false);
       if (message.fromSelf) dispatch({ type: 'FROM_SELF', message });
       else dispatch({ type: 'FROM_USER', message, isRead });
       if (!isMine) {
         const name = conversation?.displayname || conversation?.username || message.fromUser;
         setAnnouncement(`${name}: ${message.content}`);
       }
-      if (isRead) markAsRead({ convid: message.convid, id: message.from });
+      if (isRead) markAsRead({ convid: message.convid, id: message.from }, message.id);
       // A message only has the name of who wrote it, and not their username
       if (!conversation && otherOf(message, userId) !== recipient?.id)
         sendEvent(ws, EventType.CONVERSATIONS);
     };
 
+    // What the one before it didn't answer never comes
+    identity.current.answered = identity.current.asked;
+
     ws.onopen = () => {
+      identity.current.asked++;
       sendEvent(ws, EventType.CONNECT);
       sendEvent(ws, EventType.CONVERSATIONS);
     };
@@ -429,6 +460,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       // Events start with their type. Without checking, somebody could write a message that decodes
       // as an event with conversations that don't exist.
       const event = bytes[0] === EVENT_TAG ? tryDecode(EventMessage, bytes) : null;
+
+      // The inbox can come first, also when it's the one of somebody else. What you wrote would be
+      // sent as them.
+      if (verified.current !== ws && event?.event !== EventType.CONNECT) return;
 
       if (!event?.event || event.event === EventType.UNRECOGNIZED) {
         const message = tryDecode(Message, bytes);
@@ -440,7 +475,12 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
         if (id && userId && id !== userId) {
           disconnect();
           reloadAsCurrentUser();
+          return;
         }
+        // It can be anybody's then
+        if (id !== userId) return;
+        verified.current = ws;
+        identity.current.answered++;
       } else if (event.event === EventType.CONVERSATIONS && event.respConvos) {
         const conversations = event.respConvos.conversations as UserCardProps[];
         conversations.sort(byLatest);
@@ -451,7 +491,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
         // messages that aren't new
         const before =
           latest.current.loaded === 'all' ? latest.current.conversations : conversations;
-        latestPending.current.reconcile(before, conversations);
+        latestPending.current.reconcile(before, conversations, identity.current.answered);
         dispatch({ type: 'SET_INITIAL_CONVERSATIONS', conversations });
         // What came in while there was no connection is on the screen now
         readOpenConversation();
@@ -529,12 +569,17 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     pendingMessages.send({ to: recipient.id, convid, content }, isLive);
   };
 
-  const retry = useCallback((id: number) => {
-    // Instead of the button, which goes away
-    document.getElementById('message-input')?.focus();
-    setAnnouncement('Sending your message again');
-    latestPending.current.retry(id);
-  }, []);
+  const retry = useCallback(
+    (id: number) => {
+      // Instead of the button, which goes away
+      document.getElementById('message-input')?.focus();
+      setAnnouncement('Sending your message again');
+      latestPending.current.retry(id);
+      // Without waiting for the next attempt, there can also be none left
+      if (!MessagesSocket.getState().ws) reconnectNow();
+    },
+    [reconnectNow]
+  );
 
   const discard = useCallback((id: number) => {
     document.getElementById('message-input')?.focus();
@@ -550,13 +595,25 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
 
   const isOffline = !isLive && reconnectAttempts >= ATTEMPTS_UNTIL_NOTICE;
   const isEmpty = conversations.length === 0 && !recipient;
-  const shown = isOffline
+  /** Nothing to show instead. What is there stays, like what you wrote and what wasn't sent. */
+  const hasNothing = isOffline && (loaded === 'nothing' || (isEmpty && !draft));
+  const shown = hasNothing
     ? 'notice'
     : loaded === 'nothing'
       ? 'skeleton'
       : isEmpty
         ? 'nobody'
         : 'conversations';
+
+  /** By itself, which it doesn't do forever. */
+  const isTrying = reconnecting || !!ws;
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (isOffline) setAnnouncement(isTrying ? 'Connection lost. Reconnecting…' : 'Not connected');
+    else if (!isLive) setAnnouncement((text) => (text === CONNECTED_AGAIN ? '' : text));
+    else if (wasOffline.current) setAnnouncement(CONNECTED_AGAIN);
+    wasOffline.current = isOffline;
+  }, [isOffline, isTrying, isLive]);
   const lastShown = useRef<typeof shown>('skeleton');
   useEffect(() => {
     // Nothing in there can have the focus, so it wasn't lost
@@ -565,13 +622,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     // It can also still be in the field for somebody new, which goes away slowly
     const isLeaving = !draft && draftRef.current?.contains(document.activeElement);
     if (wasLoading || !(isFocusLost() || isLeaving)) return;
-    // The box takes it when it's new, but it can be there already. Phones would open their keyboard.
-    const box = hasMouse() && document.getElementById('message-input');
-    if (box) box.focus({ preventScroll: true });
-    else focusPage();
+    focusMessageBox();
   }, [recipient, shown, draft]);
 
-  if (isOffline) {
+  if (hasNothing) {
     return (
       <div role="status">
         <Notice
@@ -621,130 +675,144 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   return (
     <>
       {announcer}
-      <div className={pageClassName}>
-        {/* A conversation needs all of the space there is on a phone */}
-        <div
-          className={`${listClassName} ${recipient ? 'hidden md:flex' : 'flex'}
-            ${isBack ? 'max-md:animate-back' : ''}`}
-        >
-          <div className={listHeaderClassName}>
-            <div>
-              <h1 className={headingClassName}>Messages</h1>
-              <SeenMenu onSaved={updateSeen} />
-            </div>
-            <button
-              ref={newConversationRef}
-              type="button"
-              className={draft ? secondaryClassName : primaryClassName}
-              onClick={draft ? cancelDraft : () => setDrafting(true)}
-              aria-expanded={draft}
-              aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
-            >
-              <span className="flex items-center gap-2">
-                <IconSwap isOn={draft} on={IconX} off={IconEdit} />
-                {draft ? 'Cancel' : 'New'}
-              </span>
-            </button>
-          </div>
-          <Transition
-            appear
-            as="div"
-            ref={draftRef}
-            show={draft}
-            inert={!draft}
-            className="grid shrink-0 grid-rows-[1fr] transition-[grid-template-rows,opacity]
-              duration-200 ease-out data-closed:grid-rows-[0fr] data-closed:opacity-0
-              motion-reduce:transition-[opacity]"
+      <div className={`${pageClassName} flex-col`}>
+        <ConnectionBar
+          isOffline={isOffline}
+          isLive={isLive}
+          isTrying={isTrying}
+          onRetry={reconnectNow}
+        />
+        <div className="flex min-h-0 flex-1">
+          {/* A conversation needs all of the space there is on a phone */}
+          <div
+            className={`${listClassName} ${recipient ? 'hidden md:flex' : 'flex'}
+              ${isBack ? 'max-md:animate-back' : ''}`}
           >
-            <div className="min-h-0 overflow-hidden">
-              <NewConversation setDrafting={setDrafting} setRecipient={setRecipient} />
-            </div>
-          </Transition>
-          <ul
-            ref={conversationsRef}
-            className="conversations-scroll-bar min-h-0 w-full overflow-auto"
-          >
-            {conversations.map((user) => (
-              <UserCard
-                user={user}
-                isOpen={user.id === recipient?.id}
-                isTyping={!!typingUsers[user.id]}
-                hasUnsent={unsent.has(user.id)}
-                setRecipient={setRecipient}
-                key={user.convid}
-              />
-            ))}
-          </ul>
-        </div>
-        {recipient && person ? (
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-md:animate-forward">
-            <div className="flex h-16 shrink-0 items-center gap-1 border-b px-4 max-md:pl-2">
+            <div className={listHeaderClassName}>
+              <div>
+                <h1 className={headingClassName}>Messages</h1>
+                <SeenMenu onSaved={updateSeen} />
+              </div>
               <button
+                ref={newConversationRef}
                 type="button"
-                className={`${iconButtonClassName} text-lg md:hidden`}
-                aria-label="Back to conversations"
-                // The conversation that was picked is gone now
-                autoFocus={!hasMouse()}
-                onClick={goBack}
+                className={draft ? secondaryClassName : primaryClassName}
+                onClick={draft ? cancelDraft : () => setDrafting(true)}
+                aria-expanded={draft}
+                aria-label={draft ? 'Cancel new conversation' : 'New conversation'}
               >
-                <Icon icon={IconArrowLeft} />
+                <span className="flex items-center gap-2">
+                  <IconSwap isOn={draft} on={IconX} off={IconEdit} />
+                  {draft ? 'Cancel' : 'New'}
+                </span>
               </button>
-              <a className="group flex min-w-0 items-center gap-3" href={profile}>
-                <Avatar
-                  photo={person.photo}
-                  username={person.username}
-                  alt=""
-                  className="h-10 w-10 rounded-full bg-tint object-cover"
-                />
-                {/* Anybody can have the same display name, and long names can end differently */}
-                <div className="min-w-0 leading-tight">
-                  <h2
-                    className={`text-lg leading-tight font-bold group-hover:underline ${
-                      person.displayname ? 'truncate' : 'line-clamp-2 wrap-anywhere'
-                    }`}
-                  >
-                    {person.displayname || person.username}
-                  </h2>
-                  {person.displayname && (
-                    <p className="truncate text-sm text-muted">@{person.username}</p>
-                  )}
-                </div>
-              </a>
             </div>
-            <MessagesList
-              key={recipient.id}
-              userId={userId}
-              messages={messages}
-              pending={pendingHere}
-              isPartial={loaded !== 'all'}
-              hasOlder={hasOlder}
-              olderStatus={hasOlder ? state.older[convid] : undefined}
-              onLoadOlder={loadOlder}
-              name={person.displayname || person.username}
-              username={person.username}
-              photo={person.photo}
-              isTyping={!!typingUsers[recipient.id]}
-              onRetry={retry}
-              onDiscard={discard}
-              onFollow={setFollowing}
-            />
-            <MessageInputBox
-              key={`input-${recipient.id}`}
-              username={person.username}
-              displayname={person.displayname}
-              message={drafts[recipient.id] ?? ''}
-              setMessage={write}
-              onSend={send}
-            />
+            <Transition
+              appear
+              as="div"
+              ref={draftRef}
+              show={draft}
+              inert={!draft}
+              className="grid shrink-0 grid-rows-[1fr] transition-[grid-template-rows,opacity]
+                duration-200 ease-out data-closed:grid-rows-[0fr] data-closed:opacity-0
+                motion-reduce:transition-[opacity]"
+            >
+              <div className="min-h-0 overflow-hidden">
+                <NewConversation
+                  isOpen={draft}
+                  setDrafting={setDrafting}
+                  setRecipient={setRecipient}
+                />
+              </div>
+            </Transition>
+            <ul
+              ref={conversationsRef}
+              className="conversations-scroll-bar min-h-0 w-full overflow-auto"
+            >
+              {conversations.map((user) => (
+                <UserCard
+                  user={user}
+                  isOpen={user.id === recipient?.id}
+                  isTyping={!!typingUsers[user.id]}
+                  hasUnsent={unsent.has(user.id)}
+                  setRecipient={setRecipient}
+                  key={user.convid}
+                />
+              ))}
+            </ul>
           </div>
-        ) : (
-          <NoConversation
-            conversations={conversations}
-            last={conversations.find(({ id }) => id === last)}
-            draft={last === undefined ? undefined : drafts[last]}
-            setRecipient={setRecipient}
-          />
-        )}
+          {recipient && person ? (
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-md:animate-forward">
+              <div className="flex h-16 shrink-0 items-center gap-1 border-b px-4 max-md:pl-2">
+                <button
+                  type="button"
+                  className={`${iconButtonClassName} text-lg md:hidden`}
+                  aria-label="Back to conversations"
+                  // The conversation that was picked is gone now
+                  autoFocus={!hasMouse()}
+                  onClick={goBack}
+                >
+                  <Icon icon={IconArrowLeft} />
+                </button>
+                <a className="group flex min-w-0 items-center gap-3" href={profile}>
+                  <Avatar
+                    photo={person.photo}
+                    username={person.username}
+                    alt=""
+                    className="h-10 w-10 rounded-full bg-tint object-cover"
+                  />
+                  {/* Anybody can have the same display name, and long names can end differently */}
+                  <div className="min-w-0 leading-tight">
+                    <h2
+                      className={`text-lg leading-tight font-bold group-hover:underline ${
+                        person.displayname ? 'truncate' : 'line-clamp-2 wrap-anywhere'
+                      }`}
+                    >
+                      {person.displayname || person.username}
+                    </h2>
+                    {person.displayname && (
+                      <p className="truncate text-sm text-muted">@{person.username}</p>
+                    )}
+                  </div>
+                </a>
+              </div>
+              <MessagesList
+                key={recipient.id}
+                userId={userId}
+                messages={messages}
+                pending={pendingHere}
+                savedAs={pendingMessages.savedAs}
+                isPartial={loaded !== 'all'}
+                hasOlder={hasOlder}
+                olderStatus={hasOlder ? state.older[convid] : undefined}
+                onLoadOlder={loadOlder}
+                name={person.displayname || person.username}
+                username={person.username}
+                photo={person.photo}
+                isTyping={!!typingUsers[recipient.id]}
+                onRetry={retry}
+                onDiscard={discard}
+                onFollow={setFollowing}
+              />
+              <MessageInputBox
+                key={`input-${recipient.id}`}
+                // Keyboards start with the navigation when nobody asked for it
+                username={person.username}
+                displayname={person.displayname}
+                message={drafts[recipient.id] ?? ''}
+                setMessage={write}
+                onSend={send}
+              />
+            </div>
+          ) : (
+            <NoConversation
+              conversations={conversations}
+              last={conversations.find(({ id }) => id === last)}
+              draft={last === undefined ? undefined : drafts[last]}
+              setRecipient={setRecipient}
+            />
+          )}
+        </div>
       </div>
     </>
   );
@@ -767,6 +835,42 @@ const startConversation = (
   if (message.from === userId) return undefined;
   const { fromUser: name = '', fromPhoto: photo } = message;
   return { ...started, username: name, displayname: name, photo, status: 'ACTIVE' };
+};
+
+/**
+ * Mostly at the end. When somebody sends one again that was saved the first time, it comes back with
+ * the id from then, and others can have been said since.
+ */
+const addMessage = (messages: MessageProps[], message: MessageProps, isComplete: boolean) => {
+  const isLater = ({ id }: MessageProps) => !!message.id && id > message.id;
+  const index = messages.findIndex(isLater);
+  if (index < 0) return [...messages, message];
+  // It's before what is loaded, and comes with the rest of that when somebody scrolls up
+  if (index === 0 && !isComplete) return messages;
+  return [...messages.slice(0, index), message, ...messages.slice(index)];
+};
+
+/** The one with the latest message goes first, and stays where it is when there are later ones. */
+const withUpdated = (
+  conversations: UserCardProps[],
+  existing: UserCardProps | undefined,
+  updated: UserCardProps,
+  message: MessageProps
+) =>
+  existing && updated.messages.slice(-1)[0] !== message
+    ? conversations.map((conv) => (conv === existing ? updated : conv))
+    : [updated, ...conversations.filter((conv) => conv !== existing)];
+
+/**
+ * How many are unread once the ones up to `lastId` aren't. Only of what is here, as the server can
+ * count one that still has to come in, which would count twice then.
+ */
+const unreadAfter = (conversation: UserCardProps, read: { unread: number; lastId: number }) => {
+  // All of them, or a server that doesn't know about it yet
+  if (!read.lastId) return read.unread;
+  const isUnread = ({ id, from }: MessageProps) => from === conversation.id && id > read.lastId;
+  // Those can also be read by now, without the server saying so yet
+  return Math.min(conversation.unread, conversation.messages.filter(isUnread).length);
 };
 
 function messagesReducer(state: MessagesState, action: MessagesAction): MessagesState {
@@ -813,7 +917,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
         ? {
             ...existing,
             convid: message.convid,
-            messages: [...existing.messages, message],
+            messages: addMessage(existing.messages, message, !!state.complete[message.convid]),
             unread: 0,
           }
         : startConversation(state, message);
@@ -821,7 +925,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
 
       return {
         ...state,
-        conversations: [conversation, ...conversations.filter((conv) => conv !== existing)],
+        conversations: withUpdated(conversations, existing, conversation, message),
       };
     }
 
@@ -829,7 +933,10 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
       const { message, isRead } = action;
       const existing = conversations.find(({ convid }) => convid === message.convid);
       const conversation = existing
-        ? { ...existing, messages: [...existing.messages, message] }
+        ? {
+            ...existing,
+            messages: addMessage(existing.messages, message, !!state.complete[message.convid]),
+          }
         : startConversation(state, message);
       if (!conversation) return state;
       // Your own message comes back like this too, maybe after closing the conversation
@@ -837,7 +944,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
 
       return {
         ...state,
-        conversations: [conversation, ...conversations.filter((conv) => conv !== existing)],
+        conversations: withUpdated(conversations, existing, conversation, message),
       };
     }
 
@@ -845,7 +952,7 @@ function messagesReducer(state: MessagesState, action: MessagesAction): Messages
       return {
         ...state,
         conversations: conversations.map((conv) =>
-          conv.convid === action.convid ? { ...conv, unread: action.unread ?? conv.unread } : conv
+          conv.convid === action.convid ? { ...conv, unread: unreadAfter(conv, action) } : conv
         ),
       };
 

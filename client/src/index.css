@@ -70,6 +70,13 @@
   --error: #b11212;
   /* The background of what can't be undone, with white on it. Not as pink as everything else. */
   --danger: #b11212;
+  /* A bar across the page while something is going on. The peach of our lightstick, as pink is for
+     what works and red for what failed. The line is what sets it apart from the page. */
+  --notice: #ffe6cf;
+  --on-notice: #6b3600;
+  --notice-line: #bd6a26;
+  --notice-fill: #fcc89b;
+  --notice-hover: #faaa65;
   /* What is still loading, which nothing else shows the shape of */
   --skeleton: color-mix(in srgb, var(--ink) 7%, var(--page));
   /* The people behind the page */
@@ -95,6 +102,12 @@
   --on-primary: #400e25;
   --error: #ff9494;
   --danger: #c92a2a;
+  /* Only the text is bright, as the bar can be there for minutes */
+  --notice: #3d2a1a;
+  --on-notice: #fcc89b;
+  --notice-line: #bd6a26;
+  --notice-fill: #604126;
+  --notice-hover: #754b27;
   --skeleton: var(--raised);
   --crowd-far: color-mix(in srgb, var(--primary) 9%, var(--page));
   --crowd-near: color-mix(in srgb, black 30%, var(--page));
@@ -114,6 +127,11 @@
   --color-tint: var(--tint);
   --color-error: var(--error);
   --color-danger: var(--danger);
+  --color-notice: var(--notice);
+  --color-on-notice: var(--on-notice);
+  --color-notice-line: var(--notice-line);
+  --color-notice-fill: var(--notice-fill);
+  --color-notice-hover: var(--notice-hover);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
@@ -159,6 +177,8 @@
   --animate-pop: pop 200ms var(--ease-out) backwards;
   --animate-bubble: bubble 500ms var(--ease-spring) backwards;
   --animate-typing: typing 1.2s ease-in-out infinite;
+  --animate-ellipsis: ellipsis 1.6s linear infinite backwards;
+  --animate-shake: shake 350ms ease-in-out;
   /* Into something, and back out of it */
   --animate-forward: forward 250ms var(--ease-drawer) backwards;
   --animate-back: back 250ms var(--ease-drawer) backwards;
@@ -495,6 +515,32 @@
   30% {
     opacity: 1;
     translate: 0 -0.1875rem;
+  }
+}
+
+/* The dots after what isn't done yet. They fill up, and then start over. */
+@keyframes ellipsis {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+
+  15%,
+  70% {
+    opacity: 1;
+  }
+}
+
+/* Something that didn't work. Only with `motion-safe:`, as there is nothing left without moving. */
+@keyframes shake {
+  20%,
+  60% {
+    translate: -0.25rem 0;
+  }
+
+  40%,
+  80% {
+    translate: 0.25rem 0;
   }
 }
 

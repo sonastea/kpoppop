@@ -8,12 +8,17 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 vi.mock('components/messages/MessagesAPI');
 
+const IT_IS_ME = EventMessage.encode(
+  EventMessage.create({ event: EventType.CONNECT, respConnect: { content: '{"id": 1}' } })
+).finish();
+
 class FakeSocket {
   static latest: FakeSocket;
   readyState = 1;
   onmessage?: (event: { data: Uint8Array }) => void;
   onclose?: (event: { code: number }) => void;
   onopen?: () => void;
+  isVerified = false;
 
   constructor() {
     FakeSocket.latest = this;
@@ -21,6 +26,8 @@ class FakeSocket {
   send() {}
   close() {}
   receive(data: Uint8Array) {
+    if (!this.isVerified) act(() => this.onmessage?.({ data: IT_IS_ME }));
+    this.isVerified = true;
     act(() => this.onmessage?.({ data }));
   }
 }
@@ -96,9 +103,10 @@ test('Says that it does not work when it connects without ever getting messages'
   vi.useFakeTimers();
   render(<Messages />, { wrapper: MemoryRouter });
   for (let i = 0; i < ATTEMPTS_UNTIL_NOTICE; i++) {
-    act(() => FakeSocket.latest.onopen?.());
-    act(() => FakeSocket.latest.onclose?.({ code: 1013 }));
-    act(() => vi.advanceTimersByTime(60_000));
+    const { latest } = FakeSocket;
+    act(() => latest.onopen?.());
+    act(() => latest.onclose?.({ code: 1013 }));
+    while (FakeSocket.latest === latest) act(() => vi.advanceTimersByTime(1000));
   }
   expect(MessagesSocket.getState().reconnectAttempts).toBe(ATTEMPTS_UNTIL_NOTICE);
   expect(screen.getByRole('status')).toHaveTextContent('Your messages won’t load');

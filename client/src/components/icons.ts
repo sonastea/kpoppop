@@ -64,6 +64,7 @@ export { default as IconPencil } from '@tabler/icons-react/icons/IconPencil';
 export { default as IconPhotoOff } from '@tabler/icons-react/icons/IconPhotoOff';
 export { default as IconPhotoUp } from '@tabler/icons-react/icons/IconPhotoUp';
 export { default as IconPlus } from '@tabler/icons-react/icons/IconPlus';
+export { default as IconRefresh } from '@tabler/icons-react/icons/IconRefresh';
 export { default as IconSend2 } from '@tabler/icons-react/icons/IconSend2';
 export { default as IconSettings } from '@tabler/icons-react/icons/IconSettings';
 export { default as IconShieldCheck } from '@tabler/icons-react/icons/IconShieldCheck';
@@ -77,4 +78,5 @@ export { default as IconUserExclamation } from '@tabler/icons-react/icons/IconUs
 export { default as IconUserFilled } from '@tabler/icons-react/icons/IconUserFilled';
 export { default as IconUserPlus } from '@tabler/icons-react/icons/IconUserPlus';
 export { default as IconVideoOff } from '@tabler/icons-react/icons/IconVideoOff';
+export { default as IconWifiOff } from '@tabler/icons-react/icons/IconWifiOff';
 export { default as IconX } from '@tabler/icons-react/icons/IconX';

@@ -9,17 +9,18 @@ type Bubble = { text: string; isMine: boolean; isContinued: boolean; hasFailed?:
 
 /**
  * The corner at the bottom points at who wrote it. The one above it joins the message before, when
- * that is from them too.
+ * that is from them too and nothing is in between.
  */
 export const bubbleClassName = ({ text, isMine, isContinued, hasFailed }: Bubble) => {
   if (isOnlyEmoji(text)) return 'py-1 text-5xl leading-tight';
   const shape = isMine
     ? `rounded-br-photocard ${isContinued ? 'rounded-tr-photocard' : ''} font-medium`
     : `rounded-bl-photocard ${isContinued ? 'rounded-tl-photocard' : ''}`;
-  const mine = hasFailed
-    ? 'bg-card outline -outline-offset-1 outline-error'
-    : 'bg-primary text-on-primary';
-  return `rounded-[1.25rem] px-4 py-2 text-left ${shape} ${isMine ? mine : 'bg-line'}`;
+  const mine = hasFailed ? 'border-error bg-card' : 'border-transparent bg-primary text-on-primary';
+  // All of them have a border, so that one that fails keeps its size and its corners
+  return `rounded-[1.25rem] border px-[calc(1rem-1px)] py-[calc(0.5rem-1px)] text-left ${shape} ${
+    isMine ? mine : 'border-transparent bg-line'
+  }`;
 };
 
 /** Next to each other for the same person, and further from what somebody else says. */

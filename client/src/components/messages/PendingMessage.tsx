@@ -1,9 +1,11 @@
+import Ellipsis from 'components/Ellipsis';
 import Icon from 'components/Icon';
 import { IconAlertTriangle, IconChevronDown, IconSend2, IconTrash } from 'components/icons';
 import PopoverMenu, { MenuItem } from 'components/PopoverMenu';
+import { useRef } from 'react';
 import { bubbleClassName, spacingClassName } from './bubble';
 import DayDivider from './DayDivider';
-import type { Pending } from './usePendingMessages';
+import { hasOwnStatus, type Pending } from './usePendingMessages';
 
 type PendingMessageProps = {
   message: Pending;
@@ -18,8 +20,11 @@ type PendingMessageProps = {
 /** One of your messages that the server hasn't confirmed yet. */
 const PendingMessage = (props: PendingMessageProps) => {
   const { message, day, isContinued, isLast, onRetry, onDiscard } = props;
-  const { content, status } = message;
+  const { content, status, isRetry } = message;
   const hasFailed = status === 'failed';
+  /** Not for one that failed before the conversation was opened. */
+  const wasSending = useRef(false);
+  wasSending.current ||= !hasFailed;
 
   return (
     <li
@@ -31,12 +36,16 @@ const PendingMessage = (props: PendingMessageProps) => {
         className="flex max-w-[min(85%,34rem)] origin-bottom-right animate-bubble flex-col items-end
           pr-4"
       >
-        <p className={bubbleClassName({ text: content, isMine: true, isContinued, hasFailed })}>
+        <p
+          className={`${bubbleClassName({ text: content, isMine: true, isContinued, hasFailed })}
+            transition-[background-color,border-color,border-radius,color] duration-200
+            ${hasFailed && wasSending.current ? 'motion-safe:animate-shake' : ''}`}
+        >
           <span className="sr-only">You: </span>
           {content}
         </p>
         {hasFailed ? (
-          <div className={`mx-1 mt-1 ${isLast ? '' : 'mb-1'}`}>
+          <div className={`mx-1 mt-1 animate-appear ${isLast ? '' : 'mb-1'}`}>
             {/* Not the button, screen readers would also read what opens from it */}
             <p role="alert" className="sr-only">
               Unable to send your message
@@ -72,10 +81,13 @@ const PendingMessage = (props: PendingMessageProps) => {
             </PopoverMenu>
           </div>
         ) : (
-          isLast && (
+          (isLast || hasOwnStatus(message)) && (
             // Most are sent before anybody could read this
-            <p className="mx-1 mt-1 animate-fade text-xs text-muted [animation-delay:700ms]">
-              Sending…
+            <p
+              className={`mx-1 mt-1 animate-fade text-xs text-muted ${isLast ? '' : 'mb-1'}
+                ${isRetry ? '' : '[animation-delay:700ms]'}`}
+            >
+              <Ellipsis>Sending</Ellipsis>
             </p>
           )
         )}

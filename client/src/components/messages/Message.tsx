@@ -1,6 +1,6 @@
 import Avatar from 'components/Avatar';
 import type { MessageProps } from 'components/user/Messages';
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { slideAcross } from 'utils/motion';
 import { bubbleClassName, isOnlyEmoji, spacingClassName } from './bubble';
 import DayDivider from './DayDivider';
@@ -24,6 +24,8 @@ type MessageModalProps = {
   isSeen: boolean;
   /** Whether it was on your side until now, while it was sending. Only matters when it's added. */
   crossesOver?: boolean;
+  /** Whether it was sending until now, and didn't have a time yet. Only matters when it's added. */
+  wasSending?: boolean;
   /**
    * How long ago it started to appear, in milliseconds. Yours can still be at it once the server has
    * them. Only matters when it's added.
@@ -36,9 +38,14 @@ const time = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })
 
 const Message = memo((props: MessageModalProps) => {
   const { message, name, username, photo, isMine, day } = props;
-  const { isContinued, isLast, showTime, isSeen, crossesOver, age } = props;
+  const { isContinued, isLast, showTime, isSeen, crossesOver, wasSending, age } = props;
   // The next message would stop the animation otherwise
   const [appearedFor] = useState(age);
+  // Only the first time, as it goes away while the next one is right below it
+  const isConfirmed = useRef(wasSending);
+  useEffect(() => {
+    if (!showTime) isConfirmed.current = false;
+  }, [showTime]);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const { content: text = '' } = message;
   const sentAt = time.format(new Date(message.createdAt));
@@ -82,7 +89,9 @@ const Message = memo((props: MessageModalProps) => {
         {/* On one line, so that nothing moves for it below the latest message */}
         {(showTime || isSeen) && (
           <div className={`mx-1 mt-1 text-xs text-muted ${isLast ? '' : 'mb-1'}`}>
-            {showTime && sentAt}
+            {showTime && (
+              <span className={isConfirmed.current ? 'animate-fade' : ''}>{sentAt}</span>
+            )}
             {isSeen && (
               <span className="animate-fade">
                 {showTime && ' · '}

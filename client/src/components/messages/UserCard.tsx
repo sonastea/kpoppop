@@ -1,4 +1,5 @@
 import Avatar from 'components/Avatar';
+import Ellipsis from 'components/Ellipsis';
 import Icon from 'components/Icon';
 import { IconAlertTriangle, IconEye } from 'components/icons';
 import { MessageProps } from 'components/user/Messages';
@@ -78,9 +79,11 @@ const UserCard = memo((props: UserCardComponentProps) => {
         <div className="flex w-full min-w-0 pl-3">
           <div className="flex h-6 min-w-0 flex-auto">
             {isTyping ? (
-              <span className="h-6 animate-fade truncate text-accent">Typing…</span>
+              <span className="h-6 animate-fade truncate text-accent">
+                <Ellipsis>Typing</Ellipsis>
+              </span>
             ) : hasUnsent ? (
-              <span className="h-6 truncate font-semibold text-error">
+              <span className="h-6 animate-fade truncate font-semibold text-error">
                 <Icon className="mr-1" icon={IconAlertTriangle} />
                 Unable to send
               </span>
