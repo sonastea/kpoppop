@@ -188,16 +188,17 @@ const NavBar = () => {
             <button
               type="button"
               title="Upload"
-              // Not as text, which would put the plus above the middle
-              className={`${primaryClassName} group mt-3 shrink-0 max-xl:grid max-xl:size-12
+              // Not as text, which would put the plus above the middle. Smaller than the links when
+              // it's only an icon, as its background always shows and makes it look larger
+              className={`${primaryClassName} group mt-3 shrink-0 max-xl:grid max-xl:size-10
                 max-xl:place-items-center max-xl:p-0 xl:flex xl:items-center xl:justify-center
-                xl:gap-2 xl:text-lg`}
+                xl:gap-2 xl:text-lg max-xl:pointer-coarse:size-11`}
               onClick={upload}
             >
               <Icon
                 icon={IconPlus}
-                className="size-7 stroke-[2.75] transition-[rotate] duration-200 ease-out
-                  motion-safe:group-hover:rotate-90 xl:size-6"
+                className="size-6 stroke-[2.5] transition-[rotate] duration-200 ease-out
+                  motion-safe:group-hover:rotate-90 xl:stroke-[2.75]"
               />
               <span className="max-xl:sr-only">Upload</span>
             </button>
