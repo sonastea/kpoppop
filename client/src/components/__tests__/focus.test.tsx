@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import * as fc from 'fast-check';
 import { EventMessage, EventType } from 'proto/ipc/ts/messages';
 import { comment, meme } from 'utils/fixtures';
+import { effects } from 'utils/test-effects';
 import { act, screen, waitFor, within } from 'utils/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -70,8 +71,10 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', () => {});
   Element.prototype.scrollTo = () => {};
   FakeSocket.latest = undefined;
+  effects.delay = 5;
 });
 afterEach(() => {
+  effects.delay = 0;
   vi.useRealTimers();
   window.matchMedia = matchMedia;
 });
@@ -282,18 +285,26 @@ describe('A meme on its page', () => {
 });
 
 describe('A profile', () => {
-  const reachEnd = vi.fn();
+  let notify: (() => void) | undefined;
+  /** It can take a moment after the posts are there until the end of them is observed. */
+  const reachEnd = async () => {
+    await waitFor(() => expect(notify).toBeDefined());
+    act(() => notify!());
+  };
   beforeEach(() => {
+    notify = undefined;
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        constructor(callback: (entries: object[]) => void) {
-          reachEnd.mockImplementation(() => callback([{ isIntersecting: true }]));
+        constructor(private callback: (entries: object[]) => void) {}
+        observe(element: Element) {
+          // The images have one too
+          if (element.matches('[role=status]'))
+            notify = () => this.callback([{ isIntersecting: true }]);
         }
-        observe() {}
         unobserve() {}
         disconnect() {
-          reachEnd.mockReset();
+          notify = undefined;
         }
       }
     );
@@ -308,7 +319,7 @@ describe('A profile', () => {
   const openAndFail = async () => {
     await open('/user/me');
     await link(4);
-    act(() => reachEnd());
+    await reachEnd();
     return button('Try again');
   };
 

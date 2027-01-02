@@ -2,7 +2,7 @@ import { Spinner } from 'components/Icon';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { overCrowdClassName, primaryClassName, secondaryClassName } from 'components/styles';
 import throttle from 'lodash/throttle';
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify/unstyled';
 import { isFocusLost, neighborOf } from 'utils/focus';
 import { mediaRatio, memePath, rememberRatio } from 'utils/meme';
@@ -209,7 +209,8 @@ const Memes = ({ onRemoved, onUpload, visit }: MemesProps) => {
     };
   }, []);
 
-  useEffect(() => {
+  // Right away, as they can press something in the meantime
+  useLayoutEffect(() => {
     // The button to try again is gone once it worked
     if (isRetrying.current && !loading && !hasFailed && isFocusLost()) listRef.current?.focus();
     if (!loading) isRetrying.current = false;

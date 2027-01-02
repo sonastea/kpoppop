@@ -1,6 +1,7 @@
+import * as fc from 'fast-check';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import useUploadMeme from 'components/meme/hooks/useUploadMeme';
-import { act, fireEvent, render, screen } from 'utils/test-utils';
+import { act, fireEvent, render, screen, waitFor } from 'utils/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import Profile, { type UserProfileData } from '../Profile';
 import { fetchOlderPosts, fetchUser } from '../UserAPI';
@@ -128,7 +129,11 @@ describe('Render profile page according to authentication status', () => {
         }
       }
     );
-    const reachEnd = () => act(async () => observing.forEach((notify) => notify()));
+    const reachEnd = async () => {
+      // It can take a moment after the posts are there
+      await waitFor(() => expect(observing.size).toBe(1));
+      await act(async () => observing.forEach((notify) => notify()));
+    };
     const shown = () =>
       Array.from(document.querySelectorAll('a[href^="/meme/"]'), (link) =>
         Number(link.getAttribute('href')!.split('/')[2])
@@ -149,6 +154,60 @@ describe('Render profile page according to authentication status', () => {
     expect(observing.size).toBe(0);
     // Instead of the button
     expect(screen.getByRole('link', { name: 'meme 2' })).toHaveFocus();
+    vi.stubGlobal('IntersectionObserver', IntersectionObserver);
+  });
+
+  test('All of them load while the end stays close, however fast that is', async () => {
+    /** Who wasn't told yet. Browsers only do that after observing, and when it changes. */
+    const waiting = new Set<() => void>();
+    const { IntersectionObserver } = window;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        notify: () => void;
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          this.notify = () => callback([{ isIntersecting: true }]);
+        }
+        observe() {
+          waiting.add(this.notify);
+        }
+        disconnect() {
+          waiting.delete(this.notify);
+        }
+      }
+    );
+    await fc.assert(
+      fc.asyncProperty(
+        fc.integer({ min: 1, max: 20 }),
+        fc.integer({ min: 1, max: 6 }),
+        fc.boolean(),
+        async (total, size, isInstant) => {
+          waiting.clear();
+          const ids = Array.from({ length: total }, (_, i) => total - i);
+          const memes = ids.map((id) => ({ id, title: `meme ${id}`, url: `/${id}.png` }));
+          const _count = { memes: total, likedMemes: 0 };
+          vi.mocked(fetchUser).mockResolvedValue({
+            ...profile,
+            memes: memes.slice(0, size),
+            _count,
+          });
+          vi.mocked(fetchOlderPosts).mockImplementation(async (_, before) => {
+            if (!isInstant) await new Promise((resolve) => setTimeout(resolve));
+            return memes.filter(({ id }) => id < before).slice(0, size);
+          });
+          await act(async () => void renderProfile());
+          while (waiting.size) {
+            const notified = [...waiting];
+            waiting.clear();
+            await act(async () => {
+              notified.forEach((notify) => notify());
+              if (!isInstant) await new Promise((resolve) => setTimeout(resolve, 5));
+            });
+          }
+          expect(screen.getAllByRole('link', { name: /^meme / })).toHaveLength(total);
+        }
+      )
+    );
     vi.stubGlobal('IntersectionObserver', IntersectionObserver);
   });
 

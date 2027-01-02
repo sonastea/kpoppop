@@ -1,3 +1,5 @@
+// Before React
+import './utils/test-effects';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import * as fc from 'fast-check';

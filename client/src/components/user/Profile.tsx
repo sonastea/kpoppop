@@ -8,7 +8,7 @@ import { useMemeThumbnails } from 'hooks/useMemeThumbnails';
 import useOlder from 'hooks/useOlder';
 import useStartUpload from 'hooks/useStartUpload';
 import useTitle from 'hooks/useTitle';
-import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 import { focusPage, isFocusLost } from 'utils/focus';
 import { shortForm } from 'utils/format';
@@ -203,7 +203,8 @@ const Posts = ({ userId, posts: newest, total }: PostsProps) => {
     onLoaded: (older) => setPosts((prev) => [...prev, ...older]),
   });
 
-  useEffect(() => {
+  // Right away, as they can press something in the meantime
+  useLayoutEffect(() => {
     // Also at the last one when there are no more after all
     const post = posts[Math.min(continueAt.current ?? 0, posts.length - 1)];
     if (status || continueAt.current === undefined) return;
@@ -231,7 +232,8 @@ const Posts = ({ userId, posts: newest, total }: PostsProps) => {
     );
     observer.observe(endRef.current!);
     return () => observer.disconnect();
-  }, [hasMore, status]);
+    // Loading can be over before it ever rendered, and then only the posts are different
+  }, [hasMore, status, posts.length]);
 
   return (
     <>
