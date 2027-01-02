@@ -6,6 +6,8 @@ import mkcert from 'vite-plugin-mkcert';
 export default defineConfig(({ mode }) => {
   return {
     build: {
+      // The Content-Security-Policy blocks fonts in data: urls. Other files keep the default limit
+      assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
       outDir: 'build',
       sourcemap: true,
     },
