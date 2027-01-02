@@ -7,13 +7,15 @@ type MessageInputBoxProps = {
   /** Who it's for. */
   username: string;
   displayname?: string;
+  /** Whether it has the focus once it's there. Never on phones, which would open their keyboard. */
+  takesFocus: boolean;
   message: string;
   setMessage: (message: string) => void;
   onSend: (message: string) => void;
 };
 
 const MessageInputBox = (props: MessageInputBoxProps) => {
-  const { username, displayname, message, setMessage, onSend } = props;
+  const { username, displayname, takesFocus, message, setMessage, onSend } = props;
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isBlank = message.trim() === '';
 
@@ -49,7 +51,7 @@ const MessageInputBox = (props: MessageInputBoxProps) => {
           {displayname && <span className="text-sm"> @{username}</span>}
         </label>
         <textarea
-          autoFocus={hasMouse()}
+          autoFocus={takesFocus && hasMouse()}
           ref={inputRef}
           id="message-input"
           // Grows with what is written, up to a few lines

@@ -9,7 +9,7 @@ import { fetchUserSettings } from 'components/user/UserAPI';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
 import { MemoryRouter } from 'react-router';
 import { act, fireEvent, render, screen, within } from 'utils/test-utils';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { UserCardProps } from '../UserCard';
 
@@ -208,6 +208,11 @@ const open = async (id: number) => {
   }
 };
 const box = () => screen.queryByRole('textbox', { name: /^Message / });
+/** Who the conversation on the screen is with, which can also have opened by itself. */
+const openWith = () => {
+  const profile = screen.queryByRole('heading', { level: 2 })?.closest('a')?.getAttribute('href');
+  return PEOPLE.find(({ username }) => profile === `/user/${username}`)?.id;
+};
 const write = (text: string) => {
   fireEvent.change(box()!, { target: { value: text } });
   fireEvent.keyDown(box()!, { code: 'Enter' });
@@ -272,6 +277,8 @@ const reloadPage = () => {
   page.unmount();
   load();
 };
+/** How much fits next to each other, and whether there is nothing unread at the start. */
+let layout: { isWide: boolean; isAllRead: boolean };
 const start = () => {
   server = new ChatServer();
   Socket.all = [];
@@ -280,10 +287,18 @@ const start = () => {
   localStorage.setItem('userID', `${ME}`);
   load();
   server.save(2, ME, 'hello', '');
+  if (layout.isAllRead) server.read(ME, 2);
   settle();
+  // By itself
+  expect(openWith()).toBe(layout.isWide && layout.isAllRead ? 2 : undefined);
 };
 
+const { matchMedia } = window;
 beforeEach(() => {
+  window.matchMedia = (query) => ({
+    ...matchMedia(query),
+    matches: query === '(min-width: 48rem)' ? layout.isWide : matchMedia(query).matches,
+  });
   vi.useFakeTimers();
   vi.stubGlobal('WebSocket', Socket);
   Element.prototype.scrollTo = () => {};
@@ -296,6 +311,7 @@ beforeEach(() => {
   vi.mocked(fetchUserSettings).mockReset().mockResolvedValue({});
 });
 afterEach(() => {
+  window.matchMedia = matchMedia;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -348,436 +364,502 @@ const action = fc.oneof(
   })
 );
 
-test('Shows what the chat server has, and sends everything once, whatever happens in between', async () => {
-  await fc.assert(
-    fc.asyncProperty(fc.array(action, { minLength: 1, maxLength: 12 }), async (actions) => {
-      start();
-      const written = new Map<number, string[]>();
-      let current: number | undefined;
-      for (const [index, action] of actions.entries()) {
-        const text = action.type === 'write' && action.isSame ? 'again' : `message ${index}`;
-        if (action.type === 'open') await open((current = action.id));
-        else if (action.type === 'write' && current) {
-          write(text);
-          written.set(current, [...(written.get(current) ?? []), text]);
-        } else if (action.type === 'elsewhere') {
-          const [from, to] = action.isMine ? [ME, action.id] : [action.id, ME];
-          server.save(from, to, text);
-        } else if (action.type === 'they read') server.read(action.id, ME);
-        else if (action.type === 'handle') server.handle();
-        else if (action.type === 'respond') respond();
-        else if (action.type === 'settle') settle();
-        else if (action.type === 'disconnect') disconnect(action.code);
-        else if (action.type === 'wait') act(() => vi.advanceTimersByTime(action.seconds * 1000));
-        else if (action.type === 'push') server.pushInbox();
-        else if (action.type === 'send again') sendAgain();
-        else if (action.type === 'try again') tryAgain();
-        else if (action.type === 'reload') {
-          reloadPage();
-          current = undefined;
+describe.each([
+  { name: 'On a phone', isWide: false, isAllRead: false },
+  { name: 'Next to the list', isWide: true, isAllRead: false },
+  // Then the recent conversation opens by itself
+  { name: 'Next to the list, with nothing unread', isWide: true, isAllRead: true },
+])('$name', ({ isWide, isAllRead }) => {
+  beforeEach(() => {
+    layout = { isWide, isAllRead };
+  });
+
+  test('Shows what the chat server has, and sends everything once, whatever happens in between', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(action, { minLength: 1, maxLength: 12 }), async (actions) => {
+        start();
+        const written = new Map<number, string[]>();
+        for (const [index, action] of actions.entries()) {
+          const current = openWith();
+          const text = action.type === 'write' && action.isSame ? 'again' : `message ${index}`;
+          if (action.type === 'open') await open(action.id);
+          else if (action.type === 'write' && current) {
+            write(text);
+            written.set(current, [...(written.get(current) ?? []), text]);
+          } else if (action.type === 'elsewhere') {
+            const [from, to] = action.isMine ? [ME, action.id] : [action.id, ME];
+            server.save(from, to, text);
+          } else if (action.type === 'they read') server.read(action.id, ME);
+          else if (action.type === 'handle') server.handle();
+          else if (action.type === 'respond') respond();
+          else if (action.type === 'settle') settle();
+          else if (action.type === 'disconnect') disconnect(action.code);
+          else if (action.type === 'wait') act(() => vi.advanceTimersByTime(action.seconds * 1000));
+          else if (action.type === 'push') server.pushInbox();
+          else if (action.type === 'send again') sendAgain();
+          else if (action.type === 'try again') tryAgain();
+          else if (action.type === 'reload') reloadPage();
         }
-      }
-      tryAgain();
-      settle();
-      // All of them before looking at any, as the list also says what wasn't sent to others
-      for (const id of written.keys()) {
-        await open(id);
-        sendAll();
-      }
-      expectSameAsServer();
-
-      for (const [id, texts] of written) {
-        await open(id);
-        const saved = server.between(ME, id)!.messages.map(({ content }) => content);
-        expect(saved.filter((content) => texts.includes(content!)).sort()).toEqual(texts.sort());
-        expectConversationWith(id);
+        tryAgain();
+        settle();
+        // All of them before looking at any, as the list also says what wasn't sent to others
+        for (const id of written.keys()) {
+          await open(id);
+          sendAll();
+        }
         expectSameAsServer();
-      }
-    }),
-    { numRuns: 60 }
-  );
-});
 
-/** What the server has of what you wrote to somebody. */
-const savedFor = (id: number) => server.between(ME, id)?.messages.map(({ content }) => content);
+        for (const [id, texts] of written) {
+          await open(id);
+          const saved = server.between(ME, id)!.messages.map(({ content }) => content);
+          expect(saved.filter((content) => texts.includes(content!)).sort()).toEqual(texts.sort());
+          expectConversationWith(id);
+          expectSameAsServer();
+        }
+      }),
+      { numRuns: 60 }
+    );
+  });
 
-test('The same text that was saved only counts for one of them', async () => {
-  start();
-  await open(3);
-  write('again');
-  disconnect();
-  write('again');
-  // So that it isn't on the screen when it's saved, and the inbox has it as a new one
-  await open(2);
-  settle();
-  await open(3);
-  sendAll();
-  expect(savedFor(3)).toEqual(['again', 'again']);
-});
+  /** What the server has of what you wrote to somebody. */
+  const savedFor = (id: number) => server.between(ME, id)?.messages.map(({ content }) => content);
 
-test('What was written without a connection is sent, whatever was said on another device', async () => {
-  const text = fc.constantFrom('same', 'other');
-  await fc.assert(
-    fc.asyncProperty(
-      fc.array(text, { minLength: 1, maxLength: 3 }),
-      fc.array(text, { maxLength: 3 }),
-      async (here, onPhone) => {
+  test('The same text that was saved only counts for one of them', async () => {
+    start();
+    await open(3);
+    write('again');
+    disconnect();
+    write('again');
+    // So that it isn't on the screen when it's saved, and the inbox has it as a new one
+    await open(2);
+    settle();
+    await open(3);
+    sendAll();
+    expect(savedFor(3)).toEqual(['again', 'again']);
+  });
+
+  test('What was written without a connection is sent, whatever was said on another device', async () => {
+    const text = fc.constantFrom('same', 'other');
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(text, { minLength: 1, maxLength: 3 }),
+        fc.array(text, { maxLength: 3 }),
+        async (here, onPhone) => {
+          start();
+          await open(2);
+          disconnect();
+          for (const content of here) write(content);
+          for (const content of onPhone) server.save(ME, 2, content);
+          settle();
+          expect(savedFor(2)).toEqual(['hello', ...onPhone, ...here]);
+          expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+        }
+      )
+    );
+  });
+
+  /** It was saved, but the connection is gone before this tab hears about it. */
+  const writeUnheard = (text: string) => {
+    write(text);
+    server.handle();
+    disconnect();
+  };
+
+  test('Each one that was sent is saved once, whatever other devices say and however often it’s tried', async () => {
+    const step = fc.constantFrom(
+      ...(['write', 'unheard', 'phone', 'reload', 'come back', 'again', 'lost', 'settle'] as const)
+    );
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
+        start();
+        await open(3);
+        let fromHere = 0;
+        let onPhone = 0;
+        for (const step of steps) {
+          if (openWith() !== 3) await open(3);
+          if (step === 'write') write('same');
+          else if (step === 'unheard') writeUnheard('same');
+          else if (step === 'phone') server.save(ME, 3, 'same', '', `phone-${onPhone++}`);
+          else if (step === 'reload') reloadPage();
+          else if (step === 'come back') {
+            const isSaved = !!savedFor(3);
+            reloadPage();
+            settle();
+            // The one from before, with what wasn't sent
+            if (isWide && isAllRead) expect(openWith()).toBe(isSaved ? 3 : 2);
+          } else if (step === 'again') {
+            act(() => vi.advanceTimersByTime(10_000));
+            sendAgain();
+          } else if (step === 'lost') disconnect();
+          else settle();
+          if (step === 'write' || step === 'unheard') fromHere++;
+        }
+        tryAgain();
+        settle();
+        if (openWith() !== 3) await open(3);
+        sendAll();
+        expect(savedFor(3)?.length ?? 0).toBe(fromHere + onPhone);
+        if (fromHere + onPhone) expectConversationWith(3);
+        expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+      }),
+      { numRuns: 100 }
+    );
+  });
+
+  test('Sending it again is safe after more was said than fits in the inbox', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 40, max: 70 }), fc.boolean(), async (more, isSaved) => {
+        start();
+        server.fits = 50;
+        await open(2);
+        if (isSaved) writeUnheard('only once');
+        else {
+          write('only once');
+          disconnect();
+        }
+        for (let i = 0; i < more; i++) server.save(2, ME, `reply ${i}`);
+        settle();
+        sendAll();
+        const saved = server.between(ME, 2)!.messages;
+        expect(saved.filter(({ content }) => content === 'only once')).toHaveLength(1);
+        expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Unable to send' })).not.toBeInTheDocument();
+        // Where it belongs, which can be before what is loaded
+        const shown = bubbles();
+        const order = saved.map(({ content }) => content);
+        expect(shown).toEqual(order.slice(-shown.length));
+      })
+    );
+  });
+
+  test('A server from before this still works as it did', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.boolean(), { maxLength: 4 }), async (areHeard) => {
+        start();
+        server.knowsClientIds = false;
+        await open(2);
+        for (const isHeard of areHeard) {
+          if (isHeard) write('same');
+          else writeUnheard('same');
+          settle();
+        }
+        sendAll();
+        expect(savedFor(2)).toEqual(['hello', ...areHeard.map(() => 'same')]);
+        expectConversationWith(2);
+      })
+    );
+  });
+
+  test('Only what was on the screen is marked as read', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 3 }), fc.nat(3), async (seen, later) => {
+        start();
+        const isFocused = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+        for (let i = 0; i < seen; i++) server.save(2, ME, `seen ${i}`);
+        settle();
+        await open(2);
+        isFocused.mockReturnValue(true);
+        act(() => void fireEvent.focus(window));
+        // These are saved before it hears what was read, and come in when they look away
+        isFocused.mockReturnValue(false);
+        for (let i = 0; i < later; i++) server.save(2, ME, `later ${i}`);
+        settle();
+        const messages = server.between(ME, 2)!.messages;
+        expect(messages.map(({ read }) => read)).toEqual(
+          messages.map((_, index) => index < 1 + seen)
+        );
+        expectSameAsServer();
+        isFocused.mockRestore();
+      })
+    );
+  });
+
+  test('What comes in is only read once somebody looks, also when it opened by itself', async () => {
+    const step = fc.constantFrom(
+      ...(['comes in', 'is saved', 'hide', 'leave', 'look', 'glance', 'lost', 'settle'] as const)
+    );
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
+        start();
+        if (!openWith()) await open(2);
+        settle();
+        const isFocused = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+        const isHidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+        const isLooking = () => document.hasFocus() && !document.hidden;
+        const messages = () => server.between(ME, 2)!.messages;
+        const read = () => messages().flatMap(({ read, content }) => (read ? [content] : []));
+        const seen = new Set(bubbles());
+        const look = () => {
+          isFocused.mockReturnValue(true);
+          isHidden.mockReturnValue(false);
+          fireEvent(document, new Event('visibilitychange'));
+          fireEvent.focus(window);
+        };
+        for (const [index, step] of steps.entries()) {
+          if (step === 'comes in' || step === 'is saved') server.save(2, ME, `message ${index}`);
+          if (step === 'comes in') respond();
+          else if (step === 'hide') {
+            isHidden.mockReturnValue(true);
+            fireEvent(document, new Event('visibilitychange'));
+          } else if (step === 'leave') isFocused.mockReturnValue(false);
+          else if (step === 'look' || step === 'glance') {
+            look();
+            if (step === 'glance') isFocused.mockReturnValue(false);
+          } else if (step === 'lost') disconnect();
+          else if (step === 'settle') settle();
+          if (isLooking() || step === 'glance') for (const text of bubbles()) seen.add(text);
+          expect([...seen]).toEqual(expect.arrayContaining(read()));
+        }
+        settle();
+        if (isLooking()) for (const text of bubbles()) seen.add(text);
+        expect([...seen]).toEqual(expect.arrayContaining(read()));
+        expectSameAsServer();
+        look();
+        settle();
+        expect(read()).toEqual(messages().map(({ content }) => content));
+        expectSameAsServer();
+      }),
+      // Another one is already saved while they look at the first
+      { examples: [[['leave', 'comes in', 'is saved', 'glance']]] }
+    );
+  });
+
+  test('Sending it again waits for an inbox from after that, and not one that was on its way', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.nat(3), fc.nat(2), async (before, after) => {
+        start();
+        await open(2);
+        for (let i = 0; i < before; i++) server.pushInbox();
+        write('only once');
+        // It was saved, but everything that says so is late
+        server.handle();
+        act(() => vi.advanceTimersByTime(10_000));
+        sendAgain();
+        for (let i = 0; i < after; i++) server.pushInbox();
+        settle();
+        expect(savedFor(2)).toEqual(['hello', 'only once']);
+        expectConversationWith(2);
+      })
+    );
+  });
+
+  test('A connection that doesn’t say whose it is, is replaced without sending anything', async () => {
+    const answer = fc.constantFrom(undefined, '', '{}', '{"id": 0}', 'null');
+    await fc.assert(
+      fc.asyncProperty(answer, fc.boolean(), async (identity, pushesFirst) => {
         start();
         await open(2);
         disconnect();
-        for (const content of here) write(content);
-        for (const content of onPhone) server.save(ME, 2, content);
-        settle();
-        expect(savedFor(2)).toEqual(['hello', ...onPhone, ...here]);
-        expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
-      }
-    )
-  );
-});
-
-/** It was saved, but the connection is gone before this tab hears about it. */
-const writeUnheard = (text: string) => {
-  write(text);
-  server.handle();
-  disconnect();
-};
-
-test('Each one that was sent is saved once, whatever other devices say and however often it’s tried', async () => {
-  const step = fc.constantFrom('write', 'unheard', 'phone', 'reload', 'again', 'lost', 'settle');
-  await fc.assert(
-    fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
-      start();
-      await open(3);
-      let fromHere = 0;
-      let onPhone = 0;
-      for (const step of steps) {
-        if (!box()) await open(3);
-        if (step === 'write') write('same');
-        else if (step === 'unheard') writeUnheard('same');
-        else if (step === 'phone') server.save(ME, 3, 'same', '', `phone-${onPhone++}`);
-        else if (step === 'reload') reloadPage();
-        else if (step === 'again') {
-          act(() => vi.advanceTimersByTime(10_000));
-          sendAgain();
-        } else if (step === 'lost') disconnect();
-        else settle();
-        if (step === 'write' || step === 'unheard') fromHere++;
-      }
-      tryAgain();
-      settle();
-      if (!box()) await open(3);
-      sendAll();
-      expect(savedFor(3)?.length ?? 0).toBe(fromHere + onPhone);
-      if (fromHere + onPhone) expectConversationWith(3);
-      expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
-    }),
-    { numRuns: 100 }
-  );
-});
-
-test('Sending it again is safe after more was said than fits in the inbox', async () => {
-  await fc.assert(
-    fc.asyncProperty(fc.integer({ min: 40, max: 70 }), fc.boolean(), async (more, isSaved) => {
-      start();
-      server.fits = 50;
-      await open(2);
-      if (isSaved) writeUnheard('only once');
-      else {
-        write('only once');
-        disconnect();
-      }
-      for (let i = 0; i < more; i++) server.save(2, ME, `reply ${i}`);
-      settle();
-      sendAll();
-      const saved = server.between(ME, 2)!.messages;
-      expect(saved.filter(({ content }) => content === 'only once')).toHaveLength(1);
-      expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Unable to send' })).not.toBeInTheDocument();
-      // Where it belongs, which can be before what is loaded
-      const shown = bubbles();
-      const order = saved.map(({ content }) => content);
-      expect(shown).toEqual(order.slice(-shown.length));
-    })
-  );
-});
-
-test('A server from before this still works as it did', async () => {
-  await fc.assert(
-    fc.asyncProperty(fc.array(fc.boolean(), { maxLength: 4 }), async (areHeard) => {
-      start();
-      server.knowsClientIds = false;
-      await open(2);
-      for (const isHeard of areHeard) {
-        if (isHeard) write('same');
-        else writeUnheard('same');
-        settle();
-      }
-      sendAll();
-      expect(savedFor(2)).toEqual(['hello', ...areHeard.map(() => 'same')]);
-      expectConversationWith(2);
-    })
-  );
-});
-
-test('Only what was on the screen is marked as read', async () => {
-  await fc.assert(
-    fc.asyncProperty(fc.integer({ min: 1, max: 3 }), fc.nat(3), async (seen, later) => {
-      start();
-      const isFocused = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-      for (let i = 0; i < seen; i++) server.save(2, ME, `seen ${i}`);
-      settle();
-      await open(2);
-      isFocused.mockReturnValue(true);
-      act(() => void fireEvent.focus(window));
-      // These are saved before it hears what was read, and come in when they look away
-      isFocused.mockReturnValue(false);
-      for (let i = 0; i < later; i++) server.save(2, ME, `later ${i}`);
-      settle();
-      const messages = server.between(ME, 2)!.messages;
-      expect(messages.map(({ read }) => read)).toEqual(
-        messages.map((_, index) => index < 1 + seen)
-      );
-      expectSameAsServer();
-      isFocused.mockRestore();
-    })
-  );
-});
-
-test('Sending it again waits for an inbox from after that, and not one that was on its way', async () => {
-  await fc.assert(
-    fc.asyncProperty(fc.nat(3), fc.nat(2), async (before, after) => {
-      start();
-      await open(2);
-      for (let i = 0; i < before; i++) server.pushInbox();
-      write('only once');
-      // It was saved, but everything that says so is late
-      server.handle();
-      act(() => vi.advanceTimersByTime(10_000));
-      sendAgain();
-      for (let i = 0; i < after; i++) server.pushInbox();
-      settle();
-      expect(savedFor(2)).toEqual(['hello', 'only once']);
-      expectConversationWith(2);
-    })
-  );
-});
-
-test('A connection that doesn’t say whose it is, is replaced without sending anything', async () => {
-  const answer = fc.constantFrom(undefined, '', '{}', '{"id": 0}', 'null');
-  await fc.assert(
-    fc.asyncProperty(answer, fc.boolean(), async (identity, pushesFirst) => {
-      start();
-      await open(2);
-      disconnect();
-      write('hi');
-      act(() => vi.advanceTimersByTime(1000));
-      const stuck = Socket.latest;
-      // Without an answer at all it's only connected
-      if (identity !== undefined) {
-        Object.assign(server, { identity, pushesFirst });
-        settle();
-      }
-      expect(savedFor(2)).toEqual(['hello']);
-      Object.assign(server, { identity: undefined, pushesFirst: false });
-      act(() => vi.advanceTimersByTime(30_000));
-      expect(Socket.latest).not.toBe(stuck);
-      expect(stuck.readyState).toBe(3);
-      settle();
-      sendAll();
-      expect(savedFor(2)).toEqual(['hello', 'hi']);
-      // And the one that works stays
-      const works = Socket.latest;
-      act(() => vi.advanceTimersByTime(120_000));
-      expect(Socket.latest).toBe(works);
-      expect(works.readyState).toBe(1);
-    })
-  );
-});
-
-test('The note that was sending is the one that moves, when another device says the same', async () => {
-  const animate = vi.spyOn(Element.prototype, 'animate');
-  await fc.assert(
-    fc.asyncProperty(fc.nat(2), fc.nat(2), fc.boolean(), async (before, after, isHeard) => {
-      start();
-      await open(ME);
-      write('first');
-      settle();
-      for (let i = 0; i < before; i++) server.save(ME, ME, 'same');
-      respond();
-      write('same');
-      server.handle();
-      // Otherwise it's only in the next inbox
-      if (isHeard) respond();
-      else disconnect();
-      for (let i = 0; i < after; i++) server.save(ME, ME, 'same');
-      settle();
-
-      const moved = animate.mock.contexts.filter((element) => document.contains(element as Node));
-      const shown = [...conversationList()!.querySelectorAll('p:has(> .sr-only:first-child)')];
-      expect(shown).toHaveLength(1 + before + 1 + after);
-      expect(
-        shown.flatMap((text, i) => (moved.some((m) => (m as Node).contains(text)) ? [i] : []))
-      ).toEqual([0, 1 + before]);
-    })
-  );
-});
-
-test('Sending it again also connects again', async () => {
-  await fc.assert(
-    fc.asyncProperty(fc.nat(12), async (failures) => {
-      start();
-      await open(2);
-      disconnect();
-      write('hi');
-      for (let i = 0; i < failures; i++) {
-        act(() => vi.advanceTimersByTime(30_000));
-        disconnect();
-      }
-      act(() => vi.advanceTimersByTime(10_000));
-      // It can have been time for another attempt by now
-      if (Socket.latest.readyState === 1) disconnect();
-      const connections = Socket.all.length;
-      sendAgain();
-      if (!screen.queryByText('Sending…')) return;
-      expect(Socket.all).toHaveLength(connections + 1);
-      settle();
-      expect(savedFor(2)).toEqual(['hello', 'hi']);
-    })
-  );
-});
-
-test('Every conversation has the name of who it is with, whoever starts it from wherever', async () => {
-  const others = fc.constantFrom(ME, 3, 4);
-  const from = fc.constantFrom('them', 'here', 'my phone');
-  const opens = fc.constantFrom('nothing', 'the same one', 'another one');
-  await fc.assert(
-    fc.asyncProperty(others, from, opens, async (id, from, opens) => {
-      start();
-      if (from === 'here') {
-        await open(id);
         write('hi');
-      } else server.save(from === 'them' ? id : ME, from === 'them' ? ME : id, 'hi');
-      if (from === 'here') server.handle();
-      respond();
-      // Already before the inbox comes in again
-      for (const card of cards())
-        if (card.dataset.conversation !== `${ME}`)
-          expect(card).not.toHaveTextContent(person(ME).displayname!);
-      const next = { nothing: undefined, 'the same one': id, 'another one': 2 }[opens];
-      if (next) await open(next);
+        act(() => vi.advanceTimersByTime(1000));
+        const stuck = Socket.latest;
+        // Without an answer at all it's only connected
+        if (identity !== undefined) {
+          Object.assign(server, { identity, pushesFirst });
+          settle();
+        }
+        expect(savedFor(2)).toEqual(['hello']);
+        Object.assign(server, { identity: undefined, pushesFirst: false });
+        act(() => vi.advanceTimersByTime(30_000));
+        expect(Socket.latest).not.toBe(stuck);
+        expect(stuck.readyState).toBe(3);
+        settle();
+        sendAll();
+        expect(savedFor(2)).toEqual(['hello', 'hi']);
+        // And the one that works stays
+        const works = Socket.latest;
+        act(() => vi.advanceTimersByTime(120_000));
+        expect(Socket.latest).toBe(works);
+        expect(works.readyState).toBe(1);
+      })
+    );
+  });
+
+  test('The note that was sending is the one that moves, when another device says the same', async () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    await fc.assert(
+      fc.asyncProperty(fc.nat(2), fc.nat(2), fc.boolean(), async (before, after, isHeard) => {
+        start();
+        await open(ME);
+        write('first');
+        settle();
+        for (let i = 0; i < before; i++) server.save(ME, ME, 'same');
+        respond();
+        write('same');
+        server.handle();
+        // Otherwise it's only in the next inbox
+        if (isHeard) respond();
+        else disconnect();
+        for (let i = 0; i < after; i++) server.save(ME, ME, 'same');
+        settle();
+
+        const moved = animate.mock.contexts.filter((element) => document.contains(element as Node));
+        const shown = [...conversationList()!.querySelectorAll('p:has(> .sr-only:first-child)')];
+        expect(shown).toHaveLength(1 + before + 1 + after);
+        expect(
+          shown.flatMap((text, i) => (moved.some((m) => (m as Node).contains(text)) ? [i] : []))
+        ).toEqual([0, 1 + before]);
+      })
+    );
+  });
+
+  test('Sending it again also connects again', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.nat(12), async (failures) => {
+        start();
+        await open(2);
+        disconnect();
+        write('hi');
+        for (let i = 0; i < failures; i++) {
+          act(() => vi.advanceTimersByTime(30_000));
+          disconnect();
+        }
+        act(() => vi.advanceTimersByTime(10_000));
+        // It can have been time for another attempt by now
+        if (Socket.latest.readyState === 1) disconnect();
+        const connections = Socket.all.length;
+        sendAgain();
+        if (!screen.queryByText('Sending…')) return;
+        expect(Socket.all).toHaveLength(connections + 1);
+        settle();
+        expect(savedFor(2)).toEqual(['hello', 'hi']);
+      })
+    );
+  });
+
+  test('Every conversation has the name of who it is with, whoever starts it from wherever', async () => {
+    const others = fc.constantFrom(ME, 3, 4);
+    const from = fc.constantFrom('them', 'here', 'my phone');
+    const opens = fc.constantFrom('nothing', 'the same one', 'another one');
+    await fc.assert(
+      fc.asyncProperty(others, from, opens, async (id, from, opens) => {
+        start();
+        if (from === 'here') {
+          await open(id);
+          write('hi');
+        } else server.save(from === 'them' ? id : ME, from === 'them' ? ME : id, 'hi');
+        if (from === 'here') server.handle();
+        respond();
+        // Already before the inbox comes in again
+        for (const card of cards())
+          if (card.dataset.conversation !== `${ME}`)
+            expect(card).not.toHaveTextContent(person(ME).displayname!);
+        const next = { nothing: undefined, 'the same one': id, 'another one': 2 }[opens];
+        if (next) await open(next);
+        settle();
+        expectSameAsServer();
+        // Also when it was open before the inbox came in
+        if (next) expectConversationWith(next);
+        // Screen readers hear who wrote to you, and nothing about your own
+        const says = screen.getAllByRole('status').map(({ textContent }) => textContent);
+        const { username, displayname = username } = person(id);
+        const isTheirs = from === 'them' && id !== ME;
+        expect(says.filter((text) => text?.includes('hi'))).toEqual(
+          isTheirs ? [`${displayname}: hi`] : []
+        );
+        await open(id);
+        settle();
+        expectConversationWith(id);
+      })
+    );
+  });
+
+  test('Nobody gets the conversation of somebody else by using their username as a name', async () => {
+    start();
+    server.save(4, ME, 'I am bolin');
+    // Also before the inbox has who they really are
+    respond();
+    await open(3);
+    expect(bubbles()).toEqual([]);
+    settle();
+    expectConversationWith(3);
+    write('a secret for bolin');
+    settle();
+    expect(server.between(ME, 4)!.messages).toHaveLength(1);
+    expect(server.between(ME, 3)!.messages).toHaveLength(1);
+  });
+
+  test('Everything that can be written is sent once, without what the chat server does not take', async () => {
+    const unusual = fc.constantFrom(
+      '\0',
+      '\b',
+      '\uD83D',
+      '\uDE00',
+      '\uFEFF',
+      '\u200B',
+      '💜',
+      '\n',
+      '한'
+    );
+    const text = fc.array(
+      fc.oneof(unusual, fc.string({ maxLength: 3 }), fc.string({ unit: 'binary', maxLength: 3 })),
+      {
+        minLength: 1,
+        maxLength: 6,
+      }
+    );
+    await fc.assert(
+      fc.asyncProperty(text, async (parts) => {
+        start();
+        await open(2);
+        const text = parts.join('');
+        fireEvent.change(box()!, { target: { value: text } });
+        const typed = (box() as HTMLTextAreaElement).value;
+        fireEvent.keyDown(box()!, { code: 'Enter' });
+        settle();
+        sendAll();
+
+        const expected = [...typed]
+          .filter((character) => character !== '\0' && character !== '\b')
+          .map((character) => (/^[\uD800-\uDFFF]$/.test(character) ? '\uFFFD' : character))
+          .join('');
+        const sent = server.between(ME, 2)!.messages.slice(1);
+        expect(sent.map(({ content }) => content)).toEqual(expected.trim() ? [expected] : []);
+        expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Unable to send/)).not.toBeInTheDocument();
+      }),
+      { examples: [[['a', '\0']], [['\b']], [['half an emoji \uD83D']]] }
+    );
+  });
+
+  test.each([1000, 1001, 1005, 1006, 1008, 1011, 1013, 4000])(
+    'Connects again when the chat closes the connection with %i',
+    (code) => {
+      start();
+      server.save(2, ME, 'while you were gone');
+      disconnect(code);
       settle();
+      expect(Socket.all).toHaveLength(2);
       expectSameAsServer();
-      // Also when it was open before the inbox came in
-      if (next) expectConversationWith(next);
-      // Screen readers hear who wrote to you, and nothing about your own
-      const says = screen.getAllByRole('status').map(({ textContent }) => textContent);
-      const { username, displayname = username } = person(id);
-      const isTheirs = from === 'them' && id !== ME;
-      expect(says.filter((text) => text?.includes('hi'))).toEqual(
-        isTheirs ? [`${displayname}: hi`] : []
-      );
-      await open(id);
-      settle();
-      expectConversationWith(id);
-    })
-  );
-});
-
-test('Nobody gets the conversation of somebody else by using their username as a name', async () => {
-  start();
-  server.save(4, ME, 'I am bolin');
-  // Also before the inbox has who they really are
-  respond();
-  await open(3);
-  expect(bubbles()).toEqual([]);
-  settle();
-  expectConversationWith(3);
-  write('a secret for bolin');
-  settle();
-  expect(server.between(ME, 4)!.messages).toHaveLength(1);
-  expect(server.between(ME, 3)!.messages).toHaveLength(1);
-});
-
-test('Everything that can be written is sent once, without what the chat server does not take', async () => {
-  const unusual = fc.constantFrom(
-    '\0',
-    '\b',
-    '\uD83D',
-    '\uDE00',
-    '\uFEFF',
-    '\u200B',
-    '💜',
-    '\n',
-    '한'
-  );
-  const text = fc.array(
-    fc.oneof(unusual, fc.string({ maxLength: 3 }), fc.string({ unit: 'binary', maxLength: 3 })),
-    {
-      minLength: 1,
-      maxLength: 6,
     }
   );
-  await fc.assert(
-    fc.asyncProperty(text, async (parts) => {
-      start();
-      await open(2);
-      const text = parts.join('');
-      fireEvent.change(box()!, { target: { value: text } });
-      const typed = (box() as HTMLTextAreaElement).value;
-      fireEvent.keyDown(box()!, { code: 'Enter' });
-      settle();
-      sendAll();
 
-      const expected = [...typed]
-        .filter((character) => character !== '\0' && character !== '\b')
-        .map((character) => (/^[\uD800-\uDFFF]$/.test(character) ? '\uFFFD' : character))
-        .join('');
-      const sent = server.between(ME, 2)!.messages.slice(1);
-      expect(sent.map(({ content }) => content)).toEqual(expected.trim() ? [expected] : []);
-      expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
-      expect(screen.queryByText(/Unable to send/)).not.toBeInTheDocument();
-    }),
-    { examples: [[['a', '\0']], [['\b']], [['half an emoji \uD83D']]] }
-  );
-});
+  test('Nothing is sent as somebody else who logged in in another tab', async () => {
+    await fc.assert(
+      fc.asyncProperty(who, fc.array(fc.constantFrom(2, 3, 4)), fc.boolean(), async (...input) => {
+        const [userId, recipients, pushesFirst] = input;
+        reload.mockClear();
+        start();
+        disconnect();
+        server.pushesFirst = pushesFirst;
+        for (const [index, id] of recipients.entries()) {
+          await open(id);
+          write(`secret ${index}`);
+        }
+        localStorage.setItem('userID', `${userId}`);
+        server.userId = userId;
+        sessionStorage.setItem('current-user', '{}');
+        settle();
 
-test.each([1000, 1001, 1005, 1006, 1008, 1011, 1013, 4000])(
-  'Connects again when the chat closes the connection with %i',
-  (code) => {
-    start();
-    server.save(2, ME, 'while you were gone');
-    disconnect(code);
-    settle();
-    expect(Socket.all).toHaveLength(2);
-    expectSameAsServer();
-  }
-);
-
-test('Nothing is sent as somebody else who logged in in another tab', async () => {
-  await fc.assert(
-    fc.asyncProperty(who, fc.array(fc.constantFrom(2, 3, 4)), fc.boolean(), async (...input) => {
-      const [userId, recipients, pushesFirst] = input;
-      reload.mockClear();
-      start();
-      disconnect();
-      server.pushesFirst = pushesFirst;
-      for (const [index, id] of recipients.entries()) {
-        await open(id);
-        write(`secret ${index}`);
-      }
-      localStorage.setItem('userID', `${userId}`);
-      server.userId = userId;
-      sessionStorage.setItem('current-user', '{}');
-      settle();
-
-      const secrets = server.conversations
-        .flatMap(({ messages }) => messages)
-        .filter(({ content }) => content?.startsWith('secret'));
-      expect(secrets.every(({ from }) => from === ME)).toBe(true);
-      expect(secrets).toHaveLength(userId === ME ? recipients.length : 0);
-      expect(reload).toHaveBeenCalledTimes(userId === ME ? 0 : 1);
-      // The next page doesn't start as the one before
-      expect(sessionStorage.getItem('current-user')).toBe(userId === ME ? '{}' : null);
-    })
-  );
+        const secrets = server.conversations
+          .flatMap(({ messages }) => messages)
+          .filter(({ content }) => content?.startsWith('secret'));
+        expect(secrets.every(({ from }) => from === ME)).toBe(true);
+        expect(secrets).toHaveLength(userId === ME ? recipients.length : 0);
+        expect(reload).toHaveBeenCalledTimes(userId === ME ? 0 : 1);
+        // The next page doesn't start as the one before
+        expect(sessionStorage.getItem('current-user')).toBe(userId === ME ? '{}' : null);
+      })
+    );
+  });
 });

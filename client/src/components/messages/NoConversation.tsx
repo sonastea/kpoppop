@@ -15,8 +15,8 @@ type NoConversationProps = {
 /**
  * Takes the place of a conversation until one is opened. Phones only show the list.
  *
- * Offers to open one instead of doing so, because that tells the other person that you've seen what
- * they wrote.
+ * The recent one opens by itself when there is nothing unread. Otherwise this offers to open one,
+ * because that tells the other person that you've seen what they wrote.
  */
 const NoConversation = ({ conversations, last, draft, setRecipient }: NoConversationProps) => {
   const unread = conversations.reduce((sum, { unread }) => sum + unread, 0);

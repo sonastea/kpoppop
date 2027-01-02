@@ -1494,7 +1494,7 @@ describe('Without an open conversation', () => {
     expect(screen.getByRole('heading', { name: 'user3' })).toBeInTheDocument();
   });
 
-  test('the last one is a click away, with what was written there, but does not open itself', () => {
+  test('the last one is a click away, with what was written there, but does not open itself on phones', () => {
     const first = render(<Messages />, { wrapper: MemoryRouter });
     receiveConversations([conversation(2), conversation(3)]);
     fireEvent.click(card(3));
@@ -1536,6 +1536,102 @@ describe('Without an open conversation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to conversations' }));
     await vi.waitFor(() => expect(router.state.location.state).toBeNull());
     expect(router.state.location.pathname).toBe('/messages');
+    await act(() => router.navigate(-1));
+    expect(screen.getByText('home')).toBeInTheDocument();
+  });
+});
+
+describe('Next to the list, the recent conversation', () => {
+  const isOpen = (user: number) => expect(box()).toHaveAccessibleName(`Message user${user}`);
+  const isClosed = () => expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  const unread = (user: number) => ({ ...conversation(user), unread: 1 });
+  const load = () => render(<Messages />, { wrapper: MemoryRouter });
+  const original = window.matchMedia;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.setItem('userID', `${ME}`);
+    window.matchMedia = (query) => ({
+      ...original(query),
+      matches: /min-width/.test(query) || original(query).matches,
+    });
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+    sessionStorage.clear();
+  });
+
+  test('opens by itself, without taking the focus', () => {
+    load();
+    receiveConversations([conversation(2), { ...conversation(3), messages: [from(3, 'hey', 5)] }]);
+    isOpen(3);
+    expect(document.body).toHaveFocus();
+    expect(markedAsRead()).toEqual([]);
+
+    fireEvent.click(card(2));
+    isOpen(2);
+    expect(box()).toHaveFocus();
+  });
+
+  test('is the one that was open before, with what was written there', () => {
+    const first = load();
+    receiveConversations([conversation(2), conversation(3)]);
+    fireEvent.click(card(3));
+    write('not done yet');
+    first.unmount();
+
+    load();
+    // It can be out of date, and doesn't offer what is about to happen
+    isClosed();
+    expect(screen.queryByRole('button', { name: 'Continue chat' })).not.toBeInTheDocument();
+    receiveConversations([conversation(2), conversation(3)]);
+    isOpen(3);
+    expect(box()).toHaveValue('not done yet');
+  });
+
+  test('stays closed while something is unread, so that nobody is told that you saw it', () => {
+    saveInbox([conversation(2), conversation(3)]);
+    load();
+    receiveConversations([unread(2), conversation(3)]);
+    isClosed();
+    expect(markedAsRead()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
+    isOpen(2);
+    expect(markedAsRead()).toHaveLength(1);
+  });
+
+  test('does not replace one that was opened first, or a username that is being written', () => {
+    saveInbox([conversation(2), conversation(3)]);
+    const first = load();
+    fireEvent.click(card(3));
+    receiveConversations([conversation(2), conversation(3)]);
+    isOpen(3);
+    first.unmount();
+
+    load();
+    fireEvent.click(screen.getByRole('button', { name: 'New conversation' }));
+    receiveConversations([conversation(2), conversation(3)]);
+    expect(screen.getByLabelText('Username')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /^Message / })).not.toBeInTheDocument();
+  });
+
+  test('is not in the way of going back, and stays when following the link again', async () => {
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: 'home' },
+        { path: '/messages', element: <Messages /> },
+      ],
+      // Like after reloading with another one open
+      { initialEntries: ['/', { pathname: '/messages', state: { conversation: 2 } }] }
+    );
+    render(<RouterProvider router={router} />);
+    await vi.waitFor(() => expect(router.state.location.state).toBeNull());
+    receiveConversations([conversation(2), conversation(3)]);
+    isOpen(2);
+    fireEvent.click(card(3));
+    isOpen(3);
+    await act(() => router.navigate('/messages', { replace: true }));
+    isOpen(3);
     await act(() => router.navigate(-1));
     expect(screen.getByText('home')).toBeInTheDocument();
   });

@@ -40,11 +40,12 @@ import {
   secondaryClassName,
 } from 'components/styles';
 import { reloadAsCurrentUser, useAuth } from 'contexts/AuthContext';
+import useMediaQuery from 'hooks/useMediaQuery';
 import useReorderMotion from 'hooks/useReorderMotion';
 import { setUnreadCount } from 'hooks/useUnreadMessages';
 import { EventMessage, EventType, Message } from 'proto/ipc/ts/messages';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { focusMessageBox, isFocusLost } from 'utils/focus';
 import { hasMouse } from 'utils/pointer';
 
@@ -204,6 +205,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   useEffect(() => {
     if (userId) savePlace(userId, { last, drafts });
   }, [userId, last, drafts]);
+  /** Whether the list and a conversation fit next to each other. */
+  const isWide = useMediaQuery('(min-width: 48rem)');
+  /** The recent conversation opens by itself, until somebody opens or closes one. */
+  const [resuming, setResuming] = useState<'waiting' | 'opened' | 'done'>('waiting');
   const newConversationRef = useRef<HTMLButtonElement>(null);
   const draftRef = useRef<HTMLDivElement>(null);
   // The one with the latest message goes to the top
@@ -284,15 +289,18 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   /** Whether the latest messages of the open conversation are there, not older ones. */
   const isFollowing = useRef(true);
 
-  // So that going back in the browser goes to the list first, like the button for it
+  // So that going back in the browser goes to the list first, like the button for it. When the list
+  // is next to the conversation, there is nothing to go back to.
   const location = useLocation();
   const navigate = useNavigate();
-  const router = useRef({ location, navigate });
-  router.current = { location, navigate };
+  const isGoingBack = useNavigationType() === 'POP';
+  const router = useRef({ location, navigate, isGoingBack, isWide });
+  router.current = { location, navigate, isGoingBack, isWide };
 
   const show = useCallback(
     (recipient: UserCardProps | null) => {
       setDrafting(false);
+      setResuming('done');
       if (recipient?.id !== latest.current.recipient?.id) latestSignal.current.stop();
       if (recipient) setLast(recipient.id);
       dispatch({ type: 'SET_RECIPIENT', recipient });
@@ -305,9 +313,10 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
       const isOpen = recipient.id === latest.current.recipient?.id;
       show(recipient);
       if (isOpen) return;
-      const { location, navigate } = router.current;
+      const { location, navigate, isWide } = router.current;
       // Another conversation takes the place of this one
       const replace = openIn(location) !== undefined;
+      if (isWide && !replace) return;
       navigate('.', { replace, state: { conversation: recipient.id } });
     },
     [show]
@@ -337,7 +346,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     const { recipient, conversations } = latest.current;
     if (id === recipient?.id) return;
     if (id === undefined) {
-      close();
+      const { isGoingBack, isWide } = router.current;
+      // The link to this page doesn't close what would open by itself
+      if (isGoingBack || !isWide) close();
       return;
     }
     // Not after reloading, as opening one tells them that you've seen what they wrote
@@ -605,6 +616,26 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
         ? 'nobody'
         : 'conversations';
 
+  /** Who the last conversation was with, or else the one with the latest message. */
+  const recent = conversations.find(({ id }) => id === last) ?? conversations[0];
+  // Opening one tells them that you've seen what they wrote, so what is unread is up to you
+  const canResume =
+    resuming === 'waiting' &&
+    isWide &&
+    !recipient &&
+    !draft &&
+    !isOffline &&
+    conversations.every(({ unread }) => unread === 0);
+  // What this tab had doesn't say what is unread by now. An entry from before reloading goes first.
+  const resumed =
+    canResume && loaded !== 'saved' && openIn(location) === undefined ? recent : undefined;
+  // Before the browser shows that there is none
+  useLayoutEffect(() => {
+    if (!resumed) return;
+    show(resumed);
+    setResuming('opened');
+  }, [resumed, show]);
+
   /** By itself, which it doesn't do forever. */
   const isTrying = reconnecting || !!ws;
   const wasOffline = useRef(false);
@@ -621,9 +652,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     lastShown.current = shown;
     // It can also still be in the field for somebody new, which goes away slowly
     const isLeaving = !draft && draftRef.current?.contains(document.activeElement);
-    if (wasLoading || !(isFocusLost() || isLeaving)) return;
+    if (wasLoading || resuming === 'opened' || !(isFocusLost() || isLeaving)) return;
     focusMessageBox();
-  }, [recipient, shown, draft]);
+  }, [recipient, shown, draft, resuming]);
 
   if (hasNothing) {
     return (
@@ -797,6 +828,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
               <MessageInputBox
                 key={`input-${recipient.id}`}
                 // Keyboards start with the navigation when nobody asked for it
+                takesFocus={resuming !== 'opened'}
                 username={person.username}
                 displayname={person.displayname}
                 message={drafts[recipient.id] ?? ''}
@@ -804,6 +836,9 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
                 onSend={send}
               />
             </div>
+          ) : canResume && recent ? (
+            // In a moment, without offering to open it first
+            <div className="hidden flex-1 md:block" />
           ) : (
             <NoConversation
               conversations={conversations}
