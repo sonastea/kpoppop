@@ -1,4 +1,5 @@
 import type { UserCardProps } from './UserCard';
+import type { Pending } from './usePendingMessages';
 
 const KEY = 'conversations';
 
@@ -80,9 +81,42 @@ export const savePlace = (userId: number, place: Place) => {
   }
 };
 
+const UNSENT_KEY = 'messages-unsent';
+
+export type Unsent = Pick<Pending, 'to' | 'convid' | 'content' | 'status'>;
+
+/** Your messages that the server hadn't confirmed yet when the page went away. */
+export const getUnsent = (userId?: number): Unsent[] => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(UNSENT_KEY)!);
+    if (userId && saved?.userId === userId) return saved.messages;
+  } catch {
+    // As if there weren't any
+  }
+  return [];
+};
+
+export const saveUnsent = (userId: number, messages: Unsent[]) => {
+  try {
+    if (messages.length) {
+      const unsent = messages.map(({ to, convid, content, status }) => ({
+        to,
+        convid,
+        content,
+        status,
+      }));
+      sessionStorage.setItem(UNSENT_KEY, JSON.stringify({ userId, messages: unsent }));
+    } else sessionStorage.removeItem(UNSENT_KEY);
+  } catch {
+    // An old one could come back after it was sent
+    sessionStorage.removeItem(UNSENT_KEY);
+  }
+};
+
 /** Also what isn't saved yet, which would come back after logging out otherwise. */
 export const forgetConversations = () => {
   forgetUnsaved();
   sessionStorage.removeItem(KEY);
   sessionStorage.removeItem(PLACE_KEY);
+  sessionStorage.removeItem(UNSENT_KEY);
 };

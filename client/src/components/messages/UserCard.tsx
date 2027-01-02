@@ -14,11 +14,14 @@ type UserCardComponentProps = {
   user: UserCardProps;
   isOpen: boolean;
   isTyping: boolean;
+  /** Your latest message to them that wasn't sent. */
+  unsent?: string;
   setRecipient: (u: UserCardProps) => void;
 };
 
 // Memoized so that a message only renders the card of its own conversation
-const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardComponentProps) => {
+const UserCard = memo((props: UserCardComponentProps) => {
+  const { user, isOpen, isTyping, unsent, setRecipient } = props;
   const latest = user.messages?.slice(-1)[0];
   /** Not notes to yourself, those are from who the conversation is with. */
   const isMine = !!latest && latest.from !== user.id;
@@ -76,6 +79,8 @@ const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardCompone
           <div className="flex h-6 min-w-0 flex-auto">
             {isTyping ? (
               <span className="h-6 animate-fade truncate text-accent">Typing…</span>
+            ) : unsent !== undefined ? (
+              <span className="h-6 truncate whitespace-pre text-error">Not sent: {unsent}</span>
             ) : (
               <span
                 className={`h-6 truncate whitespace-pre
@@ -86,7 +91,7 @@ const UserCard = memo(({ user, isOpen, isTyping, setRecipient }: UserCardCompone
               </span>
             )}
           </div>
-          {isMine && latest.read && !isTyping && (
+          {isMine && latest.read && !isTyping && unsent === undefined && (
             <small className="ml-2 h-6 shrink-0 animate-fade leading-6 text-muted" title="Seen">
               <Icon icon={IconEye} />
               <span className="sr-only"> Seen</span>

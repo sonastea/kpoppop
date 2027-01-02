@@ -3,8 +3,10 @@ import {
   flushConversations,
   forgetConversations,
   getSavedConversations,
+  getUnsent,
   hasSavedConversations,
   saveConversations,
+  saveUnsent,
 } from '../savedConversations';
 import type { UserCardProps } from '../UserCard';
 
@@ -45,4 +47,14 @@ test('What is not saved yet does not come back after logging out', () => {
   flushConversations();
   vi.advanceTimersByTime(5000);
   expect(hasSavedConversations()).toBe(false);
+});
+
+test('What was not sent is only for who wrote it, and is gone after logging out', () => {
+  const unsent = { to: 2, convid: 'c2', content: 'hi', status: 'failed' as const };
+  saveUnsent(1, [unsent]);
+  expect(getUnsent(1)).toEqual([unsent]);
+  expect(getUnsent(3)).toEqual([]);
+  expect(getUnsent()).toEqual([]);
+  forgetConversations();
+  expect(getUnsent(1)).toEqual([]);
 });

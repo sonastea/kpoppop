@@ -1,6 +1,7 @@
 import type { MessageProps } from 'components/user/Messages';
 import { useEffect, useRef, useState } from 'react';
 import { INBOX_SIZE, hasUnknownIds } from './history';
+import { getSavedConversations, getUnsent, saveUnsent } from './savedConversations';
 import type { UserCardProps } from './UserCard';
 
 export type Pending = {
@@ -16,6 +17,8 @@ export type Pending = {
    * it is without a connection, `reconcile` sends it once there is one.
    */
   status: 'sending' | 'checking' | 'failed';
+  /** It's from before the page was loaded again, and the inbox hasn't been there since. */
+  isRestored?: boolean;
 };
 
 /** How long the server can take to respond, in milliseconds. */
@@ -64,7 +67,22 @@ const compare = (before: MessageProps[], after: MessageProps[]) => {
   };
 };
 
+/**
+ * What wasn't confirmed before the page was loaded again. It's never sent again by itself: that can
+ * be days later, or in a copy of the tab.
+ */
+const restore = (userId?: number): Pending[] =>
+  getUnsent(userId).map((message, id) => ({
+    ...message,
+    id,
+    sentAt: performance.now(),
+    status: message.status === 'failed' ? 'failed' : 'sending',
+    isRestored: true,
+  }));
+
 type Connection = {
+  /** Your own id. */
+  userId?: number;
   /** Sends it, if there is a connection. */
   transmit: (message: Pending) => void;
   /** Asks for the conversations, which should end up in `reconcile`. */
@@ -75,28 +93,41 @@ type Connection = {
  * Your messages from when you send them until the server has them. Messages don't have an id
  * before then, so this goes by what they say and which ones are new.
  */
-const usePendingMessages = ({ transmit, refresh }: Connection) => {
+const usePendingMessages = ({ userId, transmit, refresh }: Connection) => {
+  const [pending, setPending] = useState(() => restore(userId));
   // Not only state, because responses can come in faster than it renders
-  const latest = useRef<Pending[]>([]);
-  const [pending, setPending] = useState<Pending[]>([]);
+  const latest = useRef(pending);
+  /** What was on the screen when the restored ones were. */
+  const [saved] = useState(() => (pending.length ? getSavedConversations(userId) : undefined));
+  /** Yours that came in since then, which aren't about the restored ones anymore. */
+  const heard = useRef(new Set<number>());
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
-  const nextId = useRef(0);
-
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const nextId = useRef(pending.length);
 
   const update = (messages: Pending[]) => {
     latest.current = messages;
     setPending(messages);
+    // Right away, somebody can reload the page just after sending it
+    if (userId) saveUnsent(userId, messages);
   };
+
+  const startTimer = (id: number) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.set(
+      id,
+      setTimeout(() => setStatus(id, 'failed'), TIMEOUT)
+    );
+  };
+
+  useEffect(() => {
+    for (const { id, status } of latest.current) if (status !== 'failed') startTimer(id);
+    return () => timers.current.forEach(clearTimeout);
+  }, []);
 
   const setStatus = (id: number, status: Pending['status']) => {
     update(latest.current.map((other) => (other.id === id ? { ...other, status } : other)));
-    clearTimeout(timers.current.get(id));
-    if (status !== 'failed')
-      timers.current.set(
-        id,
-        setTimeout(() => setStatus(id, 'failed'), TIMEOUT)
-      );
+    if (status === 'failed') clearTimeout(timers.current.get(id));
+    else startTimer(id);
   };
 
   const remove = (message: Pending) => {
@@ -118,19 +149,34 @@ const usePendingMessages = ({ transmit, refresh }: Connection) => {
     refresh();
   };
 
+  const discard = (id: number) => {
+    const message = latest.current.find((other) => other.id === id);
+    if (message) remove(message);
+  };
+
   /** One of your messages came back. */
-  const confirm = ({ to, content }: MessageProps) => {
+  const confirm = ({ id, to, content }: MessageProps) => {
+    if (id) heard.current.add(id);
     const sent = latest.current.find((other) => other.to === to && other.content === content);
     if (sent) remove(sent);
   };
 
   /** Some can have been saved without hearing about it, which are the ones that are new. */
   const reconcile = (before: UserCardProps[], after: UserCardProps[]) => {
-    const changes = new Map<number, ReturnType<typeof compare>>();
-    for (const message of latest.current) {
-      const { to } = message;
-      const change = changes.get(to) ?? compare(messagesWith(before, to), messagesWith(after, to));
-      changes.set(to, change);
+    const changes = new Map<string, ReturnType<typeof compare>>();
+    const all = latest.current;
+    // From now on, `before` has what was there
+    if (all.some(({ isRestored }) => isRestored))
+      update(all.map((message) => ({ ...message, isRestored: false })));
+    for (const message of all) {
+      const { to, isRestored } = message;
+      const key = `${to}-${!!isRestored}`;
+      // Without what was on the screen, nobody knows which ones are new
+      const known = isRestored ? (saved ?? after) : before;
+      const now = messagesWith(after, to);
+      const fresh = isRestored ? now.filter(({ id }) => !heard.current.has(id)) : now;
+      const change = changes.get(key) ?? compare(messagesWith(known, to), fresh);
+      changes.set(key, change);
       if (change.confirm(message)) {
         remove(message);
       } else if (change.hasGap) {
@@ -146,7 +192,7 @@ const usePendingMessages = ({ transmit, refresh }: Connection) => {
     }
   };
 
-  return { pending, send, retry, confirm, reconcile };
+  return { pending, send, retry, discard, confirm, reconcile };
 };
 
 export default usePendingMessages;

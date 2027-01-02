@@ -397,6 +397,132 @@ describe('A message that the server did not confirm', () => {
   });
 });
 
+describe('A message that was not confirmed before loading the page again', () => {
+  const mine = (day: number) => message(2, true, 'hi', day);
+  const inboxWith = (...messages: MessageProps[]) =>
+    receiveConversations([
+      { ...conversation(2), messages: [...conversation(2).messages, ...messages] },
+    ]);
+  const sent = () =>
+    FakeSocket.latest.raw.flatMap((data) => {
+      const { content } = Message.decode(data);
+      return content === 'hi' ? [content] : [];
+    }).length;
+  const say = () => {
+    write('hi');
+    pressEnter();
+  };
+  const receive = (message: MessageProps) =>
+    FakeSocket.latest.receive(Message.encode({ ...message, fromSelf: false }).finish());
+  let page: ReturnType<typeof render>;
+  const load = () => {
+    page = render(<Messages />, { wrapper: MemoryRouter });
+  };
+  const reload = () => {
+    fireEvent(window, new Event('pagehide'));
+    page.unmount();
+    load();
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sessionStorage.clear();
+    localStorage.setItem('userID', `${ME}`);
+    load();
+    inboxWith();
+    fireEvent.click(card(2));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    sessionStorage.clear();
+  });
+
+  test('is still there, and only sent again when you say so', () => {
+    say();
+    reload();
+    inboxWith();
+    fireEvent.click(card(2));
+    expect(screen.getByText('Sending…')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(10000));
+    expect(sent()).toBe(0);
+    expect(card(2)).toHaveTextContent('Not sent: hi');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(sent()).toBe(0);
+    inboxWith();
+    expect(sent()).toBe(1);
+    receive(mine(2));
+    expect(card(2)).toHaveTextContent('You: hi');
+    reload();
+    inboxWith(mine(2));
+    expect(card(2)).toHaveTextContent('You: hi');
+    act(() => vi.advanceTimersByTime(10000));
+    expect(card(2)).not.toHaveTextContent('Not sent');
+  });
+
+  test('still says that it failed right after that, and is not sent after being offline', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    say();
+    act(() => vi.advanceTimersByTime(10000));
+    act(() => FakeSocket.latest.onclose?.({ code: 1006 }));
+    say();
+    reload();
+    expect(card(2)).toHaveTextContent('Not sent: hi');
+    inboxWith();
+    fireEvent.click(card(2));
+    expect(screen.getAllByText('Sending…')).toHaveLength(1);
+    expect(screen.getAllByText(/Not sent\./)).toHaveLength(1);
+    expect(sent()).toBe(0);
+  });
+
+  test('goes away once for each one that turns out to be saved', () => {
+    receive(mine(2)); // Said before, it isn't about these
+    say();
+    say();
+    reload();
+    inboxWith(mine(2), mine(3));
+    fireEvent.click(card(2));
+    expect(screen.getAllByText('Sending…')).toHaveLength(1);
+    inboxWith(mine(2), mine(3));
+    expect(screen.getAllByText('Sending…')).toHaveLength(1);
+    // Saved after all
+    receive(mine(4));
+    expect(screen.queryByText('Sending…')).not.toBeInTheDocument();
+  });
+
+  test('is not mistaken for another one that came in before the inbox', () => {
+    say();
+    say();
+    reload();
+    receive(mine(2));
+    inboxWith(mine(2));
+    fireEvent.click(card(2));
+    expect(screen.getAllByText('Sending…')).toHaveLength(1);
+  });
+
+  test('is not lost when nobody knows what was there', () => {
+    say();
+    page.unmount();
+    sessionStorage.removeItem('conversations');
+    load();
+    inboxWith(mine(2));
+    fireEvent.click(card(2));
+    expect(screen.getByText('Sending…')).toBeInTheDocument();
+  });
+
+  test('can be discarded, and does not come back', () => {
+    say();
+    act(() => vi.advanceTimersByTime(10000));
+    fireEvent.click(screen.getByRole('button', { name: 'discard' }));
+    expect(box()).toHaveFocus();
+    expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+    reload();
+    inboxWith();
+    act(() => vi.advanceTimersByTime(10000));
+    expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Before the chat server responds', () => {
   test('Shows the latest messages, and all of them after that', async () => {
     localStorage.setItem('userID', `${ME}`);
@@ -969,7 +1095,7 @@ describe('Older messages', () => {
       reconnect();
       inbox(range(101, 150));
       expect(sent()).toBe(0);
-      expect(screen.getByText(/Not sent/)).toBeInTheDocument();
+      expect(screen.getByText(/Not sent\./)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       inbox(range(101, 150));

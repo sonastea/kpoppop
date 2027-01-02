@@ -231,7 +231,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     if (!isShown) dispatch({ type: 'FORGET_SEEN' });
     refresh();
   };
-  const pendingMessages = usePendingMessages({ transmit, refresh });
+  const pendingMessages = usePendingMessages({ userId, transmit, refresh });
   const { pending } = pendingMessages;
   const [typingUsers, setTypingUser] = useTypingUsers();
   const typingSignal = useTypingSignal(({ convid, to }, typing) => {
@@ -251,6 +251,11 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
   const pendingHere = useMemo(
     () => pending.filter(({ to }) => to === recipient?.id),
     [pending, recipient?.id]
+  );
+
+  /** The last one that failed, by the id of who it's for. */
+  const unsent = new Map(
+    pending.filter(({ status }) => status === 'failed').map(({ to, content }) => [to, content])
   );
 
   /** Whether the latest messages of the open conversation are there, not older ones. */
@@ -533,6 +538,12 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
     latestPending.current.retry(id);
   }, []);
 
+  const discard = useCallback((id: number) => {
+    document.getElementById('message-input')?.focus();
+    setAnnouncement('Message discarded');
+    latestPending.current.discard(id);
+  }, []);
+
   const cancelDraft = () => {
     setDrafting(false);
     // It's another button when there are no conversations
@@ -660,6 +671,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
                 user={user}
                 isOpen={user.id === recipient?.id}
                 isTyping={!!typingUsers[user.id]}
+                unsent={unsent.get(user.id)}
                 setRecipient={setRecipient}
                 key={user.convid}
               />
@@ -715,6 +727,7 @@ const Inbox = ({ canConnect }: { canConnect: boolean }) => {
               photo={person.photo}
               isTyping={!!typingUsers[recipient.id]}
               onRetry={retry}
+              onDiscard={discard}
               onFollow={setFollowing}
             />
             <MessageInputBox

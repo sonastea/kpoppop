@@ -30,6 +30,7 @@ type MessagesListProps = {
   photo?: string;
   isTyping: boolean;
   onRetry: (id: number) => void;
+  onDiscard: (id: number) => void;
   /** Whether the latest messages are on the screen, at first and each time that changes. */
   onFollow: (isFollowing: boolean) => void;
 };
@@ -72,7 +73,7 @@ const countAdded = (first: MessageProps | undefined, messages: MessageProps[]) =
 // Memoized so that typing a message doesn't render the whole conversation on every key
 const MessagesList = memo((props: MessagesListProps) => {
   const { userId, messages, pending, isPartial, hasOlder, olderStatus, onLoadOlder } = props;
-  const { name, username, photo, isTyping, onRetry, onFollow } = props;
+  const { name, username, photo, isTyping, onRetry, onDiscard, onFollow } = props;
   const listRef = useRef<HTMLUListElement>(null);
   /** How many older messages aren't shown. Stays the same when a new one comes in. */
   const [hidden, setHidden] = useState(() => beforeLatest(messages));
@@ -340,6 +341,7 @@ const MessagesList = memo((props: MessagesListProps) => {
             isContinued={index > 0 || continues(latest, sending)}
             isLast={index === pending.length - 1}
             onRetry={onRetry}
+            onDiscard={onDiscard}
           />
         ))}
         {hasTyped.current && (

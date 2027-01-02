@@ -9,10 +9,12 @@ type PendingMessageProps = {
   isContinued: boolean;
   isLast: boolean;
   onRetry: (id: number) => void;
+  onDiscard: (id: number) => void;
 };
 
 /** One of your messages that the server hasn't confirmed yet. */
-const PendingMessage = ({ message, day, isContinued, isLast, onRetry }: PendingMessageProps) => {
+const PendingMessage = (props: PendingMessageProps) => {
+  const { message, day, isContinued, isLast, onRetry, onDiscard } = props;
   const { content, status } = message;
   const hasFailed = status === 'failed';
 
@@ -39,6 +41,14 @@ const PendingMessage = ({ message, day, isContinued, isLast, onRetry }: PendingM
               onClick={() => onRetry(message.id)}
             >
               Try again
+            </button>{' '}
+            or{' '}
+            <button
+              type="button"
+              className="min-h-6 font-bold underline"
+              onClick={() => onDiscard(message.id)}
+            >
+              discard
             </button>
           </p>
         ) : (
